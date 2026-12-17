@@ -25,9 +25,8 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint) {
-    val roadColor = Color(0xFFC5A879)
-    val roadBorder = Color(0xFF9C7E52)
+fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
+    val roadBorder = Color(0xFF8A6D43)
 
     // 1. Rimba Goblin (East Frontier: x=2200..3570, y=30..1180)
     drawRoundRect(
@@ -75,8 +74,14 @@ fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint) {
 
     // 3. Kawah Naga — Arena Raid Bos (South-East Volcanic Basin: x=1900..3570, y=1210..2365)
     drawRoundRect(
+        brush = atlas.volcanicBrush,
+        topLeft = Offset(1900f, 1210f),
+        size = Size(1670f, 1155f),
+        cornerRadius = CornerRadius(72f, 72f)
+    )
+    drawRoundRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF4A1D1B), Color(0xFF33181C), Color(0xFF211319)),
+            colors = listOf(Color(0xFF5A1D19).copy(alpha = 0.25f), Color(0xFF1A0C12).copy(alpha = 0.55f)),
             center = Offset(WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y),
             radius = 840f
         ),
@@ -124,11 +129,11 @@ fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint) {
     // Connecting Frontier Roads (so players never lose their way!)
     // East Gate Road: Alun-Alun Desa -> Rimba Goblin
     drawRoundRect(roadBorder, Offset(1580f, 760f), Size(920f, 82f), CornerRadius(24f, 24f))
-    drawRoundRect(roadColor, Offset(1586f, 768f), Size(908f, 66f), CornerRadius(20f, 20f))
+    drawRoundRect(atlas.cobbleBrush, Offset(1586f, 768f), Size(908f, 66f), CornerRadius(20f, 20f))
 
     // South Road: Alun-Alun Desa -> Reruntuhan Golem
     drawRoundRect(roadBorder, Offset(1136f, 920f), Size(88f, 660f), CornerRadius(24f, 24f))
-    drawRoundRect(roadColor, Offset(1144f, 926f), Size(72f, 648f), CornerRadius(20f, 20f))
+    drawRoundRect(atlas.cobbleBrush, Offset(1144f, 926f), Size(72f, 648f), CornerRadius(20f, 20f))
 
     // South-East Volcanic Bridge: Reruntuhan Golem -> Kawah Naga Altar
     drawRoundRect(Color(0xFF4C3E38), Offset(1380f, 1780f), Size(1180f, 84f), CornerRadius(20f, 20f))
@@ -143,108 +148,56 @@ fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint) {
     drawContext.canvas.nativeCanvas.drawText("→ Kawah Naga (RAID BOS)", 1980f, 1762f, labelPaint)
 }
 
-fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint) {
+fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     if (!m.isAlive) return
     val x = m.x
     val bounce = kotlin.math.abs(sin(t * 4.5f + m.homeX * 0.02f)) * 5f
     val y = m.y - bounce
-    val dir = if (m.facingRight) 1f else -1f
 
     // Attack windup warning ring
     if (m.windupTimer > 0f) {
         val ratio = (m.windupTimer / 0.45f).coerceIn(0f, 1f)
         drawCircle(
             color = Color(0xFFFF5252).copy(alpha = 0.28f + ratio * 0.35f),
-            radius = 34f + ratio * 22f,
-            center = Offset(m.x, m.y + 8f)
+            radius = 38f + ratio * 24f,
+            center = Offset(m.x, m.y + 10f)
         )
     }
 
     // Ground shadow
-    drawOval(Color(0xFF0E1A12).copy(alpha = 0.48f), Offset(m.x - 24f, m.y + 12f), Size(48f, 18f))
-
-    val baseBody = if (m.hitFlashTimer > 0f) Color.White else m.species.bodyColor
-    val accent = m.species.accentColor
-
-    when (m.species) {
-        MonsterSpecies.FOREST_SLIME -> {
-            drawOval(baseBody, Offset(x - 24f, y - 16f), Size(48f, 34f))
-            drawOval(accent.copy(alpha = 0.65f), Offset(x - 14f, y - 11f), Size(14f, 9f))
-            drawCircle(Color(0xFF102218), 4f, Offset(x + dir * 7f - 5f, y - 2f))
-            drawCircle(Color(0xFF102218), 4f, Offset(x + dir * 7f + 7f, y - 2f))
-        }
-        MonsterSpecies.GOBLIN_RAIDER -> {
-            // Tunic + green head + pointy ears + wooden club
-            drawRoundRect(Color(0xFF5D3A24), Offset(x - 15f, y - 8f), Size(30f, 26f), CornerRadius(8f, 8f))
-            drawCircle(baseBody, 14f, Offset(x, y - 18f))
-            // Pointy ears
-            drawLine(baseBody, Offset(x - 12f, y - 18f), Offset(x - 24f, y - 24f), 6f, StrokeCap.Round)
-            drawLine(baseBody, Offset(x + 12f, y - 18f), Offset(x + 24f, y - 24f), 6f, StrokeCap.Round)
-            // Glowing angry eyes
-            drawCircle(accent, 3.2f, Offset(x + dir * 4f - 4f, y - 19f))
-            drawCircle(accent, 3.2f, Offset(x + dir * 4f + 4f, y - 19f))
-            // Club
-            drawLine(Color(0xFF8C5A32), Offset(x + dir * 16f, y + 6f), Offset(x + dir * 28f, y - 14f), 7f, StrokeCap.Round)
-        }
-        MonsterSpecies.SHADOW_WOLF -> {
-            // Sleek dark wolf with glowing purple eyes & aura
-            drawRoundRect(baseBody, Offset(x - 24f, y - 12f), Size(48f, 24f), CornerRadius(12f, 12f))
-            drawCircle(baseBody, 13f, Offset(x + dir * 20f, y - 10f))
-            drawLine(baseBody, Offset(x + dir * 16f, y - 20f), Offset(x + dir * 12f, y - 30f), 5f, StrokeCap.Round)
-            drawLine(baseBody, Offset(x + dir * 22f, y - 20f), Offset(x + dir * 25f, y - 30f), 5f, StrokeCap.Round)
-            drawCircle(accent, 3.5f, Offset(x + dir * 24f, y - 12f))
-            // Tail
-            drawLine(accent.copy(alpha = 0.7f), Offset(x - dir * 22f, y - 4f), Offset(x - dir * 34f, y - 16f), 6f, StrokeCap.Round)
-        }
-        MonsterSpecies.ANCIENT_SKELETON -> {
-            // Ribcage & skull with cyan rune blade
-            drawRoundRect(Color(0xFF2D333B), Offset(x - 13f, y - 8f), Size(26f, 26f), CornerRadius(6f, 6f))
-            for (r in -1..1) {
-                drawLine(baseBody, Offset(x - 10f, y + r * 6f), Offset(x + 10f, y + r * 6f), 3.5f, StrokeCap.Round)
-            }
-            drawCircle(baseBody, 13f, Offset(x, y - 20f))
-            drawCircle(accent, 3.5f, Offset(x - 4.5f, y - 21f))
-            drawCircle(accent, 3.5f, Offset(x + 4.5f, y - 21f))
-            drawLine(accent, Offset(x + dir * 16f, y + 4f), Offset(x + dir * 30f, y - 18f), 5f, StrokeCap.Round)
-        }
-        MonsterSpecies.STONE_GOLEM -> {
-            // Bulky ancient stone titan with glowing gold core
-            drawRoundRect(baseBody, Offset(x - 28f, y - 26f), Size(56f, 48f), CornerRadius(12f, 12f))
-            drawRoundRect(Color(0xFF5A636E), Offset(x - 36f, y - 14f), Size(14f, 32f), CornerRadius(6f, 6f))
-            drawRoundRect(Color(0xFF5A636E), Offset(x + 22f, y - 14f), Size(14f, 32f), CornerRadius(6f, 6f))
-            drawCircle(accent, 9f, Offset(x, y - 4f))
-            drawCircle(Color.White.copy(alpha = 0.8f), 4f, Offset(x, y - 4f))
-            drawCircle(accent, 3.5f, Offset(x - 7f, y - 17f))
-            drawCircle(accent, 3.5f, Offset(x + 7f, y - 17f))
-        }
-        MonsterSpecies.FLAME_WYVERN -> {
-            // Winged volcanic drake
-            val wingFlap = sin(t * 7f + m.homeX) * 14f
-            val leftWing = Path().apply {
-                moveTo(x - 10f, y - 8f)
-                lineTo(x - 44f, y - 28f + wingFlap)
-                lineTo(x - 26f, y + 8f)
-                close()
-            }
-            val rightWing = Path().apply {
-                moveTo(x + 10f, y - 8f)
-                lineTo(x + 44f, y - 28f + wingFlap)
-                lineTo(x + 26f, y + 8f)
-                close()
-            }
-            drawPath(leftWing, Color(0xFF8C1E14))
-            drawPath(rightWing, Color(0xFF8C1E14))
-            drawOval(baseBody, Offset(x - 18f, y - 22f), Size(36f, 40f))
-            drawCircle(accent, 4.5f, Offset(x + dir * 6f - 5f, y - 12f))
-            drawCircle(accent, 4.5f, Offset(x + dir * 6f + 5f, y - 12f))
-        }
+    val shadowW = when (m.species) {
+        MonsterSpecies.STONE_GOLEM, MonsterSpecies.FLAME_WYVERN -> 74f
+        else -> 54f
     }
+    drawOval(
+        color = Color(0xFF0A140D).copy(alpha = 0.48f),
+        topLeft = Offset(m.x - shadowW / 2f, m.y + 12f),
+        size = Size(shadowW, 20f)
+    )
+
+    val (sprite, targetHeight) = when (m.species) {
+        MonsterSpecies.FOREST_SLIME -> atlas.monSlime to 62f
+        MonsterSpecies.GOBLIN_RAIDER -> atlas.monGoblin to 76f
+        MonsterSpecies.SHADOW_WOLF -> atlas.monWolf to 72f
+        MonsterSpecies.ANCIENT_SKELETON -> atlas.monSkeleton to 80f
+        MonsterSpecies.STONE_GOLEM -> atlas.monGolem to 96f
+        MonsterSpecies.FLAME_WYVERN -> atlas.monWyvern to 98f
+    }
+
+    drawSprite(
+        bitmap = sprite,
+        cx = x,
+        bottomY = y + 24f,
+        targetHeight = targetHeight,
+        flipX = !m.facingRight,
+        hitFlash = m.hitFlashTimer > 0f
+    )
 
     // Monster HP Bar & Level Label
     val ratio = (m.hp.toFloat() / m.maxHp.toFloat()).coerceIn(0f, 1f)
-    val barY = y - 46f
-    drawRoundRect(Color(0xFF14181C), Offset(x - 28f, barY), Size(56f, 9f), CornerRadius(4f, 4f))
-    drawRoundRect(Color(0xFFE85D5D), Offset(x - 27f, barY + 1f), Size(54f * ratio, 7f), CornerRadius(3f, 3f))
+    val barY = y - targetHeight + 12f
+    drawRoundRect(Color(0xFF14181C), Offset(x - 30f, barY), Size(60f, 9f), CornerRadius(4f, 4f))
+    drawRoundRect(Color(0xFFE85D5D), Offset(x - 29f, barY + 1f), Size(58f * ratio, 7f), CornerRadius(3f, 3f))
     drawContext.canvas.nativeCanvas.drawText("Lv.${m.species.level} ${m.species.displayName}", x, barY - 6f, labelPaint)
 }
 
@@ -253,14 +206,14 @@ fun DrawScope.drawRaidBossEntity(
     bossHitFlash: Float,
     telegraphProgress: Float,
     t: Float,
-    labelPaint: Paint
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas
 ) {
     if (raid.status != "ACTIVE" || raid.currentHp <= 0L) return
     val bx = WorldBounds.RAID_ARENA_X
     val hover = sin(t * 2.8f) * 8f
     val by = WorldBounds.RAID_ARENA_Y + hover
     val def = CombatCatalog.raidBossById[raid.bossId]
-    val primary = if (bossHitFlash > 0f) Color.White else Color(def?.primaryHex ?: 0xFFD83C2E)
     val glow = Color(def?.glowHex ?: 0xFFFFB74D)
 
     // AoE Boss Telegraph Danger Circle
@@ -279,91 +232,31 @@ fun DrawScope.drawRaidBossEntity(
     }
 
     // Colossal Ground Shadow & Aura
-    drawOval(Color(0xFF0A060A).copy(alpha = 0.65f), Offset(bx - 76f, WorldBounds.RAID_ARENA_Y + 46f), Size(152f, 44f))
-    drawCircle(glow.copy(alpha = 0.22f + 0.14f * sin(t * 4f)), 95f, Offset(bx, by))
+    drawOval(Color(0xFF0A060A).copy(alpha = 0.65f), Offset(bx - 92f, WorldBounds.RAID_ARENA_Y + 54f), Size(184f, 50f))
+    drawCircle(glow.copy(alpha = 0.22f + 0.14f * sin(t * 4f)), 112f, Offset(bx, by - 16f))
 
-    when (raid.bossId) {
-        "golem_titan" -> {
-            // Giant Crystal Aether Titan
-            drawRoundRect(primary, Offset(bx - 56f, by - 58f), Size(112f, 96f), CornerRadius(20f, 20f))
-            drawRoundRect(Color(0xFF42546B), Offset(bx - 76f, by - 36f), Size(28f, 70f), CornerRadius(12f, 12f))
-            drawRoundRect(Color(0xFF42546B), Offset(bx + 48f, by - 36f), Size(28f, 70f), CornerRadius(12f, 12f))
-            // Shoulder crystal spikes
-            val spikeL = Path().apply {
-                moveTo(bx - 52f, by - 54f)
-                lineTo(bx - 72f, by - 96f)
-                lineTo(bx - 24f, by - 54f)
-                close()
-            }
-            val spikeR = Path().apply {
-                moveTo(bx + 52f, by - 54f)
-                lineTo(bx + 72f, by - 96f)
-                lineTo(bx + 24f, by - 54f)
-                close()
-            }
-            drawPath(spikeL, glow)
-            drawPath(spikeR, glow)
-            drawCircle(glow, 20f, Offset(bx, by - 8f))
-            drawCircle(Color.White, 9f, Offset(bx, by - 8f))
-            drawCircle(glow, 7f, Offset(bx - 16f, by - 36f))
-            drawCircle(glow, 7f, Offset(bx + 16f, by - 36f))
-        }
-        "abyssal_kronos" -> {
-            // Levitating Crowned Abyssal Sovereign
-            for (i in 0..5) {
-                val ang = t * 1.8f + i * (PI.toFloat() / 3f)
-                drawCircle(glow.copy(alpha = 0.78f), 8f, Offset(bx + cos(ang) * 78f, by + sin(ang) * 44f))
-            }
-            val cloak = Path().apply {
-                moveTo(bx - 48f, by - 44f)
-                lineTo(bx + 48f, by - 44f)
-                lineTo(bx + 68f, by + 56f)
-                lineTo(bx - 68f, by + 56f)
-                close()
-            }
-            drawPath(cloak, primary)
-            drawCircle(Color(0xFF1F1233), 28f, Offset(bx, by - 58f))
-            // Floating Abyssal Crown
-            drawLine(glow, Offset(bx - 24f, by - 86f), Offset(bx, by - 108f), 7f, StrokeCap.Round)
-            drawLine(glow, Offset(bx + 24f, by - 86f), Offset(bx, by - 108f), 7f, StrokeCap.Round)
-            drawCircle(glow, 7f, Offset(bx - 10f, by - 60f))
-            drawCircle(glow, 7f, Offset(bx + 10f, by - 60f))
-        }
-        else -> {
-            // Raja Naga Ignis (Colossal Winged Fire Dragon)
-            val flap = sin(t * 5.2f) * 26f
-            val wingL = Path().apply {
-                moveTo(bx - 22f, by - 18f)
-                lineTo(bx - 118f, by - 68f + flap)
-                lineTo(bx - 88f, by + 26f + flap * 0.4f)
-                close()
-            }
-            val wingR = Path().apply {
-                moveTo(bx + 22f, by - 18f)
-                lineTo(bx + 118f, by - 68f + flap)
-                lineTo(bx + 88f, by + 26f + flap * 0.4f)
-                close()
-            }
-            drawPath(wingL, Color(0xFF7D1912))
-            drawPath(wingR, Color(0xFF7D1912))
-            drawOval(primary, Offset(bx - 42f, by - 52f), Size(84f, 92f))
-            // Golden dragon horns
-            drawLine(glow, Offset(bx - 18f, by - 48f), Offset(bx - 36f, by - 88f), 8f, StrokeCap.Round)
-            drawLine(glow, Offset(bx + 18f, by - 48f), Offset(bx + 36f, by - 88f), 8f, StrokeCap.Round)
-            // Fiery core & eyes
-            drawCircle(glow, 14f, Offset(bx, by + 4f))
-            drawCircle(glow, 7f, Offset(bx - 15f, by - 26f))
-            drawCircle(glow, 7f, Offset(bx + 15f, by - 26f))
-        }
+    val (bossSprite, bossTint) = when (raid.bossId) {
+        "golem_titan" -> atlas.bossTitan to null
+        "abyssal_kronos" -> atlas.bossTitan to Color(0xFF7B3FF2).copy(alpha = 0.28f)
+        else -> atlas.bossDragon to null
     }
 
+    drawSprite(
+        bitmap = bossSprite,
+        cx = bx,
+        bottomY = by + 76f,
+        targetHeight = 215f,
+        hitFlash = bossHitFlash > 0f,
+        tintOverlay = bossTint
+    )
+
     // World Boss Nameplate & HP Bar
-    val hpBarY = by - 116f
-    drawRoundRect(Color(0xFF140D10), Offset(bx - 76f, hpBarY), Size(152f, 14f), CornerRadius(7f, 7f))
+    val hpBarY = by - 148f
+    drawRoundRect(Color(0xFF140D10), Offset(bx - 82f, hpBarY), Size(164f, 14f), CornerRadius(7f, 7f))
     drawRoundRect(
         brush = Brush.horizontalGradient(listOf(Color(0xFFFF5252), Color(0xFFFFB74D))),
-        topLeft = Offset(bx - 74f, hpBarY + 2f),
-        size = Size(148f * raid.hpFraction, 10f),
+        topLeft = Offset(bx - 80f, hpBarY + 2f),
+        size = Size(160f * raid.hpFraction, 10f),
         cornerRadius = CornerRadius(5f, 5f)
     )
     drawContext.canvas.nativeCanvas.drawText("★ BOS RAID: ${raid.bossName}", bx, hpBarY - 10f, labelPaint)
@@ -372,33 +265,27 @@ fun DrawScope.drawRaidBossEntity(
 fun DrawScope.drawPartyTeammate(
     member: PartyMemberInfo,
     t: Float,
-    labelPaint: Paint
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas
 ) {
     // Cyan Party Synergy Ring under teammate
     val pulse = 1f + 0.08f * sin(t * 4f)
     drawCircle(
         color = Color(0xFF3BB8D8).copy(alpha = 0.65f),
-        radius = 28f * pulse,
-        center = Offset(member.posX, member.posY + 10f),
+        radius = 30f * pulse,
+        center = Offset(member.posX, member.posY + 14f),
         style = Stroke(width = 3.5f)
     )
-    drawHeroCharacter(
+    drawOval(Color(0xFF0E1D14).copy(alpha = 0.45f), Offset(member.posX - 24f, member.posY + 12f), Size(48f, 16f))
+    val bob = sin(t * 3.2f) * 2f
+    drawSprite(
+        bitmap = atlas.hero,
         cx = member.posX,
-        cy = member.posY,
-        appearance = CharacterAppearance(
-            outfitId = member.outfitId,
-            hatId = member.hatId
-        ),
-        facingX = 0f,
-        facingY = 1f,
-        walkPhase = 0f,
-        moving = false,
-        swingTimer = 0f,
-        worldTime = t,
-        scale = 0.96f,
-        showShadow = true
+        bottomY = member.posY + 24f + bob,
+        targetHeight = 82f,
+        tintOverlay = Color(0xFF3BB8D8).copy(alpha = 0.14f)
     )
-    drawContext.canvas.nativeCanvas.drawText("[Party] ${member.displayName}", member.posX, member.posY + 42f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText("[Party] ${member.displayName}", member.posX, member.posY + 46f, labelPaint)
 }
 
 fun DrawScope.drawSpecialSkillWave(px: Float, py: Float, flashTimer: Float) {

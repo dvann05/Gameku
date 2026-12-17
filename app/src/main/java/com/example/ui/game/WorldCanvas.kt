@@ -41,6 +41,7 @@ fun WorldCanvas(
     partyTeammates: List<PartyMemberInfo>,
     modifier: Modifier = Modifier
 ) {
+    val atlas = rememberGameSpriteAtlas()
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#FFF7F2E4")
@@ -86,32 +87,32 @@ fun WorldCanvas(
             val nowMs = System.currentTimeMillis()
 
             // 1. Lush Valley Terrain Base & Expanded Frontier Biomes
-            drawTerrainAndBiomes(t)
-            drawExpandedFrontierBiomes(t, labelPaint)
+            drawTerrainAndBiomes(t, atlas)
+            drawExpandedFrontierBiomes(t, labelPaint, atlas)
 
             // 2. Cobblestone Village Paths & Courtyard
-            drawVillageRoads()
+            drawVillageRoads(atlas)
 
             // 3. Turquoise Lake, Ripples & Wooden Fishing Pier
-            drawLakeAndPier(t)
+            drawLakeAndPier(t, atlas)
 
             // 4. Farm Terraces (8 Interactive Plots)
-            drawFarmZone(state.save.farmPlots, t)
+            drawFarmZone(state.save.farmPlots, t, atlas)
 
             // 5. Fenced Pasture & Wooden Barn
-            drawPastureZone()
+            drawPastureZone(atlas)
 
             // 6. Player House (6 Architectural Tiers) & Built Estate Structures
-            drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint)
-            drawEstateStructures(state.save.structures, t, labelPaint)
+            drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
+            drawEstateStructures(state.save.structures, t, labelPaint, atlas)
 
             // 7. Village Square Landmarks (Trade Board & Sovereign Monument)
-            drawVillageLandmarks(t, labelPaint)
+            drawVillageLandmarks(t, labelPaint, atlas)
 
             // 8. Resource Nodes (Forest Trees & Crystal Quarry Rocks)
             for (node in state.nodes) {
                 if (!node.isDepleted) {
-                    drawResourceNode(node, t)
+                    drawResourceNode(node, t, atlas)
                 } else {
                     drawDepletedStump(node)
                 }
@@ -121,27 +122,27 @@ fun WorldCanvas(
             for (anim in state.animalPositions) {
                 val animState = state.save.animals.firstOrNull { it.animalId == anim.animalId }
                 val ready = animState != null && nowMs >= animState.readyAtMs
-                drawLivestock(anim, ready, t)
+                drawLivestock(anim, ready, t, atlas)
             }
 
             // 10. Villager NPCs
             for (npc in GameCatalog.npcs) {
-                drawVillagerNpc(npc, t, labelPaint, subPaint)
+                drawVillagerNpc(npc, t, labelPaint, subPaint, atlas)
             }
 
             // 10b. Patrolling Frontier Monsters (Rimba Goblin, Reruntuhan Golem, Kawah Naga)
             for (mon in state.monsters) {
-                drawWorldMonster(mon, t, labelPaint)
+                drawWorldMonster(mon, t, labelPaint, atlas)
             }
 
             // 10c. Active Multiplayer Raid Boss inside Kawah Naga
             if (activeRaid != null) {
-                drawRaidBossEntity(activeRaid, state.bossHitFlash, state.bossTelegraphProgress, t, labelPaint)
+                drawRaidBossEntity(activeRaid, state.bossHitFlash, state.bossTelegraphProgress, t, labelPaint, atlas)
             }
 
             // 10d. Online Party Teammates
             for (mate in partyTeammates) {
-                drawPartyTeammate(mate, t, labelPaint)
+                drawPartyTeammate(mate, t, labelPaint, atlas)
             }
 
             // 11. Active Target Highlight Ring
@@ -153,7 +154,7 @@ fun WorldCanvas(
             drawSpecialSkillWave(state.playerX, state.playerY, state.skillFlashTimer)
 
             // 12. Player Character + Tool/Weapon Swing Arc
-            drawPlayerCharacter(state, labelPaint)
+            drawPlayerCharacter(state, labelPaint, atlas)
 
             // 12b. Waypoint Directional Guide Arrow
             state.waypoint?.let { wp ->
@@ -181,38 +182,36 @@ fun WorldCanvas(
     }
 }
 
-private fun DrawScope.drawTerrainAndBiomes(t: Float) {
-    // Rich sunlit meadow base
+private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
+    // Rich hand-painted sunlit meadow base (seamless tiled texture)
     drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF457D46), Color(0xFF538E4C), Color(0xFF3E7242))
-        ),
+        brush = atlas.grassBrush,
         topLeft = Offset.Zero,
         size = Size(WorldBounds.WIDTH, WorldBounds.HEIGHT)
     )
 
-    // Forest floor biome (North-West)
+    // Forest floor biome shade (North-West)
     drawOval(
-        color = Color(0xFF2E5C38).copy(alpha = 0.72f),
+        color = Color(0xFF1A3D24).copy(alpha = 0.36f),
         topLeft = Offset(30f, 20f),
         size = Size(780f, 470f)
     )
 
     // Crystal quarry slate plateau (North-East)
     drawOval(
-        color = Color(0xFF565E68).copy(alpha = 0.85f),
+        color = Color(0xFF4A535E).copy(alpha = 0.78f),
         topLeft = Offset(1380f, 55f),
         size = Size(760f, 495f)
     )
     drawOval(
-        color = Color(0xFF6B737E).copy(alpha = 0.5f),
+        color = Color(0xFF6B737E).copy(alpha = 0.42f),
         topLeft = Offset(1460f, 110f),
         size = Size(580f, 360f)
     )
 
-    // Homestead golden lawn terrace (Center-North)
+    // Homestead warm sunlit highlight (Center-North)
     drawRoundRect(
-        color = Color(0xFF639D52),
+        color = Color(0xFF9BE06A).copy(alpha = 0.14f),
         topLeft = Offset(775f, 145f),
         size = Size(510f, 405f),
         cornerRadius = CornerRadius(48f, 48f)
@@ -245,29 +244,28 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float) {
     )
 }
 
-private fun DrawScope.drawVillageRoads() {
-    val roadColor = Color(0xFFC5A879)
-    val roadBorder = Color(0xFF9C7E52)
+private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
+    val roadBorder = Color(0xFF8C6E45)
 
     // Main North-South avenue from House to Village Plaza
     drawRoundRect(roadBorder, Offset(972f, 420f), Size(96f, 460f), CornerRadius(30f, 30f))
-    drawRoundRect(roadColor, Offset(980f, 426f), Size(80f, 448f), CornerRadius(26f, 26f))
+    drawRoundRect(atlas.cobbleBrush, Offset(980f, 426f), Size(80f, 448f), CornerRadius(26f, 26f))
 
     // East-West road connecting Farm, Plaza, Trade Board, and Pier
     drawRoundRect(roadBorder, Offset(540f, 760f), Size(1060f, 88f), CornerRadius(32f, 32f))
-    drawRoundRect(roadColor, Offset(546f, 768f), Size(1048f, 72f), CornerRadius(26f, 26f))
+    drawRoundRect(atlas.cobbleBrush, Offset(546f, 768f), Size(1048f, 72f), CornerRadius(26f, 26f))
 
     // Plaza cobblestone circle
     drawCircle(roadBorder, radius = 152f, center = Offset(1180f, 785f))
-    drawCircle(Color(0xFFD2B88C), radius = 142f, center = Offset(1180f, 785f))
-    drawCircle(Color(0xFFB59668), radius = 92f, center = Offset(1180f, 785f), style = Stroke(4f))
+    drawCircle(atlas.cobbleBrush, radius = 142f, center = Offset(1180f, 785f))
+    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.55f), radius = 92f, center = Offset(1180f, 785f), style = Stroke(4f))
 
     // Trail to Forest & Quarry
-    drawRoundRect(roadColor.copy(alpha = 0.72f), Offset(620f, 315f), Size(380f, 46f), CornerRadius(20f, 20f))
-    drawRoundRect(roadColor.copy(alpha = 0.72f), Offset(1040f, 315f), Size(430f, 46f), CornerRadius(20f, 20f))
+    drawRoundRect(atlas.cobbleBrush, Offset(620f, 315f), Size(380f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
+    drawRoundRect(atlas.cobbleBrush, Offset(1040f, 315f), Size(430f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
 }
 
-private fun DrawScope.drawLakeAndPier(t: Float) {
+private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     // Sandy shore rim
     drawOval(
         color = Color(0xFFD9C08B),
@@ -277,13 +275,9 @@ private fun DrawScope.drawLakeAndPier(t: Float) {
         ),
         size = Size((WorldBounds.LAKE_RADIUS_X + 24f) * 2f, (WorldBounds.LAKE_RADIUS_Y + 24f) * 2f)
     )
-    // Turquoise deep water
+    // Hand-painted turquoise lake water texture
     drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF42C5E2), Color(0xFF228EB0), Color(0xFF176685)),
-            center = Offset(WorldBounds.LAKE_CENTER_X - 40f, WorldBounds.LAKE_CENTER_Y - 30f),
-            radius = WorldBounds.LAKE_RADIUS_X
-        ),
+        brush = atlas.waterBrush,
         topLeft = Offset(
             WorldBounds.LAKE_CENTER_X - WorldBounds.LAKE_RADIUS_X,
             WorldBounds.LAKE_CENTER_Y - WorldBounds.LAKE_RADIUS_Y
@@ -323,7 +317,7 @@ private fun DrawScope.drawLakeAndPier(t: Float) {
     }
 }
 
-private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float) {
+private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: GameSpriteAtlas) {
     // Timber border surrounding the 8 plots
     drawRoundRect(
         color = Color(0xFF704A28),
@@ -348,7 +342,6 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float) {
             size = Size(74f, 66f),
             cornerRadius = CornerRadius(9f, 9f)
         )
-        // Furrow lines
         for (row in -1..1) {
             drawLine(
                 color = Color(0xFF3A2313).copy(alpha = 0.45f),
@@ -359,9 +352,12 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float) {
         }
 
         if (plot != null && plot.stage > 0) {
-            val cropDef = GameCatalog.cropBySeedId[plot.cropId]
-            val cropColor = Color(cropDef?.colorHex ?: 0xFFE8C85A)
             val sway = sin(t * 3f + coord.plotIndex) * 2.5f
+            val cropSprite = when (plot.cropId) {
+                "carrot_seed" -> atlas.cropCarrot
+                "pumpkin_seed" -> atlas.cropPumpkin
+                else -> atlas.cropWheat
+            }
             when (plot.stage) {
                 1 -> {
                     for (dx in listOf(-16f, 0f, 16f)) {
@@ -369,308 +365,146 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float) {
                     }
                 }
                 2 -> {
-                    for (dx in listOf(-18f, 0f, 18f)) {
-                        drawLine(Color(0xFF3DA658), Offset(coord.x + dx, coord.y + 10f), Offset(coord.x + dx + sway, coord.y - 12f), 5f, StrokeCap.Round)
-                        drawCircle(Color(0xFF57D473), 9f, Offset(coord.x + dx + sway, coord.y - 12f))
-                    }
+                    drawSprite(cropSprite, coord.x + sway * 0.5f, coord.y + 18f, targetHeight = 42f, alpha = 0.88f)
                 }
                 3 -> {
-                    // Ripe lush glowing crop
-                    for (dx in listOf(-18f, 0f, 18f)) {
-                        drawLine(Color(0xFF3DA658), Offset(coord.x + dx, coord.y + 14f), Offset(coord.x + dx + sway, coord.y - 14f), 6f, StrokeCap.Round)
-                        drawCircle(cropColor, 11.5f, Offset(coord.x + dx + sway, coord.y - 14f))
-                    }
-                    // Ready sparkle
+                    drawSprite(cropSprite, coord.x + sway, coord.y + 22f, targetHeight = 64f)
                     val pulse = 0.55f + 0.45f * sin(t * 5f + coord.plotIndex)
-                    drawCircle(Color(0xFFFFF3B0).copy(alpha = pulse), 5f, Offset(coord.x + 22f, coord.y - 24f))
+                    drawCircle(Color(0xFFFFF3B0).copy(alpha = pulse), 5.5f, Offset(coord.x + 22f, coord.y - 26f))
                 }
             }
         }
     }
 }
 
-private fun DrawScope.drawPastureZone() {
-    // Lush clover pasture
+private fun DrawScope.drawPastureZone(atlas: GameSpriteAtlas) {
+    // Lush clover pasture highlight
     drawRoundRect(
-        color = Color(0xFF5CA14E),
+        color = Color(0xFF8BD86A).copy(alpha = 0.16f),
         topLeft = Offset(WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_TOP),
         size = Size(WorldBounds.PASTURE_RIGHT - WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_BOTTOM - WorldBounds.PASTURE_TOP),
         cornerRadius = CornerRadius(24f, 24f)
     )
     // Wooden fence perimeter
     drawRoundRect(
-        color = Color(0xFF8B5A2B),
+        color = Color(0xFF7D4E24),
         topLeft = Offset(WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_TOP),
         size = Size(WorldBounds.PASTURE_RIGHT - WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_BOTTOM - WorldBounds.PASTURE_TOP),
         cornerRadius = CornerRadius(24f, 24f),
         style = Stroke(width = 10f)
     )
-    // Cozy Red Barn on left edge of pasture
-    val bx = 260f
-    val by = 965f
-    drawRoundRect(Color(0xFF213624).copy(alpha = 0.45f), Offset(bx - 6f, by + 48f), Size(112f, 34f), CornerRadius(14f, 14f))
-    drawRoundRect(Color(0xFFB84336), Offset(bx, by), Size(100f, 66f), CornerRadius(8f, 8f))
-    val roof = Path().apply {
-        moveTo(bx - 12f, by + 8f)
-        lineTo(bx + 50f, by - 34f)
-        lineTo(bx + 112f, by + 8f)
-        close()
-    }
-    drawPath(roof, Color(0xFF6B2822))
-    drawRect(Color(0xFFF2E6D0), Offset(bx + 36f, by + 26f), Size(28f, 40f))
-    drawLine(Color(0xFF6B2822), Offset(bx + 36f, by + 26f), Offset(bx + 64f, by + 66f), 3f)
-    drawLine(Color(0xFF6B2822), Offset(bx + 64f, by + 26f), Offset(bx + 36f, by + 66f), 3f)
+    // HD Hand-Painted Red Barn on left edge of pasture
+    val bx = 310f
+    val by = 1042f
+    drawOval(Color(0xFF132617).copy(alpha = 0.42f), Offset(bx - 64f, by - 22f), Size(128f, 36f))
+    drawSprite(atlas.farmBarn, cx = bx, bottomY = by, targetHeight = 132f)
 }
 
-private fun DrawScope.drawPlayerHouse(level: Int, t: Float, labelPaint: Paint) {
+private fun DrawScope.drawPlayerHouse(level: Int, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     val cx = WorldBounds.HOUSE_X
     val cy = WorldBounds.HOUSE_Y
 
-    // Ground shadow
-    val footprintW = 130f + level * 22f
-    drawOval(
-        color = Color(0xFF1A3320).copy(alpha = 0.42f),
-        topLeft = Offset(cx - footprintW / 2f, cy + 28f),
-        size = Size(footprintW, 56f)
-    )
+    val (sprite, height) = when (level) {
+        1 -> atlas.houseTent to 135f
+        2 -> atlas.houseCottage to 165f
+        3 -> atlas.houseCottage to 185f
+        4 -> atlas.houseVilla to 215f
+        5 -> atlas.houseVilla to 235f
+        else -> atlas.housePalace to 275f
+    }
 
-    when (level) {
-        1 -> {
-            // Pioneer Tent
-            val tent = Path().apply {
-                moveTo(cx - 58f, cy + 44f)
-                lineTo(cx, cy - 38f)
-                lineTo(cx + 58f, cy + 44f)
-                close()
-            }
-            drawPath(tent, Color(0xFFE6D4A7))
-            val door = Path().apply {
-                moveTo(cx - 16f, cy + 44f)
-                lineTo(cx, cy + 4f)
-                lineTo(cx + 16f, cy + 44f)
-                close()
-            }
-            drawPath(door, Color(0xFF423020))
-        }
-        2 -> {
-            // Timber Cabin
-            drawRoundRect(Color(0xFF9C6639), Offset(cx - 66f, cy - 12f), Size(132f, 68f), CornerRadius(8f, 8f))
-            val roof = Path().apply {
-                moveTo(cx - 80f, cy - 6f)
-                lineTo(cx, cy - 64f)
-                lineTo(cx + 80f, cy - 6f)
-                close()
-            }
-            drawPath(roof, Color(0xFFB85A34))
-            drawRect(Color(0xFF523018), Offset(cx - 16f, cy + 16f), Size(32f, 40f))
-            drawRect(Color(0xFFFFE082), Offset(cx + 26f, cy + 6f), Size(22f, 20f))
-        }
-        3 -> {
-            // Stone Hearth Cottage
-            drawRoundRect(Color(0xFF8B959E), Offset(cx - 78f, cy - 18f), Size(156f, 76f), CornerRadius(8f, 8f))
-            drawRect(Color(0xFF636B73), Offset(cx + 42f, cy - 76f), Size(22f, 42f)) // Chimney
-            val smokeY = cy - 86f - ((t * 22f) % 34f)
-            drawCircle(Color.White.copy(alpha = 0.45f), 11f, Offset(cx + 53f + sin(t * 2f) * 5f, smokeY))
-            val roof = Path().apply {
-                moveTo(cx - 92f, cy - 12f)
-                lineTo(cx, cy - 78f)
-                lineTo(cx + 92f, cy - 12f)
-                close()
-            }
-            drawPath(roof, Color(0xFFD16036))
-            drawRect(Color(0xFF5A371E), Offset(cx - 18f, cy + 16f), Size(36f, 42f))
-            drawRect(Color(0xFFFFE082), Offset(cx - 58f, cy + 4f), Size(24f, 22f))
-            drawRect(Color(0xFFFFE082), Offset(cx + 34f, cy + 4f), Size(24f, 22f))
-        }
-        4 -> {
-            // Noble Villa
-            drawRoundRect(Color(0xFFF0E4C8), Offset(cx - 94f, cy - 32f), Size(188f, 92f), CornerRadius(10f, 10f))
-            drawRect(Color(0xFF7D4B28), Offset(cx - 94f, cy + 8f), Size(188f, 8f))
-            val roof = Path().apply {
-                moveTo(cx - 108f, cy - 26f)
-                lineTo(cx, cy - 94f)
-                lineTo(cx + 108f, cy - 26f)
-                close()
-            }
-            drawPath(roof, Color(0xFF287354))
-            drawRoundRect(Color(0xFF6B3E20), Offset(cx - 20f, cy + 16f), Size(40f, 44f), CornerRadius(6f, 6f))
-            for (wx in listOf(-68f, -38f, 38f, 68f)) {
-                drawRect(Color(0xFFFFE082), Offset(cx + wx - 10f, cy - 18f), Size(20f, 20f))
-            }
-        }
-        5 -> {
-            // Duke's Keep
-            drawRoundRect(Color(0xFF7C8691), Offset(cx - 105f, cy - 42f), Size(210f, 102f), CornerRadius(8f, 8f))
-            // Side Towers
-            drawRect(Color(0xFF65707C), Offset(cx - 122f, cy - 72f), Size(42f, 132f))
-            drawRect(Color(0xFF65707C), Offset(cx + 80f, cy - 72f), Size(42f, 132f))
-            // Banners
-            drawRect(Color(0xFF2E9C66), Offset(cx - 110f, cy - 50f), Size(18f, 42f))
-            drawRect(Color(0xFF2E9C66), Offset(cx + 92f, cy - 50f), Size(18f, 42f))
-            // Arched gate
-            drawRoundRect(Color(0xFF472C19), Offset(cx - 24f, cy + 8f), Size(48f, 52f), CornerRadius(22f, 22f))
-            drawCircle(Color(0xFFF2C14E), 10f, Offset(cx, cy - 20f))
-        }
-        else -> {
-            // Level 6: Grand Sovereign Palace
-            drawRoundRect(Color(0xFFF5ECD8), Offset(cx - 118f, cy - 46f), Size(236f, 108f), CornerRadius(10f, 10f))
-            drawRect(Color(0xFFE5D7B8), Offset(cx - 138f, cy - 82f), Size(46f, 144f))
-            drawRect(Color(0xFFE5D7B8), Offset(cx + 92f, cy - 82f), Size(46f, 144f))
-            // Golden Spires
-            val centerSpire = Path().apply {
-                moveTo(cx - 56f, cy - 46f)
-                lineTo(cx, cy - 128f)
-                lineTo(cx + 56f, cy - 46f)
-                close()
-            }
-            drawPath(centerSpire, Color(0xFFF2C14E))
-            val leftSpire = Path().apply {
-                moveTo(cx - 144f, cy - 82f)
-                lineTo(cx - 115f, cy - 122f)
-                lineTo(cx - 86f, cy - 82f)
-                close()
-            }
-            drawPath(leftSpire, Color(0xFF2D8C61))
-            val rightSpire = Path().apply {
-                moveTo(cx + 86f, cy - 82f)
-                lineTo(cx + 115f, cy - 122f)
-                lineTo(cx + 144f, cy - 82f)
-                close()
-            }
-            drawPath(rightSpire, Color(0xFF2D8C61))
-            drawRoundRect(Color(0xFF5D3418), Offset(cx - 26f, cy + 8f), Size(52f, 54f), CornerRadius(24f, 24f))
-            val glow = 0.5f + 0.5f * sin(t * 3.5f)
-            drawCircle(Color(0xFFFFF1A8).copy(alpha = glow), 16f, Offset(cx, cy - 128f))
-        }
+    val footprintW = height * 0.95f
+    drawOval(
+        color = Color(0xFF102616).copy(alpha = 0.44f),
+        topLeft = Offset(cx - footprintW / 2f, cy + 28f),
+        size = Size(footprintW, 54f)
+    )
+    drawSprite(sprite, cx = cx, bottomY = cy + 64f, targetHeight = height)
+
+    if (level >= 6) {
+        val glow = 0.45f + 0.45f * sin(t * 3.5f)
+        drawCircle(Color(0xFFFFF1A8).copy(alpha = glow), 18f, Offset(cx, cy - height * 0.72f))
     }
 
     val tierName = GameCatalog.houseTiers.firstOrNull { it.level == level }?.name ?: "Rumah Lv.$level"
-    drawContext.canvas.nativeCanvas.drawText("$tierName (Lv.$level)", cx, cy + 88f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText("$tierName (Lv.$level)", cx, cy + 92f, labelPaint)
 }
 
-private fun DrawScope.drawEstateStructures(builtIds: List<String>, t: Float, labelPaint: Paint) {
+private fun DrawScope.drawEstateStructures(builtIds: List<String>, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     for (struct in GameCatalog.structures) {
         if (!builtIds.contains(struct.id)) continue
         val x = struct.worldX
         val y = struct.worldY
-        drawOval(Color(0xFF1A3020).copy(alpha = 0.4f), Offset(x - 36f, y + 18f), Size(72f, 26f))
-        when (struct.id) {
-            "windmill" -> {
-                drawRoundRect(Color(0xFFD9C398), Offset(x - 22f, y - 36f), Size(44f, 66f), CornerRadius(8f, 8f))
-                val angle = t * 1.6f
-                for (i in 0..3) {
-                    val a = angle + i * (PI.toFloat() / 2f)
-                    drawLine(
-                        color = Color(0xFFF7F2E4),
-                        start = Offset(x, y - 22f),
-                        end = Offset(x + cos(a) * 38f, y - 22f + sin(a) * 38f),
-                        strokeWidth = 7f,
-                        cap = StrokeCap.Round
-                    )
-                }
-                drawCircle(Color(0xFF7D4B28), 7f, Offset(x, y - 22f))
-            }
-            "forge" -> {
-                drawRoundRect(Color(0xFF5E656E), Offset(x - 30f, y - 22f), Size(60f, 48f), CornerRadius(8f, 8f))
-                val flameR = 11f + sin(t * 9f) * 2.5f
-                drawCircle(Color(0xFFFF7043), flameR, Offset(x, y + 4f))
-                drawCircle(Color(0xFFFFD54F), flameR * 0.55f, Offset(x, y + 6f))
-            }
-            "watchtower" -> {
-                drawRect(Color(0xFF7D8A96), Offset(x - 20f, y - 54f), Size(40f, 82f))
-                drawRect(Color(0xFF54616D), Offset(x - 28f, y - 64f), Size(56f, 18f))
-                drawRect(Color(0xFFF2C14E), Offset(x + 12f, y - 82f), Size(18f, 12f))
-            }
-            "monument" -> {
-                drawRoundRect(Color(0xFF8A949E), Offset(x - 28f, y + 4f), Size(56f, 22f), CornerRadius(6f, 6f))
-                val crystal = Path().apply {
-                    moveTo(x, y - 54f)
-                    lineTo(x + 20f, y - 10f)
-                    lineTo(x, y + 10f)
-                    lineTo(x - 20f, y - 10f)
-                    close()
-                }
-                drawPath(crystal, Color(0xFFA77BFF))
-                drawCircle(Color(0xFFE0C8FF).copy(alpha = 0.45f + 0.35f * sin(t * 4f)), 24f, Offset(x, y - 20f))
-            }
+        drawOval(Color(0xFF14291A).copy(alpha = 0.42f), Offset(x - 44f, y + 14f), Size(88f, 28f))
+        val sprite = when (struct.id) {
+            "windmill" -> atlas.structWindmill
+            "forge" -> atlas.structForge
+            "watchtower" -> atlas.structWatchtower
+            else -> atlas.structMonument
         }
-        drawContext.canvas.nativeCanvas.drawText(struct.name, x, y + 46f, labelPaint)
+        drawSprite(sprite, cx = x, bottomY = y + 32f, targetHeight = 126f)
+        if (struct.id == "monument") {
+            drawCircle(Color(0xFFE0C8FF).copy(alpha = 0.30f + 0.25f * sin(t * 4f)), 32f, Offset(x, y - 34f))
+        }
+        drawContext.canvas.nativeCanvas.drawText(struct.name, x, y + 54f, labelPaint)
     }
 }
 
-private fun DrawScope.drawVillageLandmarks(t: Float, labelPaint: Paint) {
+private fun DrawScope.drawVillageLandmarks(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     // Player Trade Plaza Stall
     val tx = WorldBounds.TRADE_BOARD_X
     val ty = WorldBounds.TRADE_BOARD_Y
     drawOval(Color(0xFF223526).copy(alpha = 0.4f), Offset(tx - 46f, ty + 20f), Size(92f, 26f))
     drawRoundRect(Color(0xFF7D4B28), Offset(tx - 42f, ty - 8f), Size(84f, 40f), CornerRadius(6f, 6f))
-    // Striped market awning
     for (i in 0..4) {
         val c = if (i % 2 == 0) Color(0xFFE05D44) else Color(0xFFF7F2E4)
         drawRect(c, Offset(tx - 46f + i * 18.4f, ty - 34f), Size(18.4f, 26f))
     }
     drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, ty + 56f, labelPaint)
 
-    // Sovereign Leaderboard Monument
+    // Sovereign Leaderboard Monument (HD Obelisk)
     val rx = WorldBounds.RANK_MONUMENT_X
     val ry = WorldBounds.RANK_MONUMENT_Y
-    drawCircle(Color(0xFF7C858E), 32f, Offset(rx, ry + 8f))
-    drawCircle(Color(0xFFA6B0BA), 24f, Offset(rx, ry + 4f))
-    val pulse = 1f + 0.12f * sin(t * 3f)
-    drawCircle(Color(0xFFF2C14E), 15f * pulse, Offset(rx, ry - 16f))
+    drawOval(Color(0xFF182A1E).copy(alpha = 0.44f), Offset(rx - 38f, ry + 14f), Size(76f, 24f))
+    drawSprite(atlas.structMonument, cx = rx, bottomY = ry + 32f, targetHeight = 112f)
+    val pulse = 0.25f + 0.2f * sin(t * 3f)
+    drawCircle(Color(0xFFF2C14E).copy(alpha = pulse), 26f, Offset(rx, ry - 32f))
     drawContext.canvas.nativeCanvas.drawText("Tugu Penguasa", rx, ry + 54f, labelPaint)
 }
 
-private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float) {
+private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: GameSpriteAtlas) {
     val shake = if (node.shakeTimer > 0f) sin(node.shakeTimer * 55f) * 6f else 0f
     val x = node.x + shake
     val y = node.y
 
     if (node.isTree) {
-        val sway = sin(t * 1.8f + node.x * 0.01f) * 3f
-        drawOval(Color(0xFF1A3320).copy(alpha = 0.42f), Offset(x - 32f, y + 14f), Size(64f, 24f))
-        // Trunk
-        drawRoundRect(Color(0xFF6B4226), Offset(x - 10f, y - 10f), Size(20f, 38f), CornerRadius(5f, 5f))
-        val (foliageDark, foliageLight) = when (node.kind) {
-            ResourceNodeKind.PINE_TREE -> Color(0xFF1E5936) to Color(0xFF318A53)
-            ResourceNodeKind.OAK_TREE -> Color(0xFF2D6E3B) to Color(0xFF4CA855)
-            else -> Color(0xFF5D3A1F) to Color(0xFFA86B34) // Golden-amber Ironwood
+        val sway = sin(t * 1.8f + node.x * 0.01f) * 2.5f
+        drawOval(Color(0xFF112617).copy(alpha = 0.44f), Offset(x - 36f, y + 12f), Size(72f, 26f))
+        val (treeSprite, tint) = when (node.kind) {
+            ResourceNodeKind.PINE_TREE -> atlas.treePine to null
+            ResourceNodeKind.OAK_TREE -> atlas.treeOak to null
+            else -> atlas.treeOak to Color(0xFFD98A32).copy(alpha = 0.24f)
         }
-        drawCircle(foliageDark, 34f, Offset(x + sway * 0.5f, y - 24f))
-        drawCircle(foliageLight, 26f, Offset(x - 8f + sway, y - 34f))
-        drawCircle(foliageLight.copy(alpha = 0.85f), 20f, Offset(x + 12f + sway, y - 22f))
+        drawSprite(treeSprite, cx = x + sway, bottomY = y + 28f, targetHeight = 118f, tintOverlay = tint)
     } else {
-        // Mineral Rock / Ore Vein
-        drawOval(Color(0xFF1E262E).copy(alpha = 0.45f), Offset(x - 32f, y + 12f), Size(64f, 22f))
-        val rockPath = Path().apply {
-            moveTo(x - 30f, y + 18f)
-            lineTo(x - 24f, y - 14f)
-            lineTo(x - 2f, y - 26f)
-            lineTo(x + 26f, y - 12f)
-            lineTo(x + 30f, y + 18f)
-            close()
+        drawOval(Color(0xFF141B22).copy(alpha = 0.46f), Offset(x - 34f, y + 12f), Size(68f, 24f))
+        val (rockSprite, tint) = when (node.kind) {
+            ResourceNodeKind.CRYSTAL_VEIN -> atlas.rockCrystal to null
+            ResourceNodeKind.GOLD_VEIN -> atlas.rockOre to Color(0xFFF2C14E).copy(alpha = 0.26f)
+            else -> atlas.rockOre to null
         }
-        drawPath(rockPath, Color(0xFF6F7A84))
-        val glintColor = when (node.kind) {
-            ResourceNodeKind.STONE_ROCK -> Color(0xFFB4BEC7)
-            ResourceNodeKind.IRON_VEIN -> Color(0xFF7FA6C9)
-            ResourceNodeKind.GOLD_VEIN -> Color(0xFFF2C14E)
-            else -> Color(0xFFB888FF)
-        }
-        drawCircle(glintColor, 7f, Offset(x - 10f, y - 4f))
-        drawCircle(glintColor, 6f, Offset(x + 11f, y - 8f))
-        drawCircle(glintColor, 5f, Offset(x + 2f, y + 6f))
+        drawSprite(rockSprite, cx = x, bottomY = y + 24f, targetHeight = 76f, tintOverlay = tint)
         if (node.kind == ResourceNodeKind.CRYSTAL_VEIN || node.kind == ResourceNodeKind.GOLD_VEIN) {
-            val shimmer = 0.4f + 0.6f * sin(t * 4.5f + node.x)
-            drawCircle(Color.White.copy(alpha = shimmer), 3.5f, Offset(x + 10f, y - 10f))
+            val shimmer = 0.35f + 0.55f * sin(t * 4.5f + node.x)
+            drawCircle(Color.White.copy(alpha = shimmer), 4f, Offset(x + 12f, y - 22f))
         }
     }
 
     // Mini HP bar when partially damaged
     if (node.hp < node.maxHp) {
         val ratio = node.hp.toFloat() / node.maxHp.toFloat()
-        drawRoundRect(Color(0xFF121F18), Offset(x - 24f, y - 58f), Size(48f, 8f), CornerRadius(4f, 4f))
-        drawRoundRect(Color(0xFF3CCB7F), Offset(x - 23f, y - 57f), Size(46f * ratio, 6f), CornerRadius(3f, 3f))
+        drawRoundRect(Color(0xFF121F18), Offset(x - 24f, y - 72f), Size(48f, 8f), CornerRadius(4f, 4f))
+        drawRoundRect(Color(0xFF3CCB7F), Offset(x - 23f, y - 71f), Size(46f * ratio, 6f), CornerRadius(3f, 3f))
     }
 }
 
@@ -683,69 +517,45 @@ private fun DrawScope.drawDepletedStump(node: ResourceNode) {
     }
 }
 
-private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Float) {
+private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Float, atlas: GameSpriteAtlas) {
     val hop = kotlin.math.abs(sin(t * 5f + anim.x * 0.05f)) * 4f
     val x = anim.x
     val y = anim.y - hop
 
-    drawOval(Color(0xFF1D3822).copy(alpha = 0.35f), Offset(anim.x - 16f, anim.y + 10f), Size(32f, 12f))
+    drawOval(Color(0xFF142B19).copy(alpha = 0.38f), Offset(anim.x - 20f, anim.y + 10f), Size(40f, 14f))
 
-    val bodyColor = Color(GameCatalog.animalByType[anim.animalType]?.colorHex ?: 0xFFF7E5C8)
-    when (anim.animalType) {
-        "chicken" -> {
-            drawCircle(bodyColor, 13f, Offset(x, y))
-            drawCircle(Color(0xFFE05252), 4f, Offset(x + if (anim.facingRight) 6f else -6f, y - 12f))
-            drawCircle(Color(0xFFF2C14E), 4f, Offset(x + if (anim.facingRight) 13f else -13f, y - 2f))
-        }
-        "sheep" -> {
-            drawCircle(bodyColor, 18f, Offset(x, y))
-            drawCircle(Color(0xFF3B322C), 9f, Offset(x + if (anim.facingRight) 15f else -15f, y - 3f))
-        }
-        "cow" -> {
-            drawRoundRect(Color(0xFFF7F2E4), Offset(x - 20f, y - 13f), Size(40f, 26f), CornerRadius(10f, 10f))
-            drawCircle(Color(0xFF4B372B), 7f, Offset(x - 6f, y - 2f))
-            drawCircle(Color(0xFF4B372B), 5f, Offset(x + 8f, y + 3f))
-            drawCircle(Color(0xFFE6C2A8), 9f, Offset(x + if (anim.facingRight) 20f else -20f, y - 5f))
-        }
-        else -> {
-            // Golden Stag
-            drawRoundRect(bodyColor, Offset(x - 18f, y - 12f), Size(36f, 24f), CornerRadius(10f, 10f))
-            drawCircle(Color(0xFFFFE588), 10f, Offset(x + if (anim.facingRight) 17f else -17f, y - 9f))
-            // Glowing golden antlers
-            drawLine(Color(0xFFFFF5B8), Offset(x + if (anim.facingRight) 17f else -17f, y - 18f), Offset(x + if (anim.facingRight) 24f else -24f, y - 30f), 3.5f)
-            drawLine(Color(0xFFFFF5B8), Offset(x + if (anim.facingRight) 14f else -14f, y - 18f), Offset(x + if (anim.facingRight) 8f else -8f, y - 30f), 3.5f)
-        }
+    val (sprite, h) = when (anim.animalType) {
+        "chicken" -> atlas.animalChicken to 44f
+        "sheep" -> atlas.animalSheep to 54f
+        "cow" -> atlas.animalCow to 62f
+        else -> atlas.animalStag to 72f
     }
+    drawSprite(sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = !anim.facingRight)
 
     if (ready) {
         val bob = sin(t * 6f) * 3f
-        drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - 28f + bob))
-        drawCircle(Color(0xFF121F18), 4f, Offset(x, y - 28f + bob))
+        drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))
+        drawCircle(Color(0xFF121F18), 4f, Offset(x, y - h + 12f + bob))
     }
 }
 
-private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, subPaint: Paint) {
-    val bob = sin(t * 2.6f + npc.worldX * 0.02f) * 2.5f
+private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, subPaint: Paint, atlas: GameSpriteAtlas) {
+    val bob = sin(t * 2.6f + npc.worldX * 0.02f) * 2.2f
     val x = npc.worldX
     val y = npc.worldY + bob
 
-    drawOval(Color(0xFF1B3322).copy(alpha = 0.4f), Offset(x - 18f, npc.worldY + 14f), Size(36f, 14f))
-    // Cloak body
-    drawRoundRect(Color(npc.cloakHex), Offset(x - 15f, y - 10f), Size(30f, 30f), CornerRadius(12f, 12f))
-    // Head
-    drawCircle(Color(0xFFF3CFA8), 12f, Offset(x, y - 20f))
-    // Hair / Hat accent
-    drawArc(
-        color = Color(0xFF3E291A),
-        startAngle = 180f,
-        sweepAngle = 180f,
-        useCenter = true,
-        topLeft = Offset(x - 13f, y - 33f),
-        size = Size(26f, 18f)
-    )
+    drawOval(Color(0xFF132619).copy(alpha = 0.44f), Offset(x - 22f, npc.worldY + 12f), Size(44f, 16f))
+    val (sprite, tint) = when (npc.id) {
+        "elder_arya" -> atlas.npcElder to null
+        "smith_raka" -> atlas.npcSmith to null
+        "merchant_sari" -> atlas.npcMerchant to null
+        "angler_laras" -> atlas.npcMerchant to Color(0xFF3BB8D8).copy(alpha = 0.18f)
+        else -> atlas.npcSmith to Color(0xFFD84339).copy(alpha = 0.16f)
+    }
+    drawSprite(sprite, cx = x, bottomY = y + 24f, targetHeight = 82f, tintOverlay = tint)
 
-    drawContext.canvas.nativeCanvas.drawText(npc.name, x, npc.worldY + 42f, labelPaint)
-    drawContext.canvas.nativeCanvas.drawText(npc.role, x, npc.worldY - 40f, subPaint)
+    drawContext.canvas.nativeCanvas.drawText(npc.name, x, npc.worldY + 46f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText(npc.role, x, npc.worldY - 62f, subPaint)
 }
 
 private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
@@ -767,21 +577,47 @@ private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
     )
 }
 
-private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: Paint) {
-    drawHeroCharacter(
-        cx = state.playerX,
-        cy = state.playerY,
-        appearance = state.save.appearance,
-        facingX = state.facingX,
-        facingY = state.facingY,
-        walkPhase = state.walkPhase,
-        moving = state.moving,
-        swingTimer = state.swingTimer,
-        worldTime = state.worldTime,
-        scale = 1f,
-        showShadow = true
+private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: Paint, atlas: GameSpriteAtlas) {
+    val cx = state.playerX
+    val cy = state.playerY
+    val bob = if (state.moving) kotlin.math.abs(sin(state.walkPhase)) * 5f else sin(state.worldTime * 3f) * 1.6f
+
+    // Ground shadow
+    drawOval(Color(0xFF0E2014).copy(alpha = 0.48f), Offset(cx - 24f, cy + 12f), Size(48f, 16f))
+
+    // Cosmetic Aura Ring underneath hero
+    when (state.save.appearance.auraId) {
+        "aura_leaf" -> drawOval(Color(0xFF3CCB7F).copy(alpha = 0.30f), Offset(cx - 34f, cy + 4f), Size(68f, 24f))
+        "aura_gold" -> drawOval(Color(0xFFF2C14E).copy(alpha = 0.45f), Offset(cx - 36f, cy + 3f), Size(72f, 26f), style = Stroke(3.5f))
+        "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 2f), Size(76f, 28f), style = Stroke(3.5f))
+    }
+
+    // HD Hand-Painted Hero Sprite
+    drawSprite(
+        bitmap = atlas.hero,
+        cx = cx,
+        bottomY = cy + 24f - bob,
+        targetHeight = 86f,
+        flipX = state.facingX < -0.15f,
+        hitFlash = state.playerHitFlash > 0f
     )
-    drawContext.canvas.nativeCanvas.drawText(state.save.displayName, state.playerX, state.playerY + 42f, labelPaint)
+
+    // Golden Sword Swing Slash Arc
+    if (state.swingTimer > 0f) {
+        val dir = if (state.facingX < -0.15f) -1f else 1f
+        val slashAlpha = (state.swingTimer / 0.26f).coerceIn(0f, 1f)
+        drawArc(
+            color = Color(0xFFFFE588).copy(alpha = slashAlpha * 0.9f),
+            startAngle = if (dir > 0f) -65f else 115f,
+            sweepAngle = 130f,
+            useCenter = false,
+            topLeft = Offset(cx - 52f + dir * 16f, cy - 58f),
+            size = Size(104f, 92f),
+            style = Stroke(width = 8f * slashAlpha + 2f, cap = StrokeCap.Round)
+        )
+    }
+
+    drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, cy + 46f, labelPaint)
 }
 
 private fun DrawScope.drawAmbientAtmosphere(t: Float) {
