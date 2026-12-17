@@ -28,6 +28,7 @@ import com.example.ui.auth.signOutFromValley
 import com.example.ui.game.GameScreen
 import com.example.ui.theme.LembahAgungTheme
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -54,6 +55,41 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppContent() {
+    val context = LocalContext.current
+    val isFirebaseReady = remember(context) {
+        try {
+            FirebaseApp.getApps(context).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    if (!isFirebaseReady) {
+        val offlineUid = "local_player"
+        key(offlineUid) {
+            val gameViewModel: GameViewModel = viewModel(
+                key = offlineUid,
+                factory = viewModelFactory {
+                    initializer {
+                        val app = checkNotNull(this[APPLICATION_KEY]) {
+                            "APPLICATION_KEY missing from CreationExtras"
+                        }
+                        GameViewModel(
+                            repository = GameRepository(db = null, auth = null, appContext = app),
+                            currentUserId = offlineUid,
+                            initialDisplayName = "Perintis Lembah"
+                        )
+                    }
+                }
+            )
+            GameScreen(
+                viewModel = gameViewModel,
+                onSignOut = {}
+            )
+        }
+        return
+    }
+
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -76,7 +112,6 @@ fun AppContent() {
     } else {
         val uid = user.uid
         val defaultName = user.displayName?.takeIf { it.isNotBlank() } ?: "Perintis Lembah"
-        val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val credentialManager = remember(context) { CredentialManager.create(context) }
 
@@ -91,7 +126,7 @@ fun AppContent() {
                         val databaseId = app.getString(R.string.firestore_database_id)
                         val db = FirebaseFirestore.getInstance(databaseId)
                         GameViewModel(
-                            repository = GameRepository(db),
+                            repository = GameRepository(db = db, auth = Firebase.auth, appContext = app),
                             currentUserId = uid,
                             initialDisplayName = defaultName
                         )

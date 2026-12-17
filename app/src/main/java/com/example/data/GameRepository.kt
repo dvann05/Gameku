@@ -18,20 +18,30 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import org.json.JSONArray
+import org.json.JSONObject
 
 class GameRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore? = null,
+    private val auth: FirebaseAuth? = null,
+    private val appContext: Context? = null
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
+        db = FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        ),
+        auth = Firebase.auth,
+        appContext = context.applicationContext
     )
 
+    private var offlineSaveCache: PlayerSave? = null
+
+    private fun requireDb(): FirebaseFirestore =
+        db ?: throw IllegalStateException("Mode Offline: Fitur multiplayer memerlukan koneksi Firebase.")
+
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
-            ?: throw IllegalStateException("Pengguna harus masuk dengan Google terlebih dahulu.")
+        return auth?.currentUser?.uid
+            ?: throw IllegalStateException("Mode Offline: Masuk dengan Google untuk fitur online.")
     }
 
     private fun sanitizeName(raw: String): String {
@@ -40,14 +50,19 @@ class GameRepository(
     }
 
     private fun saveDocRef(userId: String) =
-        db.collection("users").document(userId).collection("game_saves").document("primary")
+        requireDb().collection("users").document(userId).collection("game_saves").document("primary")
 
     private fun profileDocRef(userId: String) =
-        db.collection("realm_profiles").document(userId)
+        requireDb().collection("realm_profiles").document(userId)
 
     // --- 1. LOAD OR INITIALIZE PRIVATE GAME SAVE ---
 
     suspend fun loadOrCreateSave(userId: String, defaultName: String): Result<PlayerSave> {
+        if (db == null) {
+            val loaded = loadLocalSave(userId, defaultName)
+            offlineSaveCache = loaded
+            return Result.success(loaded)
+        }
         val path = "users/$userId/game_saves/primary"
         return try {
             val uid = requireUserId()
@@ -81,6 +96,24 @@ class GameRepository(
     }
 
     suspend fun savePlayerProgress(save: PlayerSave): Result<Unit> {
+        if (db == null) {
+            val normalized = save.copy(
+                displayName = sanitizeName(save.displayName),
+                gold = save.gold.coerceIn(0L, 99999999L),
+                xp = save.xp.coerceIn(0L, 99999999L),
+                level = save.level.coerceIn(1L, 999L),
+                energy = save.energy.coerceIn(0L, 100L),
+                houseLevel = save.houseLevel.coerceIn(1L, 6L),
+                axeLevel = save.axeLevel.coerceIn(1L, 5L),
+                pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
+                rodLevel = save.rodLevel.coerceIn(1L, 5L),
+                swordLevel = save.swordLevel.coerceIn(1L, 5L),
+                powerScore = save.computePowerScore()
+            )
+            offlineSaveCache = normalized
+            persistLocalSave(normalized)
+            return Result.success(Unit)
+        }
         val path = "users/${save.userId}/game_saves/primary"
         return try {
             val uid = requireUserId()
@@ -170,10 +203,14 @@ class GameRepository(
     // --- 2. PUBLIC LEADERBOARD (SOVEREIGN POWER RANKINGS) ---
 
     fun observeRealmLeaderboard(): Flow<List<RealmProfile>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "realm_profiles"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereEqualTo("visibility", "public")
                 .snapshots()
                 .map { snapshot ->
@@ -192,10 +229,14 @@ class GameRepository(
     // --- 3. PLAYER-TO-PLAYER TRADE MARKETPLACE ---
 
     fun observeOpenTradeListings(): Flow<List<TradeListing>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "trade_listings"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereEqualTo("status", "OPEN")
                 .snapshots()
                 .map { snapshot ->
@@ -212,11 +253,15 @@ class GameRepository(
     }
 
     fun observeMySellerListings(userId: String): Flow<List<TradeListing>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         check(uid == userId)
         val path = "trade_listings"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereEqualTo("sellerId", userId)
                 .snapshots()
                 .map { snapshot ->
@@ -244,7 +289,7 @@ class GameRepository(
             require(itemId.isNotBlank() && itemId.length <= 40) { "Item tidak valid." }
             require(quantity in 1..999) { "Jumlah harus 1-999." }
             require(priceGold in 1..999999) { "Harga harus 1-999999 emas." }
-            val docRef = db.collection(path).document()
+            val docRef = requireDb().collection(path).document()
             val payload = mapOf(
                 "sellerId" to uid,
                 "sellerName" to sanitizeName(sellerName),
@@ -271,9 +316,9 @@ class GameRepository(
         return try {
             val uid = requireUserId()
             require(listingId.isNotBlank()) { "ID listing tidak valid." }
-            val docRef = db.collection("trade_listings").document(listingId)
+            val docRef = requireDb().collection("trade_listings").document(listingId)
             val cleanBuyer = sanitizeName(buyerName)
-            val purchased = db.runTransaction { tx ->
+            val purchased = requireDb().runTransaction { tx ->
                 val snap = tx.get(docRef)
                 if (!snap.exists()) throw IllegalStateException("Dagangan sudah tidak tersedia.")
                 val status = snap.getString("status") ?: ""
@@ -316,7 +361,7 @@ class GameRepository(
         return try {
             requireUserId()
             require(listingId.isNotBlank())
-            db.collection("trade_listings").document(listingId).update(
+            requireDb().collection("trade_listings").document(listingId).update(
                 mapOf(
                     "status" to "CANCELLED",
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -336,7 +381,7 @@ class GameRepository(
         return try {
             requireUserId()
             require(listingId.isNotBlank())
-            db.collection("trade_listings").document(listingId).update(
+            requireDb().collection("trade_listings").document(listingId).update(
                 mapOf(
                     "sellerClaimed" to true,
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -354,10 +399,14 @@ class GameRepository(
     // --- 4. VILLAGE SOCIAL CHAT ---
 
     fun observeVillageMessages(): Flow<List<VillageMessage>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "village_messages"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereEqualTo("channel", "valley_plaza")
                 .limit(60)
                 .snapshots()
@@ -384,7 +433,7 @@ class GameRepository(
             val uid = requireUserId()
             val text = rawText.trim().take(200)
             require(text.isNotEmpty()) { "Pesan tidak boleh kosong." }
-            val docRef = db.collection(path).document()
+            val docRef = requireDb().collection(path).document()
             docRef.set(
                 mapOf(
                     "senderId" to uid,
@@ -409,7 +458,7 @@ class GameRepository(
         return try {
             requireUserId()
             require(messageId.isNotBlank())
-            db.collection("village_messages").document(messageId).delete().await()
+            requireDb().collection("village_messages").document(messageId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -422,10 +471,14 @@ class GameRepository(
     // --- 5. MULTIPLAYER CO-OP PARTIES ---
 
     fun observeOpenParties(): Flow<List<PartyGroup>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "parties"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereEqualTo("status", "OPEN")
                 .snapshots()
                 .map { snapshot ->
@@ -440,11 +493,15 @@ class GameRepository(
     }
 
     fun observeMyParties(userId: String): Flow<List<PartyGroup>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         check(uid == userId)
         val path = "parties"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereArrayContains("memberUids", userId)
                 .snapshots()
                 .map { snapshot ->
@@ -470,7 +527,7 @@ class GameRepository(
             val cleanTitle = partyName.trim().replace(Regex("\\s+"), " ").take(30)
             require(cleanTitle.length >= 2) { "Nama party minimal 2 karakter." }
             val activity = if (targetActivity in listOf("HUNT", "RAID", "EXPLORE")) targetActivity else "HUNT"
-            val docRef = db.collection(path).document()
+            val docRef = requireDb().collection(path).document()
             val payload = mapOf(
                 "leaderId" to uid,
                 "leaderName" to sanitizeName(leaderInfo.displayName),
@@ -497,9 +554,9 @@ class GameRepository(
         return try {
             val uid = requireUserId()
             require(partyId.isNotBlank())
-            val docRef = db.collection("parties").document(partyId)
+            val docRef = requireDb().collection("parties").document(partyId)
             val cleanInfo = memberInfo.copy(uid = uid, displayName = sanitizeName(memberInfo.displayName))
-            db.runTransaction { tx ->
+            requireDb().runTransaction { tx ->
                 val snap = tx.get(docRef)
                 if (!snap.exists()) throw IllegalStateException("Party tidak ditemukan.")
                 val status = snap.getString("status") ?: "CLOSED"
@@ -537,8 +594,8 @@ class GameRepository(
         return try {
             val uid = requireUserId()
             require(partyId.isNotBlank())
-            val docRef = db.collection("parties").document(partyId)
-            db.runTransaction { tx ->
+            val docRef = requireDb().collection("parties").document(partyId)
+            requireDb().runTransaction { tx ->
                 val snap = tx.get(docRef)
                 if (!snap.exists()) return@runTransaction
                 if (snap.getString("status") != "OPEN") return@runTransaction
@@ -581,12 +638,13 @@ class GameRepository(
     }
 
     suspend fun syncPartyMemberPosition(partyId: String, memberInfo: PartyMemberInfo): Result<Unit> {
+        if (db == null) return Result.success(Unit)
         val path = "parties/$partyId"
         return try {
             val uid = requireUserId()
             require(partyId.isNotBlank())
             val cleanInfo = memberInfo.copy(uid = uid, displayName = sanitizeName(memberInfo.displayName))
-            db.collection("parties").document(partyId).update(
+            requireDb().collection("parties").document(partyId).update(
                 mapOf(
                     "members.$uid" to cleanInfo.toMap(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -604,10 +662,14 @@ class GameRepository(
     // --- 6. MULTIPLAYER CO-OP BOSS RAIDS ---
 
     fun observeBossRaids(): Flow<List<BossRaidSession>> = flow {
+        if (db == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "boss_raids"
         emitAll(
-            db.collection(path)
+            requireDb().collection(path)
                 .whereEqualTo("visibility", "public")
                 .limit(20)
                 .snapshots()
@@ -634,7 +696,7 @@ class GameRepository(
         return try {
             val uid = requireUserId()
             val cleanCreator = sanitizeName(creatorName)
-            val docRef = db.collection(path).document()
+            val docRef = requireDb().collection(path).document()
             val payload = mutableMapOf<String, Any>(
                 "bossId" to bossDef.id,
                 "bossName" to bossDef.name.take(40),
@@ -676,8 +738,8 @@ class GameRepository(
             val uid = requireUserId()
             require(raidId.isNotBlank() && damage > 0L)
             val cleanName = sanitizeName(attackerName)
-            val docRef = db.collection("boss_raids").document(raidId)
-            val defeatedNow = db.runTransaction { tx ->
+            val docRef = requireDb().collection("boss_raids").document(raidId)
+            val defeatedNow = requireDb().runTransaction { tx ->
                 val snap = tx.get(docRef)
                 if (!snap.exists()) return@runTransaction false
                 val status = snap.getString("status") ?: "DEFEATED"
@@ -736,8 +798,8 @@ class GameRepository(
         return try {
             val uid = requireUserId()
             require(raidId.isNotBlank())
-            val docRef = db.collection("boss_raids").document(raidId)
-            db.runTransaction { tx ->
+            val docRef = requireDb().collection("boss_raids").document(raidId)
+            requireDb().runTransaction { tx ->
                 val snap = tx.get(docRef)
                 if (!snap.exists()) throw IllegalStateException("Data Raid tidak ditemukan.")
                 val status = snap.getString("status") ?: "ACTIVE"
@@ -829,7 +891,7 @@ class GameRepository(
             .firstOrNull()
         if (firestoreError == null && error is CancellationException) return
         val ex = firestoreError ?: (error as? Exception)
-        if (ex != null && auth.currentUser?.uid == uid) {
+        if (ex != null && auth?.currentUser?.uid == uid) {
             handleFirestoreError(ex, op, path)
         }
     }
@@ -866,6 +928,17 @@ class GameRepository(
 
     private fun parsePlayerSave(doc: DocumentSnapshot, fallbackUid: String): PlayerSave {
         val data = doc.data ?: return PlayerSave(userId = fallbackUid)
+        val createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        val updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        return parsePlayerSaveFromMap(data, fallbackUid, createdAt, updatedAt)
+    }
+
+    private fun parsePlayerSaveFromMap(
+        data: Map<String, Any?>,
+        fallbackUid: String,
+        createdAt: Timestamp? = null,
+        updatedAt: Timestamp? = null
+    ): PlayerSave {
         val rawInv = (data["inventory"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
             val key = k as? String ?: return@mapNotNull null
             val qty = (v as? Number)?.toLong() ?: 0L
@@ -898,9 +971,6 @@ class GameRepository(
         val parsedCosmetics = ((data["ownedCosmetics"] as? List<*>)?.mapNotNull { it as? String }
             ?: emptyList()).plus(CosmeticCatalog.defaultOwnedIds).distinct()
 
-        val createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-        val updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-
         return PlayerSave(
             userId = data["userId"] as? String ?: fallbackUid,
             displayName = data["displayName"] as? String ?: "Perintis",
@@ -926,5 +996,62 @@ class GameRepository(
             createdAt = createdAt,
             updatedAt = updatedAt
         )
+    }
+
+    private fun loadLocalSave(userId: String, defaultName: String): PlayerSave {
+        offlineSaveCache?.let { return it }
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE)
+        val raw = prefs?.getString("save_$userId", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val map = jsonObjectToMap(JSONObject(raw))
+                return parsePlayerSaveFromMap(map, userId)
+            } catch (_: Exception) {
+                // Fall back to fresh save if corrupted
+            }
+        }
+        return PlayerSave(
+            userId = userId,
+            displayName = sanitizeName(defaultName)
+        ).let { it.copy(powerScore = it.computePowerScore()) }
+    }
+
+    private fun persistLocalSave(save: PlayerSave) {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
+        try {
+            val map = buildSaveUpdateMap(save).filterKeys { it != "updatedAt" } + ("userId" to save.userId)
+            val json = toJsonValue(map) as JSONObject
+            prefs.edit().putString("save_${save.userId}", json.toString()).apply()
+        } catch (_: Exception) {
+            // Ignore local storage errors
+        }
+    }
+
+    private fun toJsonValue(value: Any?): Any = when (value) {
+        null -> JSONObject.NULL
+        is Map<*, *> -> JSONObject().apply {
+            value.forEach { (k, v) -> if (k is String) put(k, toJsonValue(v)) }
+        }
+        is List<*> -> JSONArray().apply {
+            value.forEach { put(toJsonValue(it)) }
+        }
+        else -> value
+    }
+
+    private fun jsonObjectToMap(obj: JSONObject): Map<String, Any?> {
+        val result = mutableMapOf<String, Any?>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = fromJsonValue(obj.opt(key))
+        }
+        return result
+    }
+
+    private fun fromJsonValue(value: Any?): Any? = when (value) {
+        null, JSONObject.NULL -> null
+        is JSONObject -> jsonObjectToMap(value)
+        is JSONArray -> List(value.length()) { idx -> fromJsonValue(value.opt(idx)) }
+        else -> value
     }
 }

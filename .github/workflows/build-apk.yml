@@ -1,0 +1,62 @@
+name: Build Gameku APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Setup Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Generate release keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore my-upload-key.jks \
+            -storepass "GamekuRelease2026!" \
+            -keypass "GamekuRelease2026!" \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Gameku, OU=Dev, O=Gameku, L=Jakarta, S=DKI, C=ID"
+
+      - name: Build signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: GamekuRelease2026!
+          KEY_PASSWORD: GamekuRelease2026!
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare Gameku.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Gameku.apk
+          ls -lh Gameku.apk
+
+      - name: Upload Gameku.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gameku-APK
+          path: Gameku.apk
+          retention-days: 30
