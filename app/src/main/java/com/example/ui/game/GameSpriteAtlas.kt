@@ -22,9 +22,9 @@ import androidx.compose.ui.unit.IntSize
 import com.example.R
 import kotlin.math.roundToInt
 
-class GameSpriteAtlas(res: Resources) {
+class GameSpriteAtlas(private val resources: Resources) {
     private fun load(id: Int): ImageBitmap =
-        BitmapFactory.decodeResource(res, id).asImageBitmap()
+        BitmapFactory.decodeResource(resources, id).asImageBitmap()
 
     // Seamless Terrain Textures
     val texGrass: ImageBitmap = load(R.drawable.tex_grass_meadow)
