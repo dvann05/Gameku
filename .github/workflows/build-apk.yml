@@ -32,23 +32,35 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Generate release keystore
+      - name: Restore google-services.json and release keystore
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         run: |
-          keytool -genkeypair -v \
-            -keystore my-upload-key.jks \
-            -storepass "GamekuRelease2026!" \
-            -keypass "GamekuRelease2026!" \
-            -alias upload \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Gameku, OU=Dev, O=Gameku, L=Jakarta, S=DKI, C=ID"
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
+            echo "google-services.json restored ($(wc -c < app/google-services.json) bytes)"
+          fi
+          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
+            echo "$RELEASE_KEYSTORE_B64" | base64 -d > my-upload-key.jks
+            echo "release keystore restored ($(wc -c < my-upload-key.jks) bytes)"
+          else
+            keytool -genkeypair -v \
+              -keystore my-upload-key.jks \
+              -storepass "LembahAgung2026!" \
+              -keypass "LembahAgung2026!" \
+              -alias upload \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Lembah Agung, OU=Game, O=Gameku, L=Jakarta, S=DKI, C=ID"
+          fi
 
       - name: Build signed Release APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: GamekuRelease2026!
-          KEY_PASSWORD: GamekuRelease2026!
+          STORE_PASSWORD: LembahAgung2026!
+          KEY_PASSWORD: LembahAgung2026!
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Prepare LembahAgung.apk
