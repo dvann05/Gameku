@@ -1,0 +1,1956 @@
+package com.example.game
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.BossRaidSession
+import com.example.data.CombatCatalog
+import com.example.data.FarmPlotState
+import com.example.data.GameCatalog
+import com.example.data.GameRepository
+import com.example.data.LivestockState
+import com.example.data.NpcDef
+import com.example.data.PartyGroup
+import com.example.data.PartyMemberInfo
+import com.example.data.PlayerSave
+import com.example.data.RaidBossDef
+import com.example.data.RealmProfile
+import com.example.data.TradeListing
+import com.example.data.UiState
+import com.example.data.VillageMessage
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+enum class ActivePanel {
+    NONE,
+    INVENTORY,
+    BUILD,
+    WARDROBE,
+    QUESTS,
+    SOCIAL,
+    TRADE,
+    LEADERBOARD,
+    NPC_DIALOG,
+    PROFILE,
+    WORLD_MAP,
+    PARTY,
+    RAID
+}
+
+data class GameWorldUiState(
+    val loading: Boolean = true,
+    val loadError: String? = null,
+    val save: PlayerSave = PlayerSave(),
+    val playerX: Float = 1020f,
+    val playerY: Float = 560f,
+    val facingX: Float = 0f,
+    val facingY: Float = 1f,
+    val walkPhase: Float = 0f,
+    val moving: Boolean = false,
+    val sprinting: Boolean = false,
+    val swingTimer: Float = 0f,
+    val skillFlashTimer: Float = 0f,
+    val skillCooldown: Float = 0f,
+    val playerHp: Int = 116,
+    val maxPlayerHp: Int = 116,
+    val playerHitFlash: Float = 0f,
+    val worldTime: Float = 0f,
+    val nodes: List<ResourceNode> = WorldLayout.createInitialNodes(),
+    val monsters: List<WorldMonster> = WorldLayout.createInitialMonsters(),
+    val animalPositions: List<AnimalWorldPos> = emptyList(),
+    val popups: List<FloatingPopup> = emptyList(),
+    val nearbyTarget: NearbyTarget? = null,
+    val currentZone: String = "Alun-Alun Desa",
+    val inCombatZone: Boolean = false,
+    val waypoint: WaypointTarget? = null,
+    val bossTelegraphProgress: Float = 0f,
+    val bossHitFlash: Float = 0f,
+    val selectedSeedId: String = "wheat_seed",
+    val fishing: FishingMinigameState = FishingMinigameState(),
+    val activePanel: ActivePanel = ActivePanel.NONE,
+    val activeNpc: NpcDef? = null,
+    val bannerMessage: String? = null,
+    val savingCloud: Boolean = false
+)
+
+class GameViewModel(
+    private val repository: GameRepository,
+    val currentUserId: String,
+    private val initialDisplayName: String
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(GameWorldUiState())
+    val uiState: StateFlow<GameWorldUiState> = _uiState.asStateFlow()
+
+    // Live Cloud Streams (Two-Tier CancellationException -> FirebaseFirestoreException Unwrapping)
+    val leaderboardState: StateFlow<UiState<List<RealmProfile>>> = repository.observeRealmLeaderboard()
+        .map<List<RealmProfile>, UiState<List<RealmProfile>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Leaderboard observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat peringkat penguasa."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val openTradesState: StateFlow<UiState<List<TradeListing>>> = repository.observeOpenTradeListings()
+        .map<List<TradeListing>, UiState<List<TradeListing>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Open trades observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat pasar trade."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val myTradesState: StateFlow<UiState<List<TradeListing>>> = repository.observeMySellerListings(currentUserId)
+        .map<List<TradeListing>, UiState<List<TradeListing>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "My trades observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat dagangan saya."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val chatState: StateFlow<UiState<List<VillageMessage>>> = repository.observeVillageMessages()
+        .map<List<VillageMessage>, UiState<List<VillageMessage>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Chat observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat obrolan desa."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val openPartiesState: StateFlow<UiState<List<PartyGroup>>> = repository.observeOpenParties()
+        .map<List<PartyGroup>, UiState<List<PartyGroup>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Open parties observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat daftar party."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val myPartiesState: StateFlow<UiState<List<PartyGroup>>> = repository.observeMyParties(currentUserId)
+        .map<List<PartyGroup>, UiState<List<PartyGroup>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "My parties observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat party saya."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val bossRaidsState: StateFlow<UiState<List<BossRaidSession>>> = repository.observeBossRaids()
+        .map<List<BossRaidSession>, UiState<List<BossRaidSession>>> { UiState.Success(it) }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Boss raids observe error", root)
+            emit(UiState.Error(root.message ?: "Gagal memuat Raid Bos."))
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    @Volatile
+    private var analogX: Float = 0f
+
+    @Volatile
+    private var analogY: Float = 0f
+
+    private var popupIdCounter = 1L
+    private var saveJob: Job? = null
+    private var bannerJob: Job? = null
+    private var lastEnergyRegenMs = System.currentTimeMillis()
+    private var lastHpRegenMs = System.currentTimeMillis()
+    private var lastPartySyncMs = 0L
+    private var lastSyncedX = 0f
+    private var lastSyncedY = 0f
+    private var bossPulseTimer = 0f
+    private var lastRaidAttackMs = 0L
+    private val inFlightCloudActions = mutableSetOf<String>()
+
+    init {
+        loadInitialSave()
+        startGameLoop()
+    }
+
+    private fun currentParty(): PartyGroup? {
+        return (myPartiesState.value as? UiState.Success)?.data?.firstOrNull()
+    }
+
+    private fun currentActiveRaid(): BossRaidSession? {
+        return (bossRaidsState.value as? UiState.Success)?.data?.firstOrNull { it.status == "ACTIVE" && it.currentHp > 0L }
+    }
+
+    private fun loadInitialSave() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, loadError = null) }
+            val result = repository.loadOrCreateSave(currentUserId, initialDisplayName)
+            result.fold(
+                onSuccess = { loaded ->
+                    val animalPos = buildAnimalWorldPositions(loaded.animals)
+                    val maxHp = CombatCatalog.maxPlayerHp(loaded.level, loaded.swordLevel)
+                    _uiState.update {
+                        it.copy(
+                            loading = false,
+                            save = loaded,
+                            playerHp = maxHp,
+                            maxPlayerHp = maxHp,
+                            animalPositions = animalPos,
+                            nearbyTarget = findNearestTarget(it.playerX, it.playerY, it.nodes, it.monsters, loaded, animalPos, currentActiveRaid())
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            loading = false,
+                            loadError = err.localizedMessage ?: "Gagal memuat data kerajaan dari cloud."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun retryLoad() = loadInitialSave()
+
+    fun setAnalogInput(x: Float, y: Float) {
+        analogX = x.coerceIn(-1f, 1f)
+        analogY = y.coerceIn(-1f, 1f)
+    }
+
+    fun setSprinting(active: Boolean) {
+        _uiState.update { it.copy(sprinting = active) }
+    }
+
+    fun openPanel(panel: ActivePanel) {
+        _uiState.update {
+            it.copy(
+                activePanel = panel,
+                fishing = if (panel != ActivePanel.NONE) FishingMinigameState() else it.fishing
+            )
+        }
+    }
+
+    fun closePanel() {
+        _uiState.update { it.copy(activePanel = ActivePanel.NONE, activeNpc = null) }
+    }
+
+    fun cycleSelectedSeed() {
+        val seeds = GameCatalog.crops.map { it.seedId }
+        val cur = _uiState.value.selectedSeedId
+        val nextIdx = (seeds.indexOf(cur) + 1) % seeds.size
+        val nextSeed = seeds[nextIdx]
+        val name = GameCatalog.itemById[nextSeed]?.name ?: nextSeed
+        val count = _uiState.value.save.countOf(nextSeed)
+        _uiState.update { it.copy(selectedSeedId = nextSeed) }
+        showBanner("Benih aktif: $name ($count)")
+    }
+
+    fun quickEatBestFood() {
+        val state = _uiState.value
+        val needsHp = state.playerHp < state.maxPlayerHp
+        val needsEnergy = state.save.energy < 100L
+        if (!needsHp && !needsEnergy) {
+            showBanner("HP dan Energi sudah penuh!")
+            return
+        }
+        val priority = if (needsHp) {
+            listOf("health_potion", "hero_elixir", "royal_feast", "bread", "milk", "tilapia", "carrot", "egg", "pumpkin")
+        } else {
+            listOf("bread", "carrot", "egg", "tilapia", "milk", "wheat", "pumpkin", "health_potion", "royal_feast", "hero_elixir")
+        }
+        val found = priority.firstOrNull { state.save.countOf(it) > 0 }
+        if (found == null) {
+            showBanner("Tidak ada makanan/ramuan! Beli Ramuan Kesehatan di Sari atau masak di Tas.")
+            return
+        }
+        eatItem(found)
+    }
+
+    fun setWaypoint(landmark: com.example.data.MapLandmarkDef) {
+        _uiState.update {
+            it.copy(
+                waypoint = WaypointTarget(landmark.name, landmark.worldX, landmark.worldY, landmark.colorHex),
+                activePanel = ActivePanel.NONE
+            )
+        }
+        showBanner("Penanda arah dipasang ke ${landmark.name}! Ikuti panah di sekitar karakter.")
+    }
+
+    fun clearWaypoint() {
+        _uiState.update { it.copy(waypoint = null) }
+    }
+
+    fun fastTravelTo(landmark: com.example.data.MapLandmarkDef) {
+        var targetX = landmark.worldX.coerceIn(90f, WorldBounds.WIDTH - 90f)
+        var targetY = landmark.worldY.coerceIn(100f, WorldBounds.HEIGHT - 90f)
+        if (WorldLayout.isBlockedByLake(targetX, targetY)) {
+            targetX = WorldBounds.PIER_X - 40f
+            targetY = WorldBounds.PIER_Y
+        }
+        lastPartySyncMs = 0L
+        _uiState.update { state ->
+            val activeRaid = currentActiveRaid()
+            state.copy(
+                playerX = targetX,
+                playerY = targetY,
+                waypoint = null,
+                activePanel = ActivePanel.NONE,
+                currentZone = WorldLayout.zoneNameFor(targetX, targetY),
+                inCombatZone = WorldLayout.isCombatZone(targetX, targetY),
+                nearbyTarget = findNearestTarget(targetX, targetY, state.nodes, state.monsters, state.save, state.animalPositions, activeRaid),
+                popups = state.popups + createPopup("Teleport: ${landmark.name}", targetX, targetY - 46f, landmark.colorHex)
+            )
+        }
+        showBanner("Tiba di ${landmark.name}!")
+    }
+
+    // --- 60FPS WORLD LOOP ---
+
+    private fun startGameLoop() {
+        viewModelScope.launch {
+            var lastTickMs = System.currentTimeMillis()
+            while (isActive) {
+                delay(24L) // ~42 FPS smooth low-overhead Compose loop
+                val nowMs = System.currentTimeMillis()
+                val dt = ((nowMs - lastTickMs) / 1000f).coerceIn(0.005f, 0.08f)
+                lastTickMs = nowMs
+
+                var wasDefeatedThisTick = false
+                _uiState.update { state ->
+                    if (state.loading) return@update state
+
+                    val ax = analogX
+                    val ay = analogY
+                    val mag = hypot(ax, ay)
+                    val canWalk = state.activePanel == ActivePanel.NONE && !state.fishing.active
+                    val isMoving = canWalk && mag > 0.08f
+
+                    var px = state.playerX
+                    var py = state.playerY
+                    var fx = state.facingX
+                    var fy = state.facingY
+                    var walkPhase = state.walkPhase
+
+                    if (isMoving) {
+                        val speed = if (state.sprinting) 325f else 220f
+                        val nextX = (px + ax * speed * dt).coerceIn(70f, WorldBounds.WIDTH - 70f)
+                        val nextY = (py + ay * speed * dt).coerceIn(90f, WorldBounds.HEIGHT - 70f)
+                        if (!WorldLayout.isBlockedByLake(nextX, nextY)) {
+                            px = nextX
+                            py = nextY
+                        } else if (!WorldLayout.isBlockedByLake(nextX, py)) {
+                            px = nextX
+                        } else if (!WorldLayout.isBlockedByLake(px, nextY)) {
+                            py = nextY
+                        }
+                        fx = ax / mag
+                        fy = ay / mag
+                        walkPhase += dt * (if (state.sprinting) 13f else 9f)
+                    }
+
+                    // Passive energy regeneration (+1 every 2.8s, faster near house)
+                    var updatedSave = state.save
+                    val maxHp = CombatCatalog.maxPlayerHp(updatedSave.level, updatedSave.swordLevel)
+                    var curHp = state.playerHp.coerceAtMost(maxHp)
+                    var hitFlash = max(0f, state.playerHitFlash - dt)
+                    val newPopups = mutableListOf<FloatingPopup>()
+
+                    val nearHome = WorldLayout.distance(px, py, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y + 60f) < 260f
+                    val inSafeVillage = !WorldLayout.isCombatZone(px, py)
+                    val regenInterval = if (nearHome) 1300L else 3000L
+                    if (updatedSave.energy < 100L && nowMs - lastEnergyRegenMs >= regenInterval) {
+                        lastEnergyRegenMs = nowMs
+                        updatedSave = updatedSave.copy(energy = (updatedSave.energy + 1L).coerceAtMost(100L))
+                    }
+                    val hpRegenInterval = if (nearHome) 650L else if (inSafeVillage) 1200L else 3800L
+                    if (curHp < maxHp && nowMs - lastHpRegenMs >= hpRegenInterval) {
+                        lastHpRegenMs = nowMs
+                        val healAmt = if (nearHome) 8 else if (inSafeVillage) 4 else 1
+                        curHp = (curHp + healAmt).coerceAtMost(maxHp)
+                    }
+
+                    // Crop growth stage tick
+                    val hasWindmill = updatedSave.structures.contains("windmill")
+                    val speedMult = if (hasWindmill) 1.25f else 1.0f
+                    var cropsChanged = false
+                    val newPlots = updatedSave.farmPlots.map { plot ->
+                        if (plot.cropId.isNotBlank() && plot.stage in 1..2) {
+                            val cropDef = GameCatalog.cropBySeedId[plot.cropId]
+                            if (cropDef != null) {
+                                val waterMult = if (plot.watered) 1.75f else 1.0f
+                                val effectiveSec = (cropDef.growthSeconds / (speedMult * waterMult)).coerceAtLeast(5f)
+                                val elapsedSec = (nowMs - plot.plantedAtMs) / 1000f
+                                val nextStage = when {
+                                    elapsedSec >= effectiveSec -> 3
+                                    elapsedSec >= effectiveSec * 0.45f -> 2
+                                    else -> 1
+                                }
+                                if (nextStage != plot.stage) {
+                                    cropsChanged = true
+                                    plot.copy(stage = nextStage)
+                                } else plot
+                            } else plot
+                        } else plot
+                    }
+                    if (cropsChanged) {
+                        updatedSave = updatedSave.copy(farmPlots = newPlots)
+                    }
+
+                    // Resource node respawn & shake decay
+                    val updatedNodes = state.nodes.map { node ->
+                        val nextShake = max(0f, node.shakeTimer - dt)
+                        if (node.isDepleted && node.respawnAtMs > 0L && nowMs >= node.respawnAtMs) {
+                            node.copy(hp = node.maxHp, respawnAtMs = 0L, shakeTimer = 0f)
+                        } else if (nextShake != node.shakeTimer) {
+                            node.copy(shakeTimer = nextShake)
+                        } else node
+                    }
+
+                    // Monster AI: patrol, aggro chase, windup attack & respawn
+                    val updatedMonsters = state.monsters.map { m ->
+                        if (!m.isAlive) {
+                            if (m.respawnAtMs > 0L && nowMs >= m.respawnAtMs) {
+                                m.copy(
+                                    x = m.homeX,
+                                    y = m.homeY,
+                                    patrolTargetX = m.homeX,
+                                    patrolTargetY = m.homeY,
+                                    hp = m.maxHp,
+                                    respawnAtMs = 0L,
+                                    hitFlashTimer = 0f,
+                                    attackCooldown = 0.8f,
+                                    windupTimer = 0f
+                                )
+                            } else m
+                        } else {
+                            var mx = m.x
+                            var my = m.y
+                            var ptx = m.patrolTargetX
+                            var pty = m.patrolTargetY
+                            var facingRight = m.facingRight
+                            val nextFlash = max(0f, m.hitFlashTimer - dt)
+                            var atkCd = max(0f, m.attackCooldown - dt)
+                            var windup = m.windupTimer
+
+                            val distToPlayer = WorldLayout.distance(mx, my, px, py)
+                            val distFromHome = WorldLayout.distance(mx, my, m.homeX, m.homeY)
+
+                            if (state.activePanel == ActivePanel.NONE && distToPlayer < m.species.aggroRange && distFromHome < 390f) {
+                                // Aggro chase & melee attack
+                                facingRight = px >= mx
+                                if (distToPlayer > 54f) {
+                                    val step = m.species.speed * dt
+                                    val candX = mx + ((px - mx) / distToPlayer) * step
+                                    val candY = my + ((py - my) / distToPlayer) * step
+                                    if (!WorldLayout.isBlockedByLake(candX, candY)) {
+                                        mx = candX
+                                        my = candY
+                                    }
+                                    windup = 0f
+                                } else {
+                                    if (atkCd <= 0f) {
+                                        windup += dt
+                                        if (windup >= 0.45f) {
+                                            windup = 0f
+                                            atkCd = 1.65f
+                                            val dmgTaken = m.species.attack
+                                            curHp = (curHp - dmgTaken).coerceAtLeast(0)
+                                            hitFlash = 0.35f
+                                            newPopups += createPopup("-$dmgTaken HP", px, py - 48f, 0xFFFF5252)
+                                        }
+                                    }
+                                }
+                            } else {
+                                // Gentle patrol near home spawn
+                                windup = 0f
+                                val distToPatrol = WorldLayout.distance(mx, my, ptx, pty)
+                                if (distToPatrol < 12f) {
+                                    if (Random.nextFloat() < dt * 0.45f) {
+                                        ptx = (m.homeX + Random.nextFloat() * 190f - 95f).coerceIn(110f, WorldBounds.WIDTH - 110f)
+                                        pty = (m.homeY + Random.nextFloat() * 170f - 85f).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+                                    }
+                                } else {
+                                    val step = m.species.speed * 0.52f * dt
+                                    mx += ((ptx - mx) / distToPatrol) * step
+                                    my += ((pty - my) / distToPatrol) * step
+                                    facingRight = ptx >= mx
+                                }
+                            }
+                            m.copy(
+                                x = mx,
+                                y = my,
+                                patrolTargetX = ptx,
+                                patrolTargetY = pty,
+                                facingRight = facingRight,
+                                hitFlashTimer = nextFlash,
+                                attackCooldown = atkCd,
+                                windupTimer = windup
+                            )
+                        }
+                    }
+
+                    // Active Raid Boss arena magma AoE pulse
+                    val activeRaid = currentActiveRaid()
+                    var nextBossTelegraph = 0f
+                    if (activeRaid != null && state.activePanel == ActivePanel.NONE) {
+                        val distToBoss = WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y)
+                        if (distToBoss < 270f) {
+                            bossPulseTimer += dt
+                            if (bossPulseTimer >= 3.0f && bossPulseTimer < 4.4f) {
+                                nextBossTelegraph = ((bossPulseTimer - 3.0f) / 1.4f).coerceIn(0f, 1f)
+                            } else if (bossPulseTimer >= 4.4f) {
+                                bossPulseTimer = 0f
+                                if (distToBoss < 195f) {
+                                    val bossDef = CombatCatalog.raidBossById[activeRaid.bossId]
+                                    val bossDmg = bossDef?.attackDamage ?: 28
+                                    curHp = (curHp - bossDmg).coerceAtLeast(0)
+                                    hitFlash = 0.45f
+                                    newPopups += createPopup("API BOS -$bossDmg!", px, py - 54f, 0xFFFF5252)
+                                }
+                            }
+                        } else {
+                            bossPulseTimer = 0f
+                        }
+                    } else {
+                        bossPulseTimer = 0f
+                    }
+
+                    // Safe rescue respawn at House if defeated
+                    if (curHp <= 0) {
+                        px = WorldBounds.HOUSE_X
+                        py = WorldBounds.HOUSE_Y + 135f
+                        curHp = maxHp
+                        hitFlash = 0f
+                        newPopups += createPopup("Pulih di Rumah!", px, py - 45f, 0xFF3CCB7F)
+                        wasDefeatedThisTick = true
+                    }
+
+                    // Gentle livestock wandering inside pasture
+                    val updatedAnimals = state.animalPositions.map { pos ->
+                        val dist = WorldLayout.distance(pos.x, pos.y, pos.targetX, pos.targetY)
+                        if (dist < 10f) {
+                            if (Random.nextFloat() < dt * 0.4f) {
+                                val tx = Random.nextFloat() * (WorldBounds.PASTURE_RIGHT - WorldBounds.PASTURE_LEFT - 80f) + WorldBounds.PASTURE_LEFT + 40f
+                                val ty = Random.nextFloat() * (WorldBounds.PASTURE_BOTTOM - WorldBounds.PASTURE_TOP - 80f) + WorldBounds.PASTURE_TOP + 40f
+                                pos.copy(targetX = tx, targetY = ty, facingRight = tx >= pos.x)
+                            } else pos
+                        } else {
+                            val step = 36f * dt
+                            val nx = pos.x + ((pos.targetX - pos.x) / dist) * step
+                            val ny = pos.y + ((pos.targetY - pos.y) / dist) * step
+                            pos.copy(x = nx, y = ny, facingRight = pos.targetX >= pos.x)
+                        }
+                    }
+
+                    // Fishing minigame bar movement
+                    val nextFishing = if (state.fishing.active) {
+                        var c = state.fishing.cursorPos + state.fishing.cursorDir * state.fishing.speed * dt
+                        var dir = state.fishing.cursorDir
+                        if (c >= 1f) {
+                            c = 1f
+                            dir = -1f
+                        } else if (c <= 0f) {
+                            c = 0f
+                            dir = 1f
+                        }
+                        state.fishing.copy(cursorPos = c, cursorDir = dir)
+                    } else state.fishing
+
+                    // Popups aging
+                    val updatedPopups = state.popups.mapNotNull { pop ->
+                        val nextAge = pop.ageSeconds + dt
+                        if (nextAge >= 1.45f) null else pop.copy(ageSeconds = nextAge)
+                    } + newPopups
+
+                    // Auto-clear waypoint when player arrives nearby
+                    val nextWaypoint = state.waypoint?.let { wp ->
+                        if (WorldLayout.distance(px, py, wp.worldX, wp.worldY) < 120f) null else wp
+                    }
+
+                    // Throttled live Party position sync
+                    val myParty = currentParty()
+                    if (myParty != null && nowMs - lastPartySyncMs >= 3200L &&
+                        WorldLayout.distance(px, py, lastSyncedX, lastSyncedY) > 40f
+                    ) {
+                        lastPartySyncMs = nowMs
+                        lastSyncedX = px
+                        lastSyncedY = py
+                        syncMyPartyLocationAsync(myParty.id, updatedSave, px, py, WorldLayout.zoneNameFor(px, py))
+                    }
+
+                    val target = findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, updatedAnimals, activeRaid)
+
+                    state.copy(
+                        save = updatedSave,
+                        playerX = px,
+                        playerY = py,
+                        facingX = fx,
+                        facingY = fy,
+                        walkPhase = walkPhase,
+                        moving = isMoving,
+                        swingTimer = max(0f, state.swingTimer - dt),
+                        skillFlashTimer = max(0f, state.skillFlashTimer - dt),
+                        skillCooldown = max(0f, state.skillCooldown - dt),
+                        playerHp = curHp,
+                        maxPlayerHp = maxHp,
+                        playerHitFlash = hitFlash,
+                        bossTelegraphProgress = nextBossTelegraph,
+                        bossHitFlash = max(0f, state.bossHitFlash - dt),
+                        worldTime = state.worldTime + dt,
+                        nodes = updatedNodes,
+                        monsters = updatedMonsters,
+                        animalPositions = updatedAnimals,
+                        popups = updatedPopups,
+                        nearbyTarget = target,
+                        currentZone = WorldLayout.zoneNameFor(px, py),
+                        inCombatZone = WorldLayout.isCombatZone(px, py),
+                        waypoint = nextWaypoint,
+                        fishing = nextFishing
+                    )
+                }
+                if (wasDefeatedThisTick) {
+                    showBanner("Kamu pingsan saat bertarung dan diselamatkan kembali ke Rumah dengan HP penuh!")
+                }
+            }
+        }
+    }
+
+    // --- PRIMARY CONTEXT ACTION BUTTON (A) & COMBAT ---
+
+    fun performPrimaryAction() {
+        val state = _uiState.value
+        if (state.loading || state.activePanel != ActivePanel.NONE) return
+
+        // If fishing minigame is running, attempt catch!
+        if (state.fishing.active) {
+            resolveFishingCatch()
+            return
+        }
+
+        val target = state.nearbyTarget
+        if (target == null) {
+            _uiState.update { it.copy(swingTimer = 0.25f) }
+            showBanner("Dekati monster, pohon, tambang, lahan, ternak, dermaga, atau warga!")
+            return
+        }
+
+        when (target) {
+            is NearbyTarget.Monster -> attackMonster(target.monster.id, isSkill = false)
+            is NearbyTarget.RaidBoss -> attackRaidBoss(target.raidId, isSkill = false)
+            is NearbyTarget.RaidAltar -> openPanel(ActivePanel.RAID)
+            is NearbyTarget.TreeNode -> hitResourceNode(target.node.id)
+            is NearbyTarget.MineNode -> hitResourceNode(target.node.id)
+            is NearbyTarget.FarmPlot -> interactFarmPlot(target.plotIndex)
+            is NearbyTarget.Animal -> interactAnimal(target.animalId)
+            is NearbyTarget.FishingPier -> startFishingMinigame()
+            is NearbyTarget.HousePortal -> openPanel(ActivePanel.BUILD)
+            is NearbyTarget.Villager -> _uiState.update {
+                it.copy(activePanel = ActivePanel.NPC_DIALOG, activeNpc = target.npc)
+            }
+            is NearbyTarget.TradeBoard -> openPanel(ActivePanel.TRADE)
+            is NearbyTarget.RankMonument -> openPanel(ActivePanel.LEADERBOARD)
+        }
+    }
+
+    fun performSpecialSkill() {
+        val state = _uiState.value
+        if (state.loading || state.activePanel != ActivePanel.NONE) return
+        if (state.skillCooldown > 0f) {
+            showBanner("Jurus Aether sedang mengisi ulang (${state.skillCooldown.toInt() + 1} dtk)!")
+            return
+        }
+        if (state.save.energy < 8L) {
+            showBanner("Energi kurang (butuh 8) untuk Jurus Tebasan Aether!")
+            return
+        }
+
+        val px = state.playerX
+        val py = state.playerY
+        val hitMonsters = state.monsters.filter { it.isAlive && WorldLayout.distance(px, py, it.x, it.y) <= 210f }
+        val activeRaid = currentActiveRaid()
+        val nearRaid = activeRaid != null && WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y) <= 250f
+
+        _uiState.update {
+            it.copy(
+                save = it.save.copy(energy = (it.save.energy - 8L).coerceAtLeast(0L)),
+                swingTimer = 0.36f,
+                skillFlashTimer = 0.55f,
+                skillCooldown = 4.5f,
+                popups = it.popups + createPopup("TEBASAN AETHER!", px, py - 58f, 0xFFB888FF)
+            )
+        }
+
+        if (hitMonsters.isEmpty() && !nearRaid) {
+            showBanner("Jurus Aether dilepaskan! Dekati monster atau Bos Raid agar terkena serangan area.")
+            return
+        }
+        for (m in hitMonsters) {
+            attackMonster(m.id, isSkill = true)
+        }
+        if (nearRaid) {
+            activeRaid?.let { attackRaidBoss(it.id, isSkill = true) }
+        }
+    }
+
+    private fun computeCombatDamage(save: PlayerSave, isSkill: Boolean): Pair<Int, Boolean> {
+        val base = CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
+        val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
+        val skillMult = if (isSkill) 1.85f else 1.0f
+        val isCrit = Random.nextFloat() < (0.20f + save.swordLevel * 0.03f)
+        val critMult = if (isCrit) 1.55f else 1.0f
+        val variance = 0.90f + Random.nextFloat() * 0.22f
+        val total = (base * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
+        return total to isCrit
+    }
+
+    private fun attackMonster(monsterId: String, isSkill: Boolean) {
+        val state = _uiState.value
+        val mon = state.monsters.firstOrNull { it.id == monsterId } ?: return
+        if (!mon.isAlive) return
+
+        val (dmg, isCrit) = computeCombatDamage(state.save, isSkill)
+        val newHp = (mon.hp - dmg).coerceAtLeast(0)
+        val killed = newHp == 0
+        val nowMs = System.currentTimeMillis()
+        val newPopups = mutableListOf<FloatingPopup>()
+        newPopups += createPopup(
+            if (isCrit) "KRIT -$dmg!" else "-$dmg",
+            mon.x,
+            mon.y - 34f,
+            if (isCrit) 0xFFF2C14E else 0xFFFF7A66
+        )
+
+        var updatedSave = state.save
+        if (killed) {
+            val sp = mon.species
+            val partyLootMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 200f)
+            val goldGain = (Random.nextInt(sp.goldMin, sp.goldMax + 1) * partyLootMult).toLong()
+            val xpGain = (sp.xpReward * partyLootMult).toLong()
+            updatedSave = updatedSave
+                .copy(gold = updatedSave.gold + goldGain)
+                .addItem(sp.primaryDropId, 1)
+                .incrementQuest("monsters_slain", 1)
+                .addXp(xpGain)
+
+            val dropName = GameCatalog.itemById[sp.primaryDropId]?.name ?: sp.primaryDropId
+            newPopups += createPopup("+$goldGain Emas • +1 $dropName", mon.x, mon.y - 62f, sp.accentHex)
+            if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
+                updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
+            }
+            updatedSave = updatedSave.withRecomputedPower()
+        }
+
+        val updatedMonsters = state.monsters.map {
+            if (it.id == monsterId) {
+                it.copy(
+                    hp = newHp,
+                    respawnAtMs = if (killed) nowMs + 14_000L else 0L,
+                    hitFlashTimer = 0.22f
+                )
+            } else it
+        }
+
+        _uiState.update {
+            it.copy(
+                save = updatedSave,
+                monsters = updatedMonsters,
+                swingTimer = 0.28f,
+                popups = it.popups + newPopups
+            )
+        }
+        if (killed) scheduleCloudSave()
+    }
+
+    private fun attackRaidBoss(raidId: String, isSkill: Boolean) {
+        val nowMs = System.currentTimeMillis()
+        if (!isSkill && nowMs - lastRaidAttackMs < 380L) return
+        lastRaidAttackMs = nowMs
+
+        val state = _uiState.value
+        val (dmg, isCrit) = computeCombatDamage(state.save, isSkill)
+        val bx = WorldBounds.RAID_ARENA_X
+        val by = WorldBounds.RAID_ARENA_Y
+        _uiState.update {
+            it.copy(
+                swingTimer = 0.30f,
+                bossHitFlash = 0.26f,
+                popups = it.popups + createPopup(
+                    if (isCrit) "RAID KRIT -$dmg!" else "RAID -$dmg",
+                    bx + Random.nextFloat() * 60f - 30f,
+                    by - 85f,
+                    if (isCrit) 0xFFF2C14E else 0xFFFF6E6E
+                )
+            )
+        }
+        viewModelScope.launch {
+            val res = repository.dealRaidBossDamage(raidId, state.save.displayName, dmg.toLong())
+            res.fold(
+                onSuccess = { defeatedNow ->
+                    if (defeatedNow) {
+                        showBanner("BOS RAID DIKALAHKAN! Buka menu Raid untuk klaim hadiah legendaris!")
+                    }
+                },
+                onFailure = { err ->
+                    Log.w(TAG, "Raid attack retry/notice: ${err.message}")
+                }
+            )
+        }
+    }
+
+    private fun hitResourceNode(nodeId: String) {
+        val state = _uiState.value
+        val node = state.nodes.firstOrNull { it.id == nodeId } ?: return
+        if (node.isDepleted) return
+        val energyCost = 4L
+        if (state.save.energy < energyCost) {
+            showBanner("Energi habis! Makan Roti (tombol Y) atau istirahat dekat rumah.")
+            return
+        }
+
+        val toolPower = if (node.isTree) state.save.axeLevel.toInt() else state.save.pickaxeLevel.toInt()
+        val newHp = (node.hp - toolPower).coerceAtLeast(0)
+        val nowMs = System.currentTimeMillis()
+        val destroyed = newHp == 0
+        val respawnMs = if (destroyed) nowMs + 18_000L else 0L
+
+        var updatedSave = state.save.copy(energy = (state.save.energy - energyCost).coerceAtLeast(0L))
+        val newPopups = mutableListOf<FloatingPopup>()
+
+        if (destroyed) {
+            val hasForge = updatedSave.structures.contains("forge")
+            val bonusYield = (toolPower - 1) + if (!node.isTree && hasForge) 1 else 0
+            val drop: Pair<String, Int> = when (node.kind) {
+                ResourceNodeKind.PINE_TREE -> "wood" to (3 + bonusYield)
+                ResourceNodeKind.OAK_TREE -> "wood" to (5 + bonusYield)
+                ResourceNodeKind.IRONWOOD_TREE -> "hardwood" to (2 + (bonusYield / 2))
+                ResourceNodeKind.STONE_ROCK -> "stone" to (3 + bonusYield)
+                ResourceNodeKind.IRON_VEIN -> "iron_ore" to (2 + (bonusYield / 2))
+                ResourceNodeKind.GOLD_VEIN -> "gold_ore" to (1 + (bonusYield / 2))
+                ResourceNodeKind.CRYSTAL_VEIN -> "crystal" to (1 + (bonusYield / 3))
+            }
+            val itemName = GameCatalog.itemById[drop.first]?.name ?: drop.first
+            val statKey = if (node.isTree) "trees_chopped" else "ores_mined"
+            val xpGain = when (node.kind) {
+                ResourceNodeKind.CRYSTAL_VEIN -> 26L
+                ResourceNodeKind.GOLD_VEIN, ResourceNodeKind.IRONWOOD_TREE -> 18L
+                else -> 10L
+            }
+            updatedSave = updatedSave
+                .addItem(drop.first, drop.second)
+                .incrementQuest(statKey, 1)
+                .addXp(xpGain)
+            val color = GameCatalog.itemById[drop.first]?.accentHex ?: 0xFFF2C14E
+            newPopups += createPopup("+${drop.second} $itemName", node.x, node.y - 36f, color)
+            newPopups += createPopup("+$xpGain XP", node.x + 18f, node.y - 62f, 0xFF3CCB7F)
+        } else {
+            newPopups += createPopup("-$toolPower HP", node.x, node.y - 32f, 0xFFF7F2E4)
+        }
+
+        val updatedNodes = state.nodes.map {
+            if (it.id == nodeId) it.copy(hp = newHp, respawnAtMs = respawnMs, shakeTimer = 0.25f) else it
+        }
+
+        _uiState.update {
+            it.copy(
+                save = updatedSave.withRecomputedPower(),
+                nodes = updatedNodes,
+                swingTimer = 0.28f,
+                popups = it.popups + newPopups
+            )
+        }
+        if (destroyed) scheduleCloudSave()
+    }
+
+    private fun interactFarmPlot(plotIndex: Int) {
+        val state = _uiState.value
+        val plot = state.save.farmPlots.firstOrNull { it.plotIndex == plotIndex } ?: return
+        val coord = WorldLayout.farmPlotCoords.firstOrNull { it.plotIndex == plotIndex } ?: return
+        val nowMs = System.currentTimeMillis()
+
+        when (plot.stage) {
+            0 -> {
+                // Plant selected seed (or fallback to any seed in inventory)
+                val seedId = if (state.save.countOf(state.selectedSeedId) > 0) {
+                    state.selectedSeedId
+                } else {
+                    GameCatalog.crops.map { it.seedId }.firstOrNull { state.save.countOf(it) > 0 }
+                }
+                if (seedId == null) {
+                    showBanner("Benih habis! Beli benih di Sari (Pedagang) atau menu Tas.")
+                    return
+                }
+                if (state.save.energy < 3L) {
+                    showBanner("Energi tidak cukup untuk menanam.")
+                    return
+                }
+                val newPlots = state.save.farmPlots.map {
+                    if (it.plotIndex == plotIndex) {
+                        it.copy(cropId = seedId, stage = 1, watered = false, plantedAtMs = nowMs)
+                    } else it
+                }
+                val updated = state.save
+                    .removeItem(seedId, 1)
+                    .copy(farmPlots = newPlots, energy = (state.save.energy - 3L).coerceAtLeast(0L))
+                    .withRecomputedPower()
+                val cropName = GameCatalog.cropBySeedId[seedId]?.name ?: "Tanaman"
+                _uiState.update {
+                    it.copy(
+                        save = updated,
+                        selectedSeedId = seedId,
+                        swingTimer = 0.24f,
+                        popups = it.popups + createPopup("Tanam $cropName", coord.x, coord.y - 26f, 0xFF3CCB7F)
+                    )
+                }
+                scheduleCloudSave()
+            }
+            1, 2 -> {
+                if (plot.watered) {
+                    showBanner("Tanaman sudah disiram dan tumbuh cepat!")
+                    return
+                }
+                val newPlots = state.save.farmPlots.map {
+                    if (it.plotIndex == plotIndex) it.copy(watered = true) else it
+                }
+                val updated = state.save.copy(farmPlots = newPlots).addXp(4L).withRecomputedPower()
+                _uiState.update {
+                    it.copy(
+                        save = updated,
+                        swingTimer = 0.24f,
+                        popups = it.popups + createPopup("Disiram! 1.75x", coord.x, coord.y - 28f, 0xFF3BB8D8)
+                    )
+                }
+                scheduleCloudSave()
+            }
+            3 -> {
+                val cropDef = GameCatalog.cropBySeedId[plot.cropId] ?: return
+                val qty = Random.nextInt(cropDef.yieldMin, cropDef.yieldMax + 1)
+                val newPlots = state.save.farmPlots.map {
+                    if (it.plotIndex == plotIndex) FarmPlotState(plotIndex = plotIndex) else it
+                }
+                val updated = state.save
+                    .copy(farmPlots = newPlots)
+                    .addItem(cropDef.harvestItemId, qty)
+                    .incrementQuest("crops_harvested", 1)
+                    .addXp(cropDef.xpReward.toLong())
+                    .withRecomputedPower()
+                _uiState.update {
+                    it.copy(
+                        save = updated,
+                        swingTimer = 0.28f,
+                        popups = it.popups + createPopup("+$qty ${cropDef.name}", coord.x, coord.y - 30f, cropDef.colorHex)
+                    )
+                }
+                scheduleCloudSave()
+            }
+        }
+    }
+
+    private fun interactAnimal(animalId: String) {
+        val state = _uiState.value
+        val animal = state.save.animals.firstOrNull { it.animalId == animalId } ?: return
+        val pos = state.animalPositions.firstOrNull { it.animalId == animalId } ?: return
+        val def = GameCatalog.animalByType[animal.animalType] ?: return
+        val nowMs = System.currentTimeMillis()
+
+        if (nowMs >= animal.readyAtMs) {
+            val nextReady = nowMs + def.produceSeconds * 1000L
+            val newAnimals = state.save.animals.map {
+                if (it.animalId == animalId) it.copy(readyAtMs = nextReady) else it
+            }
+            val prodName = GameCatalog.itemById[def.productItemId]?.name ?: def.productItemId
+            val updated = state.save
+                .copy(animals = newAnimals)
+                .addItem(def.productItemId, 1)
+                .incrementQuest("animals_collected", 1)
+                .addXp(def.xpReward.toLong())
+                .withRecomputedPower()
+            _uiState.update {
+                it.copy(
+                    save = updated,
+                    swingTimer = 0.22f,
+                    popups = it.popups + createPopup("+1 $prodName", pos.x, pos.y - 34f, def.colorHex)
+                )
+            }
+            scheduleCloudSave()
+        } else {
+            val secLeft = ((animal.readyAtMs - nowMs) / 1000L).coerceAtLeast(1L)
+            _uiState.update {
+                it.copy(
+                    popups = it.popups + createPopup("♥ ${animal.name} (${secLeft}d)", pos.x, pos.y - 34f, 0xFFE85D5D)
+                )
+            }
+        }
+    }
+
+    private fun startFishingMinigame() {
+        val state = _uiState.value
+        if (state.save.energy < 6L) {
+            showBanner("Energi terlalu rendah untuk memancing!")
+            return
+        }
+        val rodLv = state.save.rodLevel.toInt()
+        val roll = Random.nextFloat() + (rodLv - 1) * 0.11f
+        val fishId = when {
+            roll > 1.05f -> "aether_carp"
+            roll > 0.80f -> "spark_eel"
+            roll > 0.45f -> "golden_koi"
+            else -> "tilapia"
+        }
+        val zoneWidth = (0.24f + rodLv * 0.03f).coerceAtMost(0.38f)
+        val zoneStart = Random.nextFloat() * (0.88f - zoneWidth) + 0.06f
+        val speed = when (fishId) {
+            "aether_carp" -> 1.55f
+            "spark_eel" -> 1.32f
+            "golden_koi" -> 1.15f
+            else -> 0.95f
+        }
+        _uiState.update {
+            it.copy(
+                fishing = FishingMinigameState(
+                    active = true,
+                    cursorPos = 0.08f,
+                    cursorDir = 1f,
+                    zoneStart = zoneStart,
+                    zoneWidth = zoneWidth,
+                    speed = speed,
+                    targetFishId = fishId
+                )
+            )
+        }
+    }
+
+    fun cancelFishing() {
+        _uiState.update { it.copy(fishing = FishingMinigameState()) }
+    }
+
+    private fun resolveFishingCatch() {
+        val state = _uiState.value
+        val f = state.fishing
+        val hit = f.cursorPos in f.zoneStart..(f.zoneStart + f.zoneWidth)
+        if (hit) {
+            val fishDef = GameCatalog.itemById[f.targetFishId]
+            val xp = when (f.targetFishId) {
+                "aether_carp" -> 48L
+                "spark_eel" -> 30L
+                "golden_koi" -> 22L
+                else -> 14L
+            }
+            val updated = state.save
+                .copy(energy = (state.save.energy - 6L).coerceAtLeast(0L))
+                .addItem(f.targetFishId, 1)
+                .incrementQuest("fish_caught", 1)
+                .addXp(xp)
+                .withRecomputedPower()
+            _uiState.update {
+                it.copy(
+                    save = updated,
+                    fishing = FishingMinigameState(),
+                    swingTimer = 0.30f,
+                    popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", WorldBounds.PIER_X + 35f, WorldBounds.PIER_Y - 35f, fishDef?.accentHex ?: 0xFF3BB8D8)
+                )
+            }
+            scheduleCloudSave()
+        } else {
+            val updated = state.save.copy(energy = (state.save.energy - 3L).coerceAtLeast(0L))
+            _uiState.update {
+                it.copy(
+                    save = updated,
+                    fishing = FishingMinigameState(),
+                    popups = it.popups + createPopup("Ikan Lepas!", WorldBounds.PIER_X + 20f, WorldBounds.PIER_Y - 35f, 0xFFE85D5D)
+                )
+            }
+        }
+    }
+
+    // --- BUILDING, UPGRADES, CRAFTING & SHOP ---
+
+    fun upgradeHouse() {
+        val save = _uiState.value.save
+        val nextLevel = save.houseLevel.toInt() + 1
+        val tier = GameCatalog.houseTiers.firstOrNull { it.level == nextLevel }
+        if (tier == null) {
+            showBanner("Istana Agung sudah mencapai level tertinggi!")
+            return
+        }
+        if (save.gold < tier.goldCost) {
+            showBanner("Emas tidak cukup! Butuh ${tier.goldCost} Emas.")
+            return
+        }
+        for ((itemId, req) in tier.resourceCosts) {
+            if (save.countOf(itemId) < req) {
+                val name = GameCatalog.itemById[itemId]?.name ?: itemId
+                showBanner("Bahan kurang: butuh $req $name.")
+                return
+            }
+        }
+        var updated = save.copy(gold = save.gold - tier.goldCost, houseLevel = nextLevel.toLong())
+        for ((itemId, req) in tier.resourceCosts) {
+            updated = updated.removeItem(itemId, req)
+        }
+        updated = updated.addXp(90L * nextLevel).withRecomputedPower()
+        _uiState.update {
+            it.copy(
+                save = updated,
+                popups = it.popups + createPopup("Rumah -> ${tier.name}!", WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y - 40f, 0xFFF2C14E)
+            )
+        }
+        showBanner("Selamat! Rumah ditingkatkan menjadi ${tier.name}!")
+        saveImmediately()
+    }
+
+    fun buildStructure(structureId: String) {
+        val save = _uiState.value.save
+        val def = GameCatalog.structures.firstOrNull { it.id == structureId } ?: return
+        if (save.structures.contains(structureId)) {
+            showBanner("${def.name} sudah dibangun!")
+            return
+        }
+        if (save.gold < def.goldCost) {
+            showBanner("Emas tidak cukup! Butuh ${def.goldCost} Emas.")
+            return
+        }
+        for ((itemId, req) in def.resourceCosts) {
+            if (save.countOf(itemId) < req) {
+                val name = GameCatalog.itemById[itemId]?.name ?: itemId
+                showBanner("Bahan kurang: butuh $req $name.")
+                return
+            }
+        }
+        var updated = save.copy(
+            gold = save.gold - def.goldCost,
+            structures = save.structures + structureId
+        )
+        for ((itemId, req) in def.resourceCosts) {
+            updated = updated.removeItem(itemId, req)
+        }
+        updated = updated.addXp(110L).withRecomputedPower()
+        _uiState.update {
+            it.copy(
+                save = updated,
+                popups = it.popups + createPopup("${def.name} Berdiri!", def.worldX, def.worldY - 40f, def.colorHex)
+            )
+        }
+        showBanner("${def.name} selesai dibangun! +${def.powerBonus} Kekuasaan!")
+        saveImmediately()
+    }
+
+    fun upgradeTool(toolKey: String) {
+        val save = _uiState.value.save
+        val currentLv = when (toolKey) {
+            "axe" -> save.axeLevel.toInt()
+            "pickaxe" -> save.pickaxeLevel.toInt()
+            "rod" -> save.rodLevel.toInt()
+            "sword" -> save.swordLevel.toInt()
+            else -> return
+        }
+        val cost = GameCatalog.toolUpgradeCost(currentLv)
+        if (cost == null) {
+            showBanner("Alat/Senjata sudah level maksimal!")
+            return
+        }
+        val (goldReq, resReq) = cost
+        if (save.gold < goldReq) {
+            showBanner("Butuh $goldReq Emas untuk upgrade.")
+            return
+        }
+        for ((itemId, req) in resReq) {
+            if (save.countOf(itemId) < req) {
+                showBanner("Bahan kurang: butuh $req ${GameCatalog.itemById[itemId]?.name ?: itemId}.")
+                return
+            }
+        }
+        var updated = save.copy(gold = save.gold - goldReq)
+        for ((itemId, req) in resReq) updated = updated.removeItem(itemId, req)
+        updated = when (toolKey) {
+            "axe" -> updated.copy(axeLevel = (currentLv + 1).toLong())
+            "pickaxe" -> updated.copy(pickaxeLevel = (currentLv + 1).toLong())
+            "rod" -> updated.copy(rodLevel = (currentLv + 1).toLong())
+            else -> updated.copy(swordLevel = (currentLv + 1).toLong())
+        }.addXp(55L).withRecomputedPower()
+        val newMaxHp = CombatCatalog.maxPlayerHp(updated.level, updated.swordLevel)
+        _uiState.update { it.copy(save = updated, maxPlayerHp = newMaxHp, playerHp = max(it.playerHp, newMaxHp)) }
+        val label = if (toolKey == "sword") CombatCatalog.swordName(currentLv + 1) else "Alat Level ${currentLv + 1}"
+        showBanner("Upgrade berhasil -> $label!")
+        saveImmediately()
+    }
+
+    fun buyShopItem(itemId: String, qty: Int = 1) {
+        val def = GameCatalog.itemById[itemId] ?: return
+        val unitPrice = def.buyPrice ?: return
+        val total = unitPrice.toLong() * qty
+        val save = _uiState.value.save
+        if (save.gold < total) {
+            showBanner("Emas tidak cukup! Butuh $total Emas.")
+            return
+        }
+        val updated = save.copy(gold = save.gold - total).addItem(itemId, qty).withRecomputedPower()
+        _uiState.update { it.copy(save = updated) }
+        showBanner("Membeli $qty ${def.name}.")
+        saveImmediately()
+    }
+
+    fun buyAnimal(animalType: String) {
+        val def = GameCatalog.animalByType[animalType] ?: return
+        val save = _uiState.value.save
+        if (save.animals.size >= 8) {
+            showBanner("Kandang sudah penuh (maksimal 8 ternak)!")
+            return
+        }
+        if (save.gold < def.buyPrice) {
+            showBanner("Emas tidak cukup! Butuh ${def.buyPrice} Emas.")
+            return
+        }
+        val names = listOf("Milo", "Bubu", "Sora", "Kiko", "Nala", "Lulu", "Toby", "Bima")
+        val newAnimal = LivestockState(
+            animalId = "anim_${System.currentTimeMillis()}_${save.animals.size}",
+            animalType = animalType,
+            name = names[save.animals.size % names.size],
+            readyAtMs = 0L
+        )
+        val updated = save.copy(
+            gold = save.gold - def.buyPrice,
+            animals = save.animals + newAnimal
+        ).addXp(30L).withRecomputedPower()
+        val newPos = buildAnimalWorldPositions(updated.animals)
+        _uiState.update { it.copy(save = updated, animalPositions = newPos) }
+        showBanner("${def.name} (${newAnimal.name}) bergabung di Padang Peternakan!")
+        saveImmediately()
+    }
+
+    fun sellItemToNpc(itemId: String, qty: Int = 1) {
+        val def = GameCatalog.itemById[itemId] ?: return
+        val save = _uiState.value.save
+        val available = save.countOf(itemId)
+        val actualQty = min(available, qty)
+        if (actualQty <= 0) return
+        val earned = def.sellPrice.toLong() * actualQty
+        val updated = save.removeItem(itemId, actualQty)
+            .copy(gold = save.gold + earned)
+            .withRecomputedPower()
+        _uiState.update { it.copy(save = updated) }
+        showBanner("Terjual $actualQty ${def.name} (+$earned Emas).")
+        scheduleCloudSave()
+    }
+
+    fun eatItem(itemId: String) {
+        val def = GameCatalog.itemById[itemId] ?: return
+        if (def.energyRestore <= 0) return
+        val state = _uiState.value
+        val save = state.save
+        if (save.countOf(itemId) <= 0) return
+        val newEnergy = (save.energy + def.energyRestore).coerceAtMost(100L)
+        val hpRestore = when (itemId) {
+            "health_potion" -> 95
+            "hero_elixir", "royal_feast" -> state.maxPlayerHp
+            "bread" -> 35
+            "milk" -> 30
+            else -> (def.energyRestore / 2).coerceAtLeast(15)
+        }
+        val nextHp = (state.playerHp + hpRestore).coerceAtMost(state.maxPlayerHp)
+        val updated = save.removeItem(itemId, 1).copy(energy = newEnergy).withRecomputedPower()
+        _uiState.update {
+            it.copy(
+                save = updated,
+                playerHp = nextHp,
+                popups = it.popups + createPopup("+$hpRestore HP • +${def.energyRestore} En", it.playerX, it.playerY - 40f, 0xFF3CCB7F)
+            )
+        }
+        scheduleCloudSave()
+    }
+
+    fun craftRecipe(recipeId: String) {
+        val recipe = GameCatalog.craftRecipes.firstOrNull { it.id == recipeId } ?: return
+        val save = _uiState.value.save
+        for ((reqId, reqQty) in recipe.ingredients) {
+            if (save.countOf(reqId) < reqQty) {
+                showBanner("Bahan kurang untuk membuat ${GameCatalog.itemById[recipe.outputItemId]?.name}.")
+                return
+            }
+        }
+        var updated = save
+        for ((reqId, reqQty) in recipe.ingredients) {
+            updated = updated.removeItem(reqId, reqQty)
+        }
+        updated = updated.addItem(recipe.outputItemId, recipe.outputQty)
+            .addXp(recipe.xpReward.toLong())
+            .withRecomputedPower()
+        _uiState.update { it.copy(save = updated) }
+        showBanner("Berhasil membuat ${recipe.outputQty} ${GameCatalog.itemById[recipe.outputItemId]?.name}!")
+        saveImmediately()
+    }
+
+    // --- QUESTS & NPC SOCIAL ---
+
+    fun questCurrentProgress(questId: String): Int {
+        val q = GameCatalog.quests.firstOrNull { it.id == questId } ?: return 0
+        val save = _uiState.value.save
+        return if (q.statKey == "house_level") save.houseLevel.toInt()
+        else (save.questProgress[q.statKey] ?: 0L).toInt()
+    }
+
+    fun claimQuest(questId: String) {
+        val q = GameCatalog.quests.firstOrNull { it.id == questId } ?: return
+        val save = _uiState.value.save
+        if (save.claimedQuests.contains(questId)) return
+        if (questCurrentProgress(questId) < q.target) return
+
+        var updated = save.copy(
+            gold = save.gold + q.goldReward,
+            claimedQuests = save.claimedQuests + questId
+        ).addXp(q.xpReward.toLong())
+        q.itemReward?.let { (itemId, qty) ->
+            updated = updated.addItem(itemId, qty)
+        }
+        updated = updated.withRecomputedPower()
+        _uiState.update { it.copy(save = updated) }
+        showBanner("Misi selesai! +${q.goldReward} Emas & +${q.powerBonus} Kekuasaan!")
+        saveImmediately()
+    }
+
+    fun talkToNpc(npcId: String) {
+        val npc = GameCatalog.npcs.firstOrNull { it.id == npcId } ?: return
+        val save = _uiState.value.save
+        val curAff = save.npcAffinity[npcId] ?: 0L
+        val updated = save.copy(
+            npcAffinity = save.npcAffinity + (npcId to (curAff + 5L).coerceAtMost(500L))
+        ).incrementQuest("npc_chats", 1).addXp(8L).withRecomputedPower()
+        _uiState.update { it.copy(save = updated) }
+        showBanner("Berbincang akrab dengan ${npc.name} (+5 Persahabatan)!")
+        scheduleCloudSave()
+    }
+
+    fun giftNpc(npcId: String) {
+        val npc = GameCatalog.npcs.firstOrNull { it.id == npcId } ?: return
+        val save = _uiState.value.save
+        if (save.countOf(npc.favoriteItemId) <= 0) {
+            val favName = GameCatalog.itemById[npc.favoriteItemId]?.name ?: npc.favoriteItemId
+            showBanner("Kamu belum memiliki $favName untuk dihadiahkan ke ${npc.name}.")
+            return
+        }
+        val curAff = save.npcAffinity[npcId] ?: 0L
+        val updated = save.removeItem(npc.favoriteItemId, 1)
+            .copy(npcAffinity = save.npcAffinity + (npcId to (curAff + 25L).coerceAtMost(500L)))
+            .incrementQuest("npc_chats", 1)
+            .addXp(30L)
+            .withRecomputedPower()
+        _uiState.update { it.copy(save = updated) }
+        showBanner("${npc.name} sangat senang! +25 Persahabatan & +50 Kekuasaan!")
+        saveImmediately()
+    }
+
+    // --- PLAYER-TO-PLAYER TRADE MARKETPLACE ---
+
+    fun createPlayerTrade(itemId: String, quantity: Int, priceGold: Int) {
+        val save = _uiState.value.save
+        if (quantity !in 1..999 || priceGold !in 1..999999) {
+            showBanner("Jumlah (1-999) atau harga emas tidak valid.")
+            return
+        }
+        if (save.countOf(itemId) < quantity) {
+            showBanner("Stok barang di tas tidak mencukupi.")
+            return
+        }
+        if (!inFlightCloudActions.add("create_trade")) return
+        viewModelScope.launch {
+            try {
+                val res = repository.createTradeListing(save.displayName, itemId, quantity, priceGold)
+                res.fold(
+                    onSuccess = {
+                        val updated = _uiState.value.save
+                            .removeItem(itemId, quantity)
+                            .incrementQuest("trades_done", 1)
+                            .withRecomputedPower()
+                        _uiState.update { it.copy(save = updated) }
+                        saveImmediately()
+                        showBanner("Dagangan berhasil dipasang di Pasar Pemain!")
+                    },
+                    onFailure = { err ->
+                        showBanner("Gagal memasang dagangan: ${err.localizedMessage ?: "Coba lagi"}")
+                    }
+                )
+            } finally {
+                inFlightCloudActions.remove("create_trade")
+            }
+        }
+    }
+
+    fun buyPlayerTrade(listing: TradeListing) {
+        val save = _uiState.value.save
+        if (listing.sellerId == currentUserId) {
+            showBanner("Ini dagangan milikmu sendiri.")
+            return
+        }
+        if (save.gold < listing.priceGold) {
+            showBanner("Emas tidak cukup! Butuh ${listing.priceGold} Emas.")
+            return
+        }
+        val key = "buy_trade_${listing.id}"
+        if (!inFlightCloudActions.add(key)) return
+        viewModelScope.launch {
+            try {
+                val res = repository.buyTradeListing(listing.id, save.displayName)
+                res.fold(
+                    onSuccess = { bought ->
+                        val updated = _uiState.value.save
+                            .copy(gold = (_uiState.value.save.gold - bought.priceGold).coerceAtLeast(0L))
+                            .addItem(bought.itemId, bought.quantity.toInt())
+                            .incrementQuest("trades_done", 1)
+                            .addXp(25L)
+                            .withRecomputedPower()
+                        _uiState.update { it.copy(save = updated) }
+                        saveImmediately()
+                        val itemName = GameCatalog.itemById[bought.itemId]?.name ?: bought.itemId
+                        showBanner("Trade sukses! Menerima ${bought.quantity} $itemName dari ${bought.sellerName}.")
+                    },
+                    onFailure = { err ->
+                        showBanner(err.localizedMessage ?: "Gagal membeli dagangan.")
+                    }
+                )
+            } finally {
+                inFlightCloudActions.remove(key)
+            }
+        }
+    }
+
+    fun cancelPlayerTrade(listing: TradeListing) {
+        if (listing.sellerId != currentUserId || listing.status != "OPEN") return
+        val key = "cancel_trade_${listing.id}"
+        if (!inFlightCloudActions.add(key)) return
+        viewModelScope.launch {
+            try {
+                val res = repository.cancelTradeListing(listing.id)
+                res.fold(
+                    onSuccess = {
+                        val updated = _uiState.value.save
+                            .addItem(listing.itemId, listing.quantity.toInt())
+                            .withRecomputedPower()
+                        _uiState.update { it.copy(save = updated) }
+                        saveImmediately()
+                        showBanner("Dagangan dibatalkan, barang kembali ke tas.")
+                    },
+                    onFailure = { err ->
+                        showBanner(err.localizedMessage ?: "Gagal membatalkan dagangan.")
+                    }
+                )
+            } finally {
+                inFlightCloudActions.remove(key)
+            }
+        }
+    }
+
+    fun claimPlayerTradeGold(listing: TradeListing) {
+        if (listing.sellerId != currentUserId || listing.status != "SOLD" || listing.sellerClaimed) return
+        val key = "claim_trade_${listing.id}"
+        if (!inFlightCloudActions.add(key)) return
+        viewModelScope.launch {
+            try {
+                val res = repository.claimTradeProceeds(listing.id)
+                res.fold(
+                    onSuccess = {
+                        val updated = _uiState.value.save
+                            .copy(gold = _uiState.value.save.gold + listing.priceGold)
+                            .addXp(20L)
+                            .withRecomputedPower()
+                        _uiState.update { it.copy(save = updated) }
+                        saveImmediately()
+                        showBanner("Berhasil mengklaim +${listing.priceGold} Emas hasil trade!")
+                    },
+                    onFailure = { err ->
+                        showBanner(err.localizedMessage ?: "Gagal klaim emas.")
+                    }
+                )
+            } finally {
+                inFlightCloudActions.remove(key)
+            }
+        }
+    }
+
+    // --- VILLAGE SOCIAL CHAT & RULER NAME ---
+
+    fun sendChatMessage(rawText: String) {
+        val text = rawText.trim()
+        if (text.isEmpty()) return
+        val save = _uiState.value.save
+        viewModelScope.launch {
+            val res = repository.sendVillageMessage(save.displayName, save.sovereignTitle, text)
+            res.fold(
+                onSuccess = {
+                    val updated = _uiState.value.save
+                        .incrementQuest("npc_chats", 1)
+                        .withRecomputedPower()
+                    _uiState.update { it.copy(save = updated) }
+                    scheduleCloudSave()
+                },
+                onFailure = { err ->
+                    showBanner(err.localizedMessage ?: "Gagal mengirim pesan.")
+                }
+            )
+        }
+    }
+
+    fun deleteChatMessage(messageId: String) {
+        viewModelScope.launch {
+            repository.deleteVillageMessage(messageId)
+        }
+    }
+
+    fun updateDisplayName(newName: String) {
+        val cleaned = newName.trim().take(30)
+        if (cleaned.length < 2) {
+            showBanner("Nama minimal 2 karakter.")
+            return
+        }
+        val updated = _uiState.value.save.copy(displayName = cleaned)
+        _uiState.update { it.copy(save = updated) }
+        saveImmediately()
+        showBanner("Nama penguasa diperbarui menjadi $cleaned!")
+    }
+
+    // --- CHARACTER COSTUME & APPEARANCE STUDIO ---
+
+    fun setSkinTone(skinId: String) {
+        if (!com.example.data.CosmeticCatalog.skinById.containsKey(skinId)) return
+        val save = _uiState.value.save
+        val updated = save.copy(appearance = save.appearance.copy(skinId = skinId))
+        _uiState.update { it.copy(save = updated) }
+        scheduleCloudSave()
+    }
+
+    fun setHairStyle(styleId: String) {
+        if (com.example.data.CosmeticCatalog.hairStyles.none { it.id == styleId }) return
+        val save = _uiState.value.save
+        val updated = save.copy(appearance = save.appearance.copy(hairStyle = styleId))
+        _uiState.update { it.copy(save = updated) }
+        scheduleCloudSave()
+    }
+
+    fun setHairColor(colorId: String) {
+        if (!com.example.data.CosmeticCatalog.hairColorById.containsKey(colorId)) return
+        val save = _uiState.value.save
+        val updated = save.copy(appearance = save.appearance.copy(hairColor = colorId))
+        _uiState.update { it.copy(save = updated) }
+        scheduleCloudSave()
+    }
+
+    fun equipOrBuyCosmetic(cosmeticId: String) {
+        val def = com.example.data.CosmeticCatalog.byId[cosmeticId] ?: return
+        val save = _uiState.value.save
+        val alreadyOwned = save.ownsCosmetic(cosmeticId)
+
+        var workingSave = save
+        if (!alreadyOwned) {
+            if (save.gold < def.goldPrice) {
+                showBanner("Emas tidak cukup! Butuh ${def.goldPrice} Emas untuk ${def.name}.")
+                return
+            }
+            workingSave = save.copy(
+                gold = save.gold - def.goldPrice,
+                ownedCosmetics = (save.ownedCosmetics + cosmeticId).distinct()
+            ).addXp(35L)
+        }
+
+        val nextApp = when (def.slot) {
+            com.example.data.CosmeticSlot.OUTFIT -> workingSave.appearance.copy(outfitId = cosmeticId)
+            com.example.data.CosmeticSlot.HAT -> workingSave.appearance.copy(hatId = cosmeticId)
+            com.example.data.CosmeticSlot.CAPE -> workingSave.appearance.copy(capeId = cosmeticId)
+            com.example.data.CosmeticSlot.AURA -> workingSave.appearance.copy(auraId = cosmeticId)
+        }
+        val finalized = workingSave.copy(appearance = nextApp).withRecomputedPower()
+        _uiState.update {
+            it.copy(
+                save = finalized,
+                popups = it.popups + createPopup("Kostum: ${def.name}", it.playerX, it.playerY - 46f, def.accentHex)
+            )
+        }
+        if (alreadyOwned) {
+            showBanner("Mengenakan ${def.name}!")
+            scheduleCloudSave()
+        } else {
+            showBanner("Membeli & mengenakan ${def.name}! (+${def.powerBonus} Kekuasaan)")
+            saveImmediately()
+        }
+    }
+
+    fun saveImmediately() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            _uiState.update { it.copy(savingCloud = true) }
+            repository.savePlayerProgress(_uiState.value.save)
+            _uiState.update { it.copy(savingCloud = false) }
+        }
+    }
+
+    private fun scheduleCloudSave() {
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(1500L)
+            _uiState.update { it.copy(savingCloud = true) }
+            repository.savePlayerProgress(_uiState.value.save)
+            _uiState.update { it.copy(savingCloud = false) }
+        }
+    }
+
+    private fun showBanner(message: String) {
+        bannerJob?.cancel()
+        _uiState.update { it.copy(bannerMessage = message) }
+        bannerJob = viewModelScope.launch {
+            delay(2800L)
+            _uiState.update { it.copy(bannerMessage = null) }
+        }
+    }
+
+    private fun createPopup(text: String, x: Float, y: Float, colorHex: Long): FloatingPopup {
+        popupIdCounter += 1
+        return FloatingPopup(popupIdCounter, text, x, y, colorHex, 0f)
+    }
+
+    private fun buildAnimalWorldPositions(animals: List<LivestockState>): List<AnimalWorldPos> {
+        val existingMap = _uiState.value.animalPositions.associateBy { it.animalId }
+        return animals.mapIndexed { idx, anim ->
+            existingMap[anim.animalId] ?: run {
+                val x = WorldBounds.PASTURE_LEFT + 70f + (idx % 4) * 115f
+                val y = WorldBounds.PASTURE_TOP + 75f + (idx / 4) * 120f
+                AnimalWorldPos(anim.animalId, anim.animalType, anim.name, x, y, x, y, true)
+            }
+        }
+    }
+
+    // --- MULTIPLAYER PARTY & CO-OP BOSS RAIDS ---
+
+    private fun buildMyPartyMemberInfo(save: PlayerSave, px: Float, py: Float, zone: String): PartyMemberInfo {
+        return PartyMemberInfo(
+            uid = currentUserId,
+            displayName = save.displayName,
+            level = save.level.toInt(),
+            powerScore = save.powerScore,
+            outfitId = save.appearance.outfitId,
+            hatId = save.appearance.hatId,
+            zone = zone,
+            posX = px,
+            posY = py
+        )
+    }
+
+    private fun syncMyPartyLocationAsync(partyId: String, save: PlayerSave, px: Float, py: Float, zone: String) {
+        viewModelScope.launch {
+            repository.syncPartyMemberPosition(partyId, buildMyPartyMemberInfo(save, px, py, zone))
+        }
+    }
+
+    fun createParty(partyName: String, targetActivity: String) {
+        val state = _uiState.value
+        val existing = currentParty()
+        if (existing != null) {
+            showBanner("Kamu sudah berada dalam party '${existing.partyName}'. Keluar dulu untuk membuat baru.")
+            return
+        }
+        if (!inFlightCloudActions.add("create_party")) return
+        viewModelScope.launch {
+            try {
+                val info = buildMyPartyMemberInfo(state.save, state.playerX, state.playerY, state.currentZone)
+                val res = repository.createParty(partyName, targetActivity, info)
+                res.fold(
+                    onSuccess = { showBanner("Party '$partyName' berhasil dibentuk! Bonus +ATK & Loot aktif!") },
+                    onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal membuat party.") }
+                )
+            } finally {
+                inFlightCloudActions.remove("create_party")
+            }
+        }
+    }
+
+    fun joinParty(party: PartyGroup) {
+        val state = _uiState.value
+        val existing = currentParty()
+        if (existing != null) {
+            showBanner("Keluar dari party saat ini dulu sebelum bergabung ke party lain.")
+            return
+        }
+        val key = "join_party_${party.id}"
+        if (!inFlightCloudActions.add(key)) return
+        viewModelScope.launch {
+            try {
+                val info = buildMyPartyMemberInfo(state.save, state.playerX, state.playerY, state.currentZone)
+                val res = repository.joinParty(party.id, info)
+                res.fold(
+                    onSuccess = { showBanner("Bergabung ke party '${party.partyName}'! Bonus Party aktif!") },
+                    onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal bergabung ke party.") }
+                )
+            } finally {
+                inFlightCloudActions.remove(key)
+            }
+        }
+    }
+
+    fun leaveCurrentParty() {
+        val party = currentParty() ?: return
+        if (!inFlightCloudActions.add("leave_party")) return
+        viewModelScope.launch {
+            try {
+                val res = repository.leaveParty(party.id)
+                res.fold(
+                    onSuccess = {
+                        val msg = if (party.leaderId == currentUserId) "Party dibubarkan." else "Keluar dari party '${party.partyName}'."
+                        showBanner(msg)
+                    },
+                    onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal keluar dari party.") }
+                )
+            } finally {
+                inFlightCloudActions.remove("leave_party")
+            }
+        }
+    }
+
+    fun summonRaidBoss(bossDef: RaidBossDef) {
+        val state = _uiState.value
+        val existingActive = currentActiveRaid()
+        if (existingActive != null) {
+            showBanner("Bos Raid ${existingActive.bossName} sedang aktif di Kawah Naga! Ayo lawan bersama!")
+            return
+        }
+        if (!inFlightCloudActions.add("summon_raid")) return
+        viewModelScope.launch {
+            try {
+                val res = repository.summonBossRaid(bossDef, state.save.displayName, currentParty()?.id)
+                res.fold(
+                    onSuccess = {
+                        showBanner("${bossDef.name} telah bangkit di Kawah Naga! Tap Teleport untuk langsung bertarung!")
+                    },
+                    onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal memanggil Bos Raid.") }
+                )
+            } finally {
+                inFlightCloudActions.remove("summon_raid")
+            }
+        }
+    }
+
+    fun claimRaidReward(raid: BossRaidSession) {
+        if (raid.status != "DEFEATED") {
+            showBanner("Bos Raid belum dikalahkan!")
+            return
+        }
+        if (raid.claimedUids.contains(currentUserId)) {
+            showBanner("Hadiah Raid ini sudah kamu klaim.")
+            return
+        }
+        val key = "claim_raid_${raid.id}"
+        if (!inFlightCloudActions.add(key)) return
+        val bossDef = CombatCatalog.raidBossById[raid.bossId] ?: CombatCatalog.raidBosses.first()
+        viewModelScope.launch {
+            try {
+                val res = repository.claimRaidBossReward(raid.id)
+                res.fold(
+                    onSuccess = {
+                        var updated = _uiState.value.save
+                            .copy(gold = _uiState.value.save.gold + bossDef.rewardGold)
+                            .incrementQuest("bosses_raided", 1)
+                            .addXp(bossDef.rewardXp)
+                        for ((itemId, qty) in bossDef.rewardItems) {
+                            updated = updated.addItem(itemId, qty)
+                        }
+                        updated = updated.withRecomputedPower()
+                        _uiState.update { it.copy(save = updated) }
+                        saveImmediately()
+                        showBanner("Hadiah Raid ${bossDef.name} diklaim! +${bossDef.rewardGold} Emas & Relik Langka!")
+                    },
+                    onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal klaim hadiah Raid.") }
+                )
+            } finally {
+                inFlightCloudActions.remove(key)
+            }
+        }
+    }
+
+    private fun findNearestTarget(
+        px: Float,
+        py: Float,
+        nodes: List<ResourceNode>,
+        monsters: List<WorldMonster>,
+        save: PlayerSave,
+        animals: List<AnimalWorldPos>,
+        activeRaid: BossRaidSession?
+    ): NearbyTarget? {
+        var bestDist = 115f
+        var best: NearbyTarget? = null
+        val nowMs = System.currentTimeMillis()
+
+        // 0. Active Raid Boss in Kawah Naga Arena (large boss hitbox!)
+        if (activeRaid != null && activeRaid.status == "ACTIVE" && activeRaid.currentHp > 0L) {
+            val bossDist = WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y)
+            if (bossDist < 195f) {
+                return NearbyTarget.RaidBoss(
+                    raidId = activeRaid.id,
+                    bossName = activeRaid.bossName,
+                    currentHp = activeRaid.currentHp,
+                    maxHp = activeRaid.maxHp
+                )
+            }
+        }
+
+        // 0b. Nearby Alive Monsters (Combat priority)
+        var bestMonsterDist = 128f
+        var bestMonster: WorldMonster? = null
+        for (m in monsters) {
+            if (!m.isAlive) continue
+            val d = WorldLayout.distance(px, py, m.x, m.y)
+            if (d < bestMonsterDist) {
+                bestMonsterDist = d
+                bestMonster = m
+            }
+        }
+        if (bestMonster != null) {
+            return NearbyTarget.Monster(bestMonster)
+        }
+
+        // 0c. Raid Boss Summoning Altar in Kawah Naga
+        val altarDist = WorldLayout.distance(px, py, WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y)
+        if (altarDist < 120f) {
+            return NearbyTarget.RaidAltar()
+        }
+
+        // 1. Resource nodes (Trees & Mines)
+        for (node in nodes) {
+            if (node.isDepleted) continue
+            val d = WorldLayout.distance(px, py, node.x, node.y)
+            if (d < bestDist) {
+                bestDist = d
+                best = if (node.isTree) NearbyTarget.TreeNode(node) else NearbyTarget.MineNode(node)
+            }
+        }
+        // 2. Farm plots
+        for (coord in WorldLayout.farmPlotCoords) {
+            val d = WorldLayout.distance(px, py, coord.x, coord.y)
+            if (d < 85f && d < bestDist) {
+                val plot = save.farmPlots.firstOrNull { it.plotIndex == coord.plotIndex }
+                bestDist = d
+                best = NearbyTarget.FarmPlot(
+                    plotIndex = coord.plotIndex,
+                    stage = plot?.stage ?: 0,
+                    watered = plot?.watered ?: false,
+                    worldX = coord.x,
+                    worldY = coord.y
+                )
+            }
+        }
+        // 3. Livestock
+        for (pos in animals) {
+            val d = WorldLayout.distance(px, py, pos.x, pos.y)
+            if (d < 92f && d < bestDist) {
+                val state = save.animals.firstOrNull { it.animalId == pos.animalId }
+                val ready = state != null && nowMs >= state.readyAtMs
+                bestDist = d
+                best = NearbyTarget.Animal(pos.animalId, pos.name, ready, pos.x, pos.y)
+            }
+        }
+        // 4. Fishing pier
+        val pierDist = WorldLayout.distance(px, py, WorldBounds.PIER_X, WorldBounds.PIER_Y)
+        if (pierDist < 120f && pierDist < bestDist) {
+            bestDist = pierDist
+            best = NearbyTarget.FishingPier()
+        }
+        // 5. House door
+        val houseDist = WorldLayout.distance(px, py, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y + 75f)
+        if (houseDist < 125f && houseDist < bestDist) {
+            bestDist = houseDist
+            best = NearbyTarget.HousePortal(save.houseLevel.toInt())
+        }
+        // 6. Villagers
+        for (npc in GameCatalog.npcs) {
+            val d = WorldLayout.distance(px, py, npc.worldX, npc.worldY)
+            if (d < 95f && d < bestDist) {
+                bestDist = d
+                best = NearbyTarget.Villager(npc)
+            }
+        }
+        // 7. Trade board
+        val tradeDist = WorldLayout.distance(px, py, WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y)
+        if (tradeDist < 105f && tradeDist < bestDist) {
+            bestDist = tradeDist
+            best = NearbyTarget.TradeBoard()
+        }
+        // 8. Rank monument
+        val rankDist = WorldLayout.distance(px, py, WorldBounds.RANK_MONUMENT_X, WorldBounds.RANK_MONUMENT_Y)
+        if (rankDist < 105f && rankDist < bestDist) {
+            best = NearbyTarget.RankMonument()
+        }
+
+        return best
+    }
+
+    // --- PURE SAVE MUTATION HELPERS ---
+
+    private fun PlayerSave.addItem(itemId: String, qty: Int): PlayerSave {
+        if (qty <= 0) return this
+        val next = (inventory[itemId] ?: 0L) + qty.toLong()
+        return copy(inventory = inventory + (itemId to next))
+    }
+
+    private fun PlayerSave.removeItem(itemId: String, qty: Int): PlayerSave {
+        if (qty <= 0) return this
+        val next = ((inventory[itemId] ?: 0L) - qty.toLong()).coerceAtLeast(0L)
+        return copy(inventory = if (next == 0L) inventory - itemId else inventory + (itemId to next))
+    }
+
+    private fun PlayerSave.incrementQuest(statKey: String, amount: Int): PlayerSave {
+        val next = (questProgress[statKey] ?: 0L) + amount.toLong()
+        return copy(questProgress = questProgress + (statKey to next))
+    }
+
+    private fun PlayerSave.addXp(gain: Long): PlayerSave {
+        var newXp = xp + gain
+        var newLv = level
+        while (newXp >= GameCatalog.xpForNextLevel(newLv)) {
+            newXp -= GameCatalog.xpForNextLevel(newLv)
+            newLv += 1L
+        }
+        return copy(xp = newXp, level = newLv)
+    }
+
+    private fun PlayerSave.withRecomputedPower(): PlayerSave = copy(powerScore = computePowerScore())
+
+    private companion object {
+        const val TAG = "GameViewModel"
+    }
+}

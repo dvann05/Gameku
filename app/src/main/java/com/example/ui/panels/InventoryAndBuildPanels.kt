@@ -1,0 +1,733 @@
+package com.example.ui.panels
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Castle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.GameCatalog
+import com.example.data.PlayerSave
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.DeepForestBg
+import com.example.ui.theme.ForestBorder
+import com.example.ui.theme.ForestCardSurface
+import com.example.ui.theme.ForestPanelSurface
+import com.example.ui.theme.MeadowEmerald
+import com.example.ui.theme.MutedSageText
+import com.example.ui.theme.ParchmentText
+import com.example.ui.theme.SovereignGold
+
+@Composable
+fun PanelModalFrame(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    gold: Long,
+    onClose: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    BackHandler(onBack = onClose)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onClose)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxHeight(0.95f)
+                .fillMaxWidth()
+                .widthIn(max = 760.dp)
+                .clickable(enabled = false, onClick = {}),
+            shape = RoundedCornerShape(22.dp),
+            color = ForestPanelSurface,
+            border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.55f)),
+            tonalElevation = 10.dp
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(DeepForestBg.copy(alpha = 0.72f))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = SovereignGold.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.6f)),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(icon, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = SovereignGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedSageText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = ForestCardSurface,
+                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.5f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(16.dp))
+                                Text("$gold", style = MaterialTheme.typography.labelLarge, color = SovereignGold)
+                            }
+                        }
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.testTag("close_panel_button")
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "Tutup Panel", tint = ParchmentText)
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PanelTabRow(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        tabs.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Surface(
+                onClick = { onSelect(index) },
+                shape = RoundedCornerShape(12.dp),
+                color = if (selected) SovereignGold else ForestCardSurface,
+                border = BorderStroke(1.dp, if (selected) SovereignGold else ForestBorder),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("panel_tab_$index")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) DeepForestBg else ParchmentText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun InventoryPanel(
+    save: PlayerSave,
+    onEatItem: (String) -> Unit,
+    onSellItem: (String, Int) -> Unit,
+    onCraftRecipe: (String) -> Unit,
+    onBuyItem: (String, Int) -> Unit,
+    onBuyAnimal: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    PanelModalFrame(
+        title = "Tas, Kerajinan & Toko",
+        subtitle = "Kelola sumber daya, masak makanan, beli benih & hewan ternak",
+        icon = Icons.Filled.ShoppingBag,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            PanelTabRow(
+                tabs = listOf("Isi Tas", "Kerajinan", "Toko & Ternak"),
+                selectedIndex = tab,
+                onSelect = { tab = it }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            when (tab) {
+                0 -> {
+                    val owned = GameCatalog.items.filter { save.countOf(it.id) > 0 }
+                    if (owned.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Tas masih kosong. Tebang pohon, tambang batu, atau panen!", color = MutedSageText)
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp)
+                        ) {
+                            items(owned, key = { it.id }) { item ->
+                                val qty = save.countOf(item.id)
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = ForestCardSurface,
+                                    border = BorderStroke(1.dp, ForestBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .background(item.color.copy(alpha = 0.25f), CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "$qty",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = item.color
+                                                )
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = "${item.name} (${item.category.label})",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = ParchmentText
+                                                )
+                                                Text(
+                                                    text = item.description,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MutedSageText
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (item.energyRestore > 0) {
+                                                val consumeLabel = when (item.id) {
+                                                    "health_potion" -> "+95 HP"
+                                                    "hero_elixir", "royal_feast" -> "Full HP"
+                                                    else -> "+${item.energyRestore} En"
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onEatItem(item.id) },
+                                                    border = BorderStroke(1.dp, MeadowEmerald),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(48.dp)
+                                                ) {
+                                                    Text(consumeLabel, color = MeadowEmerald, style = MaterialTheme.typography.labelMedium)
+                                                }
+                                            }
+                                            Button(
+                                                onClick = { onSellItem(item.id, 1) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(48.dp)
+                                            ) {
+                                                Text("Jual (${item.sellPrice}G)", style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(GameCatalog.craftRecipes, key = { it.id }) { recipe ->
+                            val outItem = GameCatalog.itemById[recipe.outputItemId]
+                            val canCraft = recipe.ingredients.all { (id, req) -> save.countOf(id) >= req }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.dp, if (canCraft) MeadowEmerald.copy(alpha = 0.6f) else ForestBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${recipe.outputQty}x ${outItem?.name ?: recipe.outputItemId}",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = ParchmentText
+                                        )
+                                        Text(
+                                            text = outItem?.description ?: "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MutedSageText
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        val reqText = recipe.ingredients.entries.joinToString(" • ") { (id, req) ->
+                                            val name = GameCatalog.itemById[id]?.name ?: id
+                                            "$name ${save.countOf(id)}/$req"
+                                        }
+                                        Text(reqText, style = MaterialTheme.typography.labelMedium, color = SovereignGold)
+                                    }
+                                    Button(
+                                        onClick = { onCraftRecipe(recipe.id) },
+                                        enabled = canCraft,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Text("Buat")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val shopItems = GameCatalog.items.filter { it.buyPrice != null }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            Text("Benih & Perbekalan", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                        }
+                        items(shopItems, key = { it.id }) { item ->
+                            val price = item.buyPrice ?: 0
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.dp, ForestBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${item.name} (Stok: ${save.countOf(item.id)})", style = MaterialTheme.typography.titleSmall, color = ParchmentText)
+                                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Button(
+                                            onClick = { onBuyItem(item.id, 1) },
+                                            enabled = save.gold >= price,
+                                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Text("1x (${price}G)")
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onBuyItem(item.id, 5) },
+                                            enabled = save.gold >= price * 5,
+                                            border = BorderStroke(1.dp, SovereignGold),
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Text("5x", color = SovereignGold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Ternak Padang (${save.animals.size}/8)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                        }
+                        items(GameCatalog.animals, key = { it.type }) { anim ->
+                            val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.dp, ForestBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Filled.Pets, contentDescription = null, tint = Color(anim.colorHex))
+                                        Column {
+                                            Text(anim.name, style = MaterialTheme.typography.titleSmall, color = ParchmentText)
+                                            Text(
+                                                "Hasil: $prod tiap ${anim.produceSeconds} dtk • +${anim.powerBonus} Kekuasaan",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MutedSageText
+                                            )
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { onBuyAnimal(anim.type) },
+                                        enabled = save.gold >= anim.buyPrice && save.animals.size < 8,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Text("${anim.buyPrice}G")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BuildPanel(
+    save: PlayerSave,
+    onUpgradeHouse: () -> Unit,
+    onBuildStructure: (String) -> Unit,
+    onUpgradeTool: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    PanelModalFrame(
+        title = "Bangun Rumah & Kerajaan",
+        subtitle = "Tingkatkan rumah menjadi Istana Agung & bangun monumen kekuasaan",
+        icon = Icons.Filled.Castle,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            PanelTabRow(
+                tabs = listOf("Rumah (Lv.${save.houseLevel}/6)", "Bangunan Wilayah", "Upgrade Alat"),
+                selectedIndex = tab,
+                onSelect = { tab = it }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            when (tab) {
+                0 -> {
+                    val curTier = GameCatalog.houseTiers.firstOrNull { it.level == save.houseLevel.toInt() }
+                    val nextTier = GameCatalog.houseTiers.firstOrNull { it.level == save.houseLevel.toInt() + 1 }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.65f))
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        text = "Saat Ini: ${curTier?.name ?: "Rumah"} (Lv.${save.houseLevel})",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = SovereignGold
+                                    )
+                                    Text(
+                                        text = curTier?.subtitle ?: "",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MutedSageText
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    if (nextTier == null) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Icon(Icons.Filled.Star, contentDescription = null, tint = SovereignGold)
+                                            Text("Istana Agung Maksimal! Kamu telah membangun takhta tertinggi!", color = MeadowEmerald, fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "Tingkat Berikutnya: ${nextTier.name} (Lv.${nextTier.level}) • +${nextTier.powerBonus - (curTier?.powerBonus ?: 0)} Kekuasaan",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = ParchmentText
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        ResourceRequirementChips(save, nextTier.goldCost, nextTier.resourceCosts)
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        val canUpgrade = save.gold >= nextTier.goldCost &&
+                                            nextTier.resourceCosts.all { (id, req) -> save.countOf(id) >= req }
+                                        Button(
+                                            onClick = onUpgradeHouse,
+                                            enabled = canUpgrade,
+                                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(50.dp)
+                                                .testTag("upgrade_house_button")
+                                        ) {
+                                            Text("Tingkatkan ke ${nextTier.name}", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Text("Tahap Evolusi Rumah", style = MaterialTheme.typography.titleSmall, color = MutedSageText)
+                        }
+                        items(GameCatalog.houseTiers, key = { it.level }) { tier ->
+                            val reached = save.houseLevel >= tier.level
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (reached) MeadowEmerald.copy(alpha = 0.14f) else ForestCardSurface,
+                                border = BorderStroke(1.dp, if (reached) MeadowEmerald else ForestBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Lv.${tier.level} • ${tier.name}", color = ParchmentText, style = MaterialTheme.typography.titleSmall)
+                                    Text("+${tier.powerBonus} Kekuasaan", color = SovereignGold, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(GameCatalog.structures, key = { it.id }) { struct ->
+                            val built = save.structures.contains(struct.id)
+                            val canBuild = !built && save.gold >= struct.goldCost &&
+                                struct.resourceCosts.all { (id, req) -> save.countOf(id) >= req }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.dp, if (built) MeadowEmerald else ForestBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(struct.name, style = MaterialTheme.typography.titleMedium, color = ParchmentText)
+                                            Text(struct.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                        }
+                                        if (built) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald, modifier = Modifier.size(20.dp))
+                                                Text("Berdiri", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        } else {
+                                            Button(
+                                                onClick = { onBuildStructure(struct.id) },
+                                                enabled = canBuild,
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                modifier = Modifier.height(48.dp)
+                                            ) {
+                                                Text("Bangun")
+                                            }
+                                        }
+                                    }
+                                    if (!built) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        ResourceRequirementChips(save, struct.goldCost, struct.resourceCosts)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    val swordLv = save.swordLevel.toInt()
+                    val atkNow = com.example.data.CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
+                    val hpNow = com.example.data.CombatCatalog.maxPlayerHp(save.level, save.swordLevel)
+                    val tools = listOf(
+                        ToolUpgradeEntry(
+                            "sword",
+                            com.example.data.CombatCatalog.swordName(swordLv),
+                            "Senjata Hunt & Raid Bos • ATK $atkNow, Max HP $hpNow",
+                            swordLv
+                        ),
+                        ToolUpgradeEntry("axe", "Kapak Rimba", "Meningkatkan kecepatan & hasil tebang kayu", save.axeLevel.toInt()),
+                        ToolUpgradeEntry("pickaxe", "Beliung Kristal", "Meningkatkan kecepatan & hasil tambang bijih", save.pickaxeLevel.toInt()),
+                        ToolUpgradeEntry("rod", "Pancing Danau", "Meningkatkan peluang ikan langka & kecepatan pancing", save.rodLevel.toInt())
+                    )
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(tools, key = { it.key }) { tool ->
+                            val cost = GameCatalog.toolUpgradeCost(tool.level)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.dp, if (tool.key == "sword") SovereignGold.copy(alpha = 0.7f) else ForestBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Filled.Build, contentDescription = null, tint = SovereignGold)
+                                            Column {
+                                                Text("${tool.name} (Lv.${tool.level} / 5)", style = MaterialTheme.typography.titleMedium, color = ParchmentText)
+                                                Text(tool.desc, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                            }
+                                        }
+                                        if (cost != null) {
+                                            val canUp = save.gold >= cost.first && cost.second.all { (id, req) -> save.countOf(id) >= req }
+                                            Button(
+                                                onClick = { onUpgradeTool(tool.key) },
+                                                enabled = canUp,
+                                                colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                                modifier = Modifier
+                                                    .height(48.dp)
+                                                    .testTag("upgrade_tool_${tool.key}")
+                                            ) {
+                                                Text("Upgrade")
+                                            }
+                                        } else {
+                                            Text("MAX", color = SovereignGold, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    if (cost != null) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        ResourceRequirementChips(save, cost.first, cost.second)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResourceRequirementChips(
+    save: PlayerSave,
+    goldCost: Int,
+    resourceCosts: Map<String, Int>
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        val goldOk = save.gold >= goldCost
+        ReqChip("Emas: ${save.gold}/$goldCost", goldOk)
+        resourceCosts.entries.take(4).forEach { (id, req) ->
+            val have = save.countOf(id)
+            val shortName = (GameCatalog.itemById[id]?.name ?: id).split(" ").last()
+            ReqChip("$shortName: $have/$req", have >= req)
+        }
+    }
+}
+
+@Composable
+private fun ReqChip(label: String, satisfied: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (satisfied) MeadowEmerald.copy(alpha = 0.16f) else CrimsonAlert.copy(alpha = 0.16f),
+        border = BorderStroke(1.dp, if (satisfied) MeadowEmerald else CrimsonAlert)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (satisfied) MeadowEmerald else CrimsonAlert,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+private data class ToolUpgradeEntry(
+    val key: String,
+    val name: String,
+    val desc: String,
+    val level: Int
+)

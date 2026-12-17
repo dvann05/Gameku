@@ -1,0 +1,424 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidGameSave(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'gold', 'xp', 'level', 'energy',
+               'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel',
+               'inventory', 'structures', 'farmPlots', 'animals',
+               'questProgress', 'claimedQuests', 'npcAffinity', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'gold', 'xp', 'level', 'energy',
+               'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel', 'swordLevel',
+               'inventory', 'structures', 'farmPlots', 'animals',
+               'questProgress', 'claimedQuests', 'npcAffinity',
+               'appearance', 'ownedCosmetics', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+             data.gold is int && data.gold >= 0 && data.gold <= 99999999 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 99999999 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.energy is int && data.energy >= 0 && data.energy <= 100 &&
+             data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 6 &&
+             data.powerScore is int && data.powerScore >= 0 && data.powerScore <= 99999999 &&
+             data.axeLevel is int && data.axeLevel >= 1 && data.axeLevel <= 5 &&
+             data.pickaxeLevel is int && data.pickaxeLevel >= 1 && data.pickaxeLevel <= 5 &&
+             data.rodLevel is int && data.rodLevel >= 1 && data.rodLevel <= 5 &&
+             (!('swordLevel' in data) || (data.swordLevel is int && data.swordLevel >= 1 && data.swordLevel <= 5)) &&
+             data.inventory is map && data.inventory.size() <= 50 &&
+             data.structures is list && data.structures.size() <= 10 &&
+             (data.structures.size() == 0 || data.structures[0] is string) &&
+             data.farmPlots is list && data.farmPlots.size() <= 12 &&
+             (data.farmPlots.size() == 0 || data.farmPlots[0] is map) &&
+             data.animals is list && data.animals.size() <= 12 &&
+             (data.animals.size() == 0 || data.animals[0] is map) &&
+             data.questProgress is map && data.questProgress.size() <= 40 &&
+             data.claimedQuests is list && data.claimedQuests.size() <= 40 &&
+             (data.claimedQuests.size() == 0 || data.claimedQuests[0] is string) &&
+             data.npcAffinity is map && data.npcAffinity.size() <= 20 &&
+             (!('appearance' in data) || (data.appearance is map && data.appearance.size() <= 10)) &&
+             (!('ownedCosmetics' in data) || (data.ownedCosmetics is list && data.ownedCosmetics.size() <= 40 && (data.ownedCosmetics.size() == 0 || data.ownedCosmetics[0] is string))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRealmProfile(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'title', 'houseLevel', 'powerScore',
+               'gold', 'level', 'structuresCount', 'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'title', 'houseLevel', 'powerScore',
+               'gold', 'level', 'structuresCount', 'outfitId', 'hatId', 'visibility', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+             data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 6 &&
+             data.powerScore is int && data.powerScore >= 0 && data.powerScore <= 99999999 &&
+             data.gold is int && data.gold >= 0 && data.gold <= 99999999 &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             data.structuresCount is int && data.structuresCount >= 0 && data.structuresCount <= 10 &&
+             (!('outfitId' in data) || (data.outfitId is string && data.outfitId.size() >= 1 && data.outfitId.size() <= 40)) &&
+             (!('hatId' in data) || (data.hatId is string && data.hatId.size() >= 1 && data.hatId.size() <= 40)) &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTradeListing(data) {
+      return data.keys().hasAll([
+               'sellerId', 'sellerName', 'itemId', 'quantity', 'priceGold',
+               'status', 'sellerClaimed', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'sellerId', 'sellerName', 'itemId', 'quantity', 'priceGold',
+               'status', 'buyerId', 'buyerName', 'sellerClaimed', 'createdAt', 'updatedAt'
+             ]) &&
+             data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 30 &&
+             data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 40 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 999 &&
+             data.priceGold is int && data.priceGold >= 1 && data.priceGold <= 999999 &&
+             data.status in ['OPEN', 'SOLD', 'CANCELLED'] &&
+             data.sellerClaimed is bool &&
+             (!('buyerId' in data) || (data.buyerId is string && data.buyerId.size() >= 1 && data.buyerId.size() <= 128)) &&
+             (!('buyerName' in data) || (data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 30)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVillageMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'senderTitle', 'channel', 'text', 'createdAt']) &&
+             data.keys().hasOnly(['senderId', 'senderName', 'senderTitle', 'channel', 'text', 'createdAt']) &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 30 &&
+             data.senderTitle is string && data.senderTitle.size() >= 1 && data.senderTitle.size() <= 40 &&
+             data.channel == 'valley_plaza' &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidParty(data) {
+      return data.keys().hasAll([
+               'leaderId', 'leaderName', 'partyName', 'targetActivity', 'status',
+               'memberUids', 'members', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'leaderId', 'leaderName', 'partyName', 'targetActivity', 'status',
+               'memberUids', 'members', 'createdAt', 'updatedAt'
+             ]) &&
+             data.leaderId is string && data.leaderId.size() >= 1 && data.leaderId.size() <= 128 &&
+             data.leaderName is string && data.leaderName.size() >= 1 && data.leaderName.size() <= 30 &&
+             data.partyName is string && data.partyName.size() >= 2 && data.partyName.size() <= 30 &&
+             data.targetActivity in ['HUNT', 'RAID', 'EXPLORE'] &&
+             data.status in ['OPEN', 'CLOSED'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.memberUids[0] is string &&
+             data.members is map && data.members.size() >= 1 && data.members.size() <= 4 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBossRaid(data) {
+      return data.keys().hasAll([
+               'bossId', 'bossName', 'tier', 'maxHp', 'currentHp', 'status', 'visibility',
+               'creatorId', 'creatorName', 'participantUids', 'contributions', 'claimedUids',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'bossId', 'bossName', 'tier', 'maxHp', 'currentHp', 'status', 'visibility',
+               'creatorId', 'creatorName', 'partyId', 'participantUids', 'contributions', 'claimedUids',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.bossId is string && data.bossId.size() >= 1 && data.bossId.size() <= 40 &&
+             data.bossName is string && data.bossName.size() >= 1 && data.bossName.size() <= 40 &&
+             data.tier is int && data.tier >= 1 && data.tier <= 3 &&
+             data.maxHp is int && data.maxHp >= 500 && data.maxHp <= 50000 &&
+             data.currentHp is int && data.currentHp >= 0 && data.currentHp <= data.maxHp &&
+             data.status in ['ACTIVE', 'DEFEATED'] &&
+             data.visibility == 'public' &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 30 &&
+             (!('partyId' in data) || (data.partyId is string && data.partyId.size() >= 1 && data.partyId.size() <= 128)) &&
+             data.participantUids is list && data.participantUids.size() <= 12 &&
+             (data.participantUids.size() == 0 || data.participantUids[0] is string) &&
+             data.contributions is map && data.contributions.size() <= 12 &&
+             data.claimedUids is list && data.claimedUids.size() <= 12 &&
+             (data.claimedUids.size() == 0 || data.claimedUids[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. PRIVATE PLAYER GAME SAVES ---
+    match /users/{userId}/game_saves/{saveId} {
+      allow get: if isOwner(userId) && isValidId(saveId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(saveId) &&
+                       isValidGameSave(incoming()) &&
+                       incoming().userId == request.auth.uid;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(saveId) &&
+                       isValidGameSave(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'gold', 'xp', 'level', 'energy',
+                         'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel', 'swordLevel',
+                         'inventory', 'structures', 'farmPlots', 'animals',
+                         'questProgress', 'claimedQuests', 'npcAffinity',
+                         'appearance', 'ownedCosmetics', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(saveId);
+    }
+
+    // --- 2. PUBLIC REALM LEADERBOARD PROFILES (NON-PII) ---
+    match /realm_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidRealmProfile(incoming()) &&
+                       incoming().userId == request.auth.uid;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidRealmProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'title', 'houseLevel', 'powerScore',
+                         'gold', 'level', 'structuresCount', 'outfitId', 'hatId', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 3. PLAYER-TO-PLAYER TRADE MARKETPLACE ---
+    match /trade_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && (
+        existing().status == 'OPEN' ||
+        existing().sellerId == request.auth.uid ||
+        ('buyerId' in existing() && existing().buyerId == request.auth.uid)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.status == 'OPEN' ||
+        resource.data.sellerId == request.auth.uid ||
+        resource.data.buyerId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidTradeListing(incoming()) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().sellerClaimed == false &&
+                       !('buyerId' in incoming()) &&
+                       !('buyerName' in incoming());
+
+      // Action-Based Update with Terminal State Locking
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidTradeListing(incoming()) &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().sellerName == existing().sellerName &&
+                       incoming().itemId == existing().itemId &&
+                       incoming().quantity == existing().quantity &&
+                       incoming().priceGold == existing().priceGold &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Buyer purchases an OPEN listing (cannot buy own listing)
+                         (
+                           existing().status == 'OPEN' &&
+                           existing().sellerId != request.auth.uid &&
+                           incoming().status == 'SOLD' &&
+                           incoming().buyerId == request.auth.uid &&
+                           ('buyerName' in incoming()) &&
+                           incoming().sellerClaimed == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'buyerId', 'buyerName', 'updatedAt'])
+                         ) ||
+                         // Action 2: Seller cancels their own OPEN listing
+                         (
+                           existing().status == 'OPEN' &&
+                           existing().sellerId == request.auth.uid &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().sellerClaimed == false &&
+                           !('buyerId' in incoming()) &&
+                           !('buyerName' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action 3: Seller claims gold proceeds on a SOLD listing (terminal once claimed)
+                         (
+                           existing().status == 'SOLD' &&
+                           existing().sellerId == request.auth.uid &&
+                           existing().sellerClaimed == false &&
+                           incoming().status == 'SOLD' &&
+                           incoming().sellerClaimed == true &&
+                           incoming().buyerId == existing().buyerId &&
+                           incoming().buyerName == existing().buyerName &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['sellerClaimed', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // --- 4. VILLAGE SQUARE SOCIAL CHAT ---
+    match /village_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && existing().channel == 'valley_plaza';
+      allow list: if isSignedIn() && resource.data.channel == 'valley_plaza';
+
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       isValidVillageMessage(incoming()) &&
+                       incoming().senderId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+    }
+
+    // --- 5. MULTIPLAYER CO-OP PARTIES ---
+    match /parties/{partyId} {
+      allow get: if isSignedIn() && isValidId(partyId) && (
+        existing().status == 'OPEN' ||
+        request.auth.uid in existing().memberUids
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.status == 'OPEN' ||
+        request.auth.uid in resource.data.memberUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(partyId) &&
+                       isValidParty(incoming()) &&
+                       incoming().leaderId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().memberUids.size() == 1 &&
+                       request.auth.uid in incoming().memberUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(partyId) &&
+                       isValidParty(incoming()) &&
+                       existing().status == 'OPEN' &&
+                       incoming().leaderId == existing().leaderId &&
+                       incoming().leaderName == existing().leaderName &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Join an OPEN party (up to 4 members)
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt'])
+                         ) ||
+                         // Action 2: Non-leader member leaves the party
+                         (
+                           request.auth.uid != existing().leaderId &&
+                           request.auth.uid in existing().memberUids &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt'])
+                         ) ||
+                         // Action 3: Current party member syncs live position / appearance snapshot
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['members', 'updatedAt'])
+                         ) ||
+                         // Action 4: Leader updates activity / closes party (CLOSED is terminal)
+                         (
+                           existing().leaderId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'targetActivity', 'partyName', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(partyId) && existing().leaderId == request.auth.uid;
+    }
+
+    // --- 6. MULTIPLAYER CO-OP BOSS RAIDS ---
+    match /boss_raids/{raidId} {
+      allow get: if isSignedIn() && isValidId(raidId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(raidId) &&
+                       isValidBossRaid(incoming()) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().currentHp == incoming().maxHp &&
+                       incoming().claimedUids.size() == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(raidId) &&
+                       isValidBossRaid(incoming()) &&
+                       incoming().bossId == existing().bossId &&
+                       incoming().bossName == existing().bossName &&
+                       incoming().tier == existing().tier &&
+                       incoming().maxHp == existing().maxHp &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().creatorName == existing().creatorName &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Deal co-op damage to ACTIVE Raid Boss
+                         (
+                           existing().status == 'ACTIVE' &&
+                           incoming().currentHp < existing().currentHp &&
+                           ((incoming().currentHp == 0 && incoming().status == 'DEFEATED') ||
+                            (incoming().currentHp > 0 && incoming().status == 'ACTIVE')) &&
+                           request.auth.uid in incoming().participantUids &&
+                           incoming().claimedUids == existing().claimedUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['currentHp', 'status', 'participantUids', 'contributions', 'updatedAt'])
+                         ) ||
+                         // Action 2: Participant claims raid loot once after boss is DEFEATED
+                         (
+                           existing().status == 'DEFEATED' &&
+                           incoming().status == 'DEFEATED' &&
+                           request.auth.uid in existing().participantUids &&
+                           !(request.auth.uid in existing().claimedUids) &&
+                           request.auth.uid in incoming().claimedUids &&
+                           incoming().claimedUids.size() == existing().claimedUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['claimedUids', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(raidId) && existing().creatorId == request.auth.uid && existing().status == 'DEFEATED';
+    }
+  }
+}

@@ -1,0 +1,264 @@
+package com.example.data
+
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
+sealed interface UiState<out T> {
+    data object Loading : UiState<Nothing>
+    data class Success<T>(val data: T) : UiState<T>
+    data class Error(val message: String) : UiState<Nothing>
+}
+
+data class FarmPlotState(
+    val plotIndex: Int = 0,
+    val cropId: String = "",
+    val stage: Int = 0, // 0=empty, 1=planted, 2=growing, 3=ripe
+    val watered: Boolean = false,
+    val plantedAtMs: Long = 0L
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "plotIndex" to plotIndex.toLong(),
+        "cropId" to cropId,
+        "stage" to stage.toLong(),
+        "watered" to watered,
+        "plantedAtMs" to plantedAtMs
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): FarmPlotState = FarmPlotState(
+            plotIndex = (map["plotIndex"] as? Number)?.toInt() ?: 0,
+            cropId = map["cropId"] as? String ?: "",
+            stage = (map["stage"] as? Number)?.toInt() ?: 0,
+            watered = map["watered"] as? Boolean ?: false,
+            plantedAtMs = (map["plantedAtMs"] as? Number)?.toLong() ?: 0L
+        )
+    }
+}
+
+data class LivestockState(
+    val animalId: String = "",
+    val animalType: String = "chicken",
+    val name: String = "Kiki",
+    val readyAtMs: Long = 0L
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "animalId" to animalId,
+        "animalType" to animalType,
+        "name" to name,
+        "readyAtMs" to readyAtMs
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): LivestockState = LivestockState(
+            animalId = map["animalId"] as? String ?: "",
+            animalType = map["animalType"] as? String ?: "chicken",
+            name = map["name"] as? String ?: "Ternak",
+            readyAtMs = (map["readyAtMs"] as? Number)?.toLong() ?: 0L
+        )
+    }
+}
+
+data class PlayerSave(
+    val userId: String = "",
+    val displayName: String = "Perintis",
+    val gold: Long = 160L,
+    val xp: Long = 0L,
+    val level: Long = 1L,
+    val energy: Long = 100L,
+    val houseLevel: Long = 1L,
+    val powerScore: Long = 145L,
+    val axeLevel: Long = 1L,
+    val pickaxeLevel: Long = 1L,
+    val rodLevel: Long = 1L,
+    val swordLevel: Long = 1L,
+    val inventory: Map<String, Long> = mapOf(
+        "wood" to 8L,
+        "stone" to 4L,
+        "wheat_seed" to 5L,
+        "carrot_seed" to 2L,
+        "bread" to 3L,
+        "health_potion" to 2L
+    ),
+    val structures: List<String> = emptyList(),
+    val farmPlots: List<FarmPlotState> = List(8) { idx -> FarmPlotState(plotIndex = idx) },
+    val animals: List<LivestockState> = listOf(
+        LivestockState(animalId = "starter_chicken", animalType = "chicken", name = "Kiki", readyAtMs = 0L)
+    ),
+    val questProgress: Map<String, Long> = emptyMap(),
+    val claimedQuests: List<String> = emptyList(),
+    val npcAffinity: Map<String, Long> = mapOf("elder_arya" to 10L),
+    val appearance: CharacterAppearance = CharacterAppearance(),
+    val ownedCosmetics: List<String> = CosmeticCatalog.defaultOwnedIds,
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
+) {
+    val sovereignTitle: String
+        get() = GameCatalog.sovereignTitle(powerScore)
+
+    fun ownsCosmetic(cosmeticId: String): Boolean {
+        val def = CosmeticCatalog.byId[cosmeticId]
+        return (def != null && def.goldPrice == 0) || ownedCosmetics.contains(cosmeticId)
+    }
+
+    fun computePowerScore(): Long {
+        val housePower = GameCatalog.houseTiers.firstOrNull { it.level == houseLevel.toInt() }?.powerBonus?.toLong() ?: 100L
+        val structurePower = structures.sumOf { id ->
+            GameCatalog.structures.firstOrNull { it.id == id }?.powerBonus?.toLong() ?: 0L
+        }
+        val toolPower = ((axeLevel - 1) + (pickaxeLevel - 1) + (rodLevel - 1) + (swordLevel - 1)) * 85L
+        val animalPower = animals.sumOf { a ->
+            GameCatalog.animalByType[a.animalType]?.powerBonus?.toLong() ?: 40L
+        }
+        val questPower = claimedQuests.sumOf { qId ->
+            GameCatalog.quests.firstOrNull { it.id == qId }?.powerBonus?.toLong() ?: 0L
+        }
+        val cosmeticPower = ownedCosmetics.distinct().sumOf { cId ->
+            CosmeticCatalog.byId[cId]?.powerBonus?.toLong() ?: 0L
+        }
+        val invPower = inventory.entries.sumOf { (itemId, count) ->
+            val v = GameCatalog.itemById[itemId]?.powerValue?.toLong() ?: 0L
+            (count.coerceAtMost(99L) * v)
+        }
+        val combatTrophyPower = ((questProgress["monsters_slain"] ?: 0L).coerceAtMost(200L) * 4L) +
+            ((questProgress["bosses_raided"] ?: 0L).coerceAtMost(50L) * 120L)
+        val affinityPower = npcAffinity.values.sum() * 2L
+        val goldPower = (gold / 10L).coerceAtMost(2500L)
+        val levelPower = level * 30L
+        return (housePower + structurePower + toolPower + animalPower + questPower + cosmeticPower + invPower + combatTrophyPower + affinityPower + goldPower + levelPower)
+            .coerceIn(0L, 99999999L)
+    }
+
+    fun countOf(itemId: String): Int = (inventory[itemId] ?: 0L).toInt()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class RealmProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val displayName: String = "Perintis",
+    val title: String = "Perintis Lembah",
+    val houseLevel: Long = 1L,
+    val powerScore: Long = 100L,
+    val gold: Long = 0L,
+    val level: Long = 1L,
+    val structuresCount: Long = 0L,
+    val outfitId: String = "tunic_emerald",
+    val hatId: String = "hat_explorer",
+    val visibility: String = "public",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class TradeListing(
+    @DocumentId val id: String = "",
+    val sellerId: String = "",
+    val sellerName: String = "",
+    val itemId: String = "",
+    val quantity: Long = 1L,
+    val priceGold: Long = 10L,
+    val status: String = "OPEN", // OPEN, SOLD, CANCELLED
+    val buyerId: String? = null,
+    val buyerName: String? = null,
+    val sellerClaimed: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class VillageMessage(
+    @DocumentId val id: String = "",
+    val senderId: String = "",
+    val senderName: String = "",
+    val senderTitle: String = "",
+    val channel: String = "valley_plaza",
+    val text: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+data class PartyMemberInfo(
+    val uid: String = "",
+    val displayName: String = "Perintis",
+    val level: Int = 1,
+    val powerScore: Long = 100L,
+    val outfitId: String = "tunic_emerald",
+    val hatId: String = "hat_explorer",
+    val zone: String = "Alun-Alun Desa",
+    val posX: Float = 1020f,
+    val posY: Float = 560f
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "displayName" to displayName.take(30),
+        "level" to level.toLong(),
+        "powerScore" to powerScore,
+        "outfitId" to outfitId.take(40),
+        "hatId" to hatId.take(40),
+        "zone" to zone.take(40),
+        "posX" to posX.toDouble(),
+        "posY" to posY.toDouble()
+    )
+
+    companion object {
+        fun fromMap(uid: String, raw: Map<*, *>): PartyMemberInfo = PartyMemberInfo(
+            uid = uid,
+            displayName = raw["displayName"] as? String ?: "Perintis",
+            level = (raw["level"] as? Number)?.toInt() ?: 1,
+            powerScore = (raw["powerScore"] as? Number)?.toLong() ?: 100L,
+            outfitId = raw["outfitId"] as? String ?: "tunic_emerald",
+            hatId = raw["hatId"] as? String ?: "hat_explorer",
+            zone = raw["zone"] as? String ?: "Alun-Alun Desa",
+            posX = (raw["posX"] as? Number)?.toFloat() ?: 1020f,
+            posY = (raw["posY"] as? Number)?.toFloat() ?: 560f
+        )
+    }
+}
+
+data class PartyGroup(
+    val id: String = "",
+    val leaderId: String = "",
+    val leaderName: String = "",
+    val partyName: String = "Tim Petualang",
+    val targetActivity: String = "HUNT", // HUNT, RAID, EXPLORE
+    val status: String = "OPEN", // OPEN, CLOSED
+    val memberUids: List<String> = emptyList(),
+    val members: Map<String, PartyMemberInfo> = emptyMap(),
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
+) {
+    val damageBonusPercent: Int
+        get() = ((memberUids.size.coerceIn(1, 4) - 1) * 15 + 10).coerceAtMost(55)
+}
+
+data class RaidContribution(
+    val uid: String = "",
+    val displayName: String = "Petualang",
+    val damage: Long = 0L
+)
+
+data class BossRaidSession(
+    val id: String = "",
+    val bossId: String = "golem_titan",
+    val bossName: String = "Titan Kristal Aether",
+    val tier: Int = 1,
+    val maxHp: Long = 2600L,
+    val currentHp: Long = 2600L,
+    val status: String = "ACTIVE", // ACTIVE, DEFEATED
+    val visibility: String = "public",
+    val creatorId: String = "",
+    val creatorName: String = "",
+    val partyId: String? = null,
+    val participantUids: List<String> = emptyList(),
+    val contributions: List<RaidContribution> = emptyList(),
+    val claimedUids: List<String> = emptyList(),
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null
+) {
+    val hpFraction: Float
+        get() = if (maxHp <= 0L) 0f else (currentHp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
+}

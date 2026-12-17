@@ -1,0 +1,930 @@
+package com.example.data
+
+import android.content.Context
+import com.example.R
+import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+class GameRepository(
+    private val db: FirebaseFirestore,
+    private val auth: FirebaseAuth = Firebase.auth
+) {
+    constructor(context: Context) : this(
+        FirebaseFirestore.getInstance(
+            context.applicationContext.getString(R.string.firestore_database_id)
+        )
+    )
+
+    private fun requireUserId(): String {
+        return auth.currentUser?.uid
+            ?: throw IllegalStateException("Pengguna harus masuk dengan Google terlebih dahulu.")
+    }
+
+    private fun sanitizeName(raw: String): String {
+        val cleaned = raw.trim().replace(Regex("\\s+"), " ").take(30)
+        return if (cleaned.isBlank()) "Perintis Lembah" else cleaned
+    }
+
+    private fun saveDocRef(userId: String) =
+        db.collection("users").document(userId).collection("game_saves").document("primary")
+
+    private fun profileDocRef(userId: String) =
+        db.collection("realm_profiles").document(userId)
+
+    // --- 1. LOAD OR INITIALIZE PRIVATE GAME SAVE ---
+
+    suspend fun loadOrCreateSave(userId: String, defaultName: String): Result<PlayerSave> {
+        val path = "users/$userId/game_saves/primary"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Sesi pengguna tidak cocok." }
+            val snapshot = saveDocRef(userId).get().await()
+            if (snapshot.exists()) {
+                Result.success(parsePlayerSave(snapshot, userId))
+            } else {
+                val cleanName = sanitizeName(defaultName)
+                val initial = PlayerSave(
+                    userId = userId,
+                    displayName = cleanName
+                ).let { it.copy(powerScore = it.computePowerScore()) }
+                val payload = buildSaveCreateMap(initial)
+                saveDocRef(userId).set(payload).await()
+                // Also initialize public leaderboard profile immediately
+                syncRealmProfile(initial)
+                val refreshed = saveDocRef(userId).get().await()
+                if (refreshed.exists()) {
+                    Result.success(parsePlayerSave(refreshed, userId))
+                } else {
+                    Result.success(initial)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun savePlayerProgress(save: PlayerSave): Result<Unit> {
+        val path = "users/${save.userId}/game_saves/primary"
+        return try {
+            val uid = requireUserId()
+            check(uid == save.userId) { "Sesi pengguna tidak cocok." }
+            val normalized = save.copy(
+                displayName = sanitizeName(save.displayName),
+                gold = save.gold.coerceIn(0L, 99999999L),
+                xp = save.xp.coerceIn(0L, 99999999L),
+                level = save.level.coerceIn(1L, 999L),
+                energy = save.energy.coerceIn(0L, 100L),
+                houseLevel = save.houseLevel.coerceIn(1L, 6L),
+                axeLevel = save.axeLevel.coerceIn(1L, 5L),
+                pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
+                rodLevel = save.rodLevel.coerceIn(1L, 5L),
+                swordLevel = save.swordLevel.coerceIn(1L, 5L),
+                powerScore = save.computePowerScore()
+            )
+            val docRef = saveDocRef(uid)
+            val existing = docRef.get().await()
+            if (existing.exists()) {
+                docRef.update(buildSaveUpdateMap(normalized)).await()
+            } else {
+                docRef.set(buildSaveCreateMap(normalized)).await()
+            }
+            syncRealmProfile(normalized)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun syncRealmProfile(save: PlayerSave): Result<Unit> {
+        val path = "realm_profiles/${save.userId}"
+        return try {
+            val uid = requireUserId()
+            check(uid == save.userId)
+            val docRef = profileDocRef(uid)
+            val existing = docRef.get().await()
+            val cleanName = sanitizeName(save.displayName)
+            val title = save.sovereignTitle.take(40)
+            if (existing.exists()) {
+                docRef.update(
+                    mapOf(
+                        "displayName" to cleanName,
+                        "title" to title,
+                        "houseLevel" to save.houseLevel.coerceIn(1L, 6L),
+                        "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
+                        "gold" to save.gold.coerceIn(0L, 99999999L),
+                        "level" to save.level.coerceIn(1L, 999L),
+                        "structuresCount" to save.structures.size.coerceAtMost(10).toLong(),
+                        "outfitId" to save.appearance.outfitId.take(40),
+                        "hatId" to save.appearance.hatId.take(40),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "displayName" to cleanName,
+                        "title" to title,
+                        "houseLevel" to save.houseLevel.coerceIn(1L, 6L),
+                        "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
+                        "gold" to save.gold.coerceIn(0L, 99999999L),
+                        "level" to save.level.coerceIn(1L, 999L),
+                        "structuresCount" to save.structures.size.coerceAtMost(10).toLong(),
+                        "outfitId" to save.appearance.outfitId.take(40),
+                        "hatId" to save.appearance.hatId.take(40),
+                        "visibility" to "public",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- 2. PUBLIC LEADERBOARD (SOVEREIGN POWER RANKINGS) ---
+
+    fun observeRealmLeaderboard(): Flow<List<RealmProfile>> = flow {
+        val uid = requireUserId()
+        val path = "realm_profiles"
+        emitAll(
+            db.collection(path)
+                .whereEqualTo("visibility", "public")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        RealmProfile::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.powerScore }
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    // --- 3. PLAYER-TO-PLAYER TRADE MARKETPLACE ---
+
+    fun observeOpenTradeListings(): Flow<List<TradeListing>> = flow {
+        val uid = requireUserId()
+        val path = "trade_listings"
+        emitAll(
+            db.collection(path)
+                .whereEqualTo("status", "OPEN")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        TradeListing::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    fun observeMySellerListings(userId: String): Flow<List<TradeListing>> = flow {
+        val uid = requireUserId()
+        check(uid == userId)
+        val path = "trade_listings"
+        emitAll(
+            db.collection(path)
+                .whereEqualTo("sellerId", userId)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        TradeListing::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun createTradeListing(
+        sellerName: String,
+        itemId: String,
+        quantity: Int,
+        priceGold: Int
+    ): Result<String> {
+        val path = "trade_listings"
+        return try {
+            val uid = requireUserId()
+            require(itemId.isNotBlank() && itemId.length <= 40) { "Item tidak valid." }
+            require(quantity in 1..999) { "Jumlah harus 1-999." }
+            require(priceGold in 1..999999) { "Harga harus 1-999999 emas." }
+            val docRef = db.collection(path).document()
+            val payload = mapOf(
+                "sellerId" to uid,
+                "sellerName" to sanitizeName(sellerName),
+                "itemId" to itemId,
+                "quantity" to quantity.toLong(),
+                "priceGold" to priceGold.toLong(),
+                "status" to "OPEN",
+                "sellerClaimed" to false,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun buyTradeListing(listingId: String, buyerName: String): Result<TradeListing> {
+        val path = "trade_listings/$listingId"
+        return try {
+            val uid = requireUserId()
+            require(listingId.isNotBlank()) { "ID listing tidak valid." }
+            val docRef = db.collection("trade_listings").document(listingId)
+            val cleanBuyer = sanitizeName(buyerName)
+            val purchased = db.runTransaction { tx ->
+                val snap = tx.get(docRef)
+                if (!snap.exists()) throw IllegalStateException("Dagangan sudah tidak tersedia.")
+                val status = snap.getString("status") ?: ""
+                val sellerId = snap.getString("sellerId") ?: ""
+                if (status != "OPEN") throw IllegalStateException("Dagangan ini sudah terjual atau dibatalkan.")
+                if (sellerId == uid) throw IllegalStateException("Tidak dapat membeli dagangan sendiri.")
+                tx.update(
+                    docRef,
+                    mapOf(
+                        "status" to "SOLD",
+                        "buyerId" to uid,
+                        "buyerName" to cleanBuyer,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                TradeListing(
+                    id = snap.id,
+                    sellerId = sellerId,
+                    sellerName = snap.getString("sellerName") ?: "",
+                    itemId = snap.getString("itemId") ?: "",
+                    quantity = snap.getLong("quantity") ?: 1L,
+                    priceGold = snap.getLong("priceGold") ?: 1L,
+                    status = "SOLD",
+                    buyerId = uid,
+                    buyerName = cleanBuyer,
+                    sellerClaimed = false
+                )
+            }.await()
+            Result.success(purchased)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun cancelTradeListing(listingId: String): Result<Unit> {
+        val path = "trade_listings/$listingId"
+        return try {
+            requireUserId()
+            require(listingId.isNotBlank())
+            db.collection("trade_listings").document(listingId).update(
+                mapOf(
+                    "status" to "CANCELLED",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimTradeProceeds(listingId: String): Result<Unit> {
+        val path = "trade_listings/$listingId"
+        return try {
+            requireUserId()
+            require(listingId.isNotBlank())
+            db.collection("trade_listings").document(listingId).update(
+                mapOf(
+                    "sellerClaimed" to true,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- 4. VILLAGE SOCIAL CHAT ---
+
+    fun observeVillageMessages(): Flow<List<VillageMessage>> = flow {
+        val uid = requireUserId()
+        val path = "village_messages"
+        emitAll(
+            db.collection(path)
+                .whereEqualTo("channel", "valley_plaza")
+                .limit(60)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(
+                        VillageMessage::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun sendVillageMessage(
+        senderName: String,
+        senderTitle: String,
+        rawText: String
+    ): Result<Unit> {
+        val path = "village_messages"
+        return try {
+            val uid = requireUserId()
+            val text = rawText.trim().take(200)
+            require(text.isNotEmpty()) { "Pesan tidak boleh kosong." }
+            val docRef = db.collection(path).document()
+            docRef.set(
+                mapOf(
+                    "senderId" to uid,
+                    "senderName" to sanitizeName(senderName),
+                    "senderTitle" to senderTitle.trim().take(40).ifBlank { "Perintis Lembah" },
+                    "channel" to "valley_plaza",
+                    "text" to text,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteVillageMessage(messageId: String): Result<Unit> {
+        val path = "village_messages/$messageId"
+        return try {
+            requireUserId()
+            require(messageId.isNotBlank())
+            db.collection("village_messages").document(messageId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- 5. MULTIPLAYER CO-OP PARTIES ---
+
+    fun observeOpenParties(): Flow<List<PartyGroup>> = flow {
+        val uid = requireUserId()
+        val path = "parties"
+        emitAll(
+            db.collection(path)
+                .whereEqualTo("status", "OPEN")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { parseParty(it) }
+                        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    fun observeMyParties(userId: String): Flow<List<PartyGroup>> = flow {
+        val uid = requireUserId()
+        check(uid == userId)
+        val path = "parties"
+        emitAll(
+            db.collection(path)
+                .whereArrayContains("memberUids", userId)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { parseParty(it) }
+                        .filter { it.status == "OPEN" }
+                        .sortedByDescending { it.updatedAt ?: Timestamp(0, 0) }
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun createParty(
+        partyName: String,
+        targetActivity: String,
+        leaderInfo: PartyMemberInfo
+    ): Result<String> {
+        val path = "parties"
+        return try {
+            val uid = requireUserId()
+            val cleanTitle = partyName.trim().replace(Regex("\\s+"), " ").take(30)
+            require(cleanTitle.length >= 2) { "Nama party minimal 2 karakter." }
+            val activity = if (targetActivity in listOf("HUNT", "RAID", "EXPLORE")) targetActivity else "HUNT"
+            val docRef = db.collection(path).document()
+            val payload = mapOf(
+                "leaderId" to uid,
+                "leaderName" to sanitizeName(leaderInfo.displayName),
+                "partyName" to cleanTitle,
+                "targetActivity" to activity,
+                "status" to "OPEN",
+                "memberUids" to listOf(uid),
+                "members" to mapOf(uid to leaderInfo.copy(uid = uid, displayName = sanitizeName(leaderInfo.displayName)).toMap()),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun joinParty(partyId: String, memberInfo: PartyMemberInfo): Result<Unit> {
+        val path = "parties/$partyId"
+        return try {
+            val uid = requireUserId()
+            require(partyId.isNotBlank())
+            val docRef = db.collection("parties").document(partyId)
+            val cleanInfo = memberInfo.copy(uid = uid, displayName = sanitizeName(memberInfo.displayName))
+            db.runTransaction { tx ->
+                val snap = tx.get(docRef)
+                if (!snap.exists()) throw IllegalStateException("Party tidak ditemukan.")
+                val status = snap.getString("status") ?: "CLOSED"
+                if (status != "OPEN") throw IllegalStateException("Party sudah ditutup.")
+                val existingUids = (snap.get("memberUids") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                if (existingUids.contains(uid)) return@runTransaction
+                if (existingUids.size >= 4) throw IllegalStateException("Party sudah penuh (4/4 pemain).")
+                val existingMembers = ((snap.get("members") as? Map<*, *>) ?: emptyMap<Any, Any>())
+                    .entries.mapNotNull { (k, v) ->
+                        val key = k as? String ?: return@mapNotNull null
+                        val value = v as? Map<*, *> ?: return@mapNotNull null
+                        key to value
+                    }.toMap().toMutableMap()
+                existingMembers[uid] = cleanInfo.toMap()
+                tx.update(
+                    docRef,
+                    mapOf(
+                        "memberUids" to (existingUids + uid),
+                        "members" to existingMembers,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun leaveParty(partyId: String): Result<Unit> {
+        val path = "parties/$partyId"
+        return try {
+            val uid = requireUserId()
+            require(partyId.isNotBlank())
+            val docRef = db.collection("parties").document(partyId)
+            db.runTransaction { tx ->
+                val snap = tx.get(docRef)
+                if (!snap.exists()) return@runTransaction
+                if (snap.getString("status") != "OPEN") return@runTransaction
+                val leaderId = snap.getString("leaderId") ?: ""
+                if (leaderId == uid) {
+                    tx.update(
+                        docRef,
+                        mapOf(
+                            "status" to "CLOSED",
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                    return@runTransaction
+                }
+                val existingUids = (snap.get("memberUids") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                if (!existingUids.contains(uid)) return@runTransaction
+                val nextUids = existingUids.filter { it != uid }
+                val existingMembers = ((snap.get("members") as? Map<*, *>) ?: emptyMap<Any, Any>())
+                    .entries.mapNotNull { (k, v) ->
+                        val key = k as? String ?: return@mapNotNull null
+                        val value = v as? Map<*, *> ?: return@mapNotNull null
+                        if (key == uid) null else key to value
+                    }.toMap()
+                tx.update(
+                    docRef,
+                    mapOf(
+                        "memberUids" to nextUids,
+                        "members" to existingMembers,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun syncPartyMemberPosition(partyId: String, memberInfo: PartyMemberInfo): Result<Unit> {
+        val path = "parties/$partyId"
+        return try {
+            val uid = requireUserId()
+            require(partyId.isNotBlank())
+            val cleanInfo = memberInfo.copy(uid = uid, displayName = sanitizeName(memberInfo.displayName))
+            db.collection("parties").document(partyId).update(
+                mapOf(
+                    "members.$uid" to cleanInfo.toMap(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- 6. MULTIPLAYER CO-OP BOSS RAIDS ---
+
+    fun observeBossRaids(): Flow<List<BossRaidSession>> = flow {
+        val uid = requireUserId()
+        val path = "boss_raids"
+        emitAll(
+            db.collection(path)
+                .whereEqualTo("visibility", "public")
+                .limit(20)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { parseBossRaid(it) }
+                        .sortedWith(
+                            compareBy<BossRaidSession> { if (it.status == "ACTIVE") 0 else 1 }
+                                .thenByDescending { it.createdAt ?: Timestamp(0, 0) }
+                        )
+                }
+                .catch { error ->
+                    logFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun summonBossRaid(
+        bossDef: RaidBossDef,
+        creatorName: String,
+        partyId: String?
+    ): Result<String> {
+        val path = "boss_raids"
+        return try {
+            val uid = requireUserId()
+            val cleanCreator = sanitizeName(creatorName)
+            val docRef = db.collection(path).document()
+            val payload = mutableMapOf<String, Any>(
+                "bossId" to bossDef.id,
+                "bossName" to bossDef.name.take(40),
+                "tier" to bossDef.tier.toLong(),
+                "maxHp" to bossDef.maxHp,
+                "currentHp" to bossDef.maxHp,
+                "status" to "ACTIVE",
+                "visibility" to "public",
+                "creatorId" to uid,
+                "creatorName" to cleanCreator,
+                "participantUids" to listOf(uid),
+                "contributions" to mapOf(
+                    uid to mapOf("displayName" to cleanCreator, "damage" to 0L)
+                ),
+                "claimedUids" to emptyList<String>(),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (!partyId.isNullOrBlank()) {
+                payload["partyId"] = partyId.take(128)
+            }
+            docRef.set(payload).await()
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun dealRaidBossDamage(
+        raidId: String,
+        attackerName: String,
+        damage: Long
+    ): Result<Boolean> {
+        val path = "boss_raids/$raidId"
+        return try {
+            val uid = requireUserId()
+            require(raidId.isNotBlank() && damage > 0L)
+            val cleanName = sanitizeName(attackerName)
+            val docRef = db.collection("boss_raids").document(raidId)
+            val defeatedNow = db.runTransaction { tx ->
+                val snap = tx.get(docRef)
+                if (!snap.exists()) return@runTransaction false
+                val status = snap.getString("status") ?: "DEFEATED"
+                val curHp = (snap.get("currentHp") as? Number)?.toLong() ?: 0L
+                if (status != "ACTIVE" || curHp <= 0L) return@runTransaction false
+
+                val existingParticipants = (snap.get("participantUids") as? List<*>)
+                    ?.mapNotNull { it as? String } ?: emptyList()
+                val nextParticipants = if (existingParticipants.contains(uid)) {
+                    existingParticipants
+                } else {
+                    if (existingParticipants.size >= 12) throw IllegalStateException("Ruang raid penuh (maks 12 pemain).")
+                    existingParticipants + uid
+                }
+
+                val existingContribs = ((snap.get("contributions") as? Map<*, *>) ?: emptyMap<Any, Any>())
+                    .entries.mapNotNull { (k, v) ->
+                        val key = k as? String ?: return@mapNotNull null
+                        val map = v as? Map<*, *> ?: return@mapNotNull null
+                        key to map
+                    }.toMap().toMutableMap()
+
+                val prevDmg = ((existingContribs[uid]?.get("damage")) as? Number)?.toLong() ?: 0L
+                val appliedDmg = damage.coerceAtMost(curHp)
+                val nextHp = (curHp - appliedDmg).coerceAtLeast(0L)
+                val nextStatus = if (nextHp == 0L) "DEFEATED" else "ACTIVE"
+
+                existingContribs[uid] = mapOf(
+                    "displayName" to cleanName,
+                    "damage" to (prevDmg + appliedDmg)
+                )
+
+                tx.update(
+                    docRef,
+                    mapOf(
+                        "currentHp" to nextHp,
+                        "status" to nextStatus,
+                        "participantUids" to nextParticipants,
+                        "contributions" to existingContribs,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                nextHp == 0L
+            }.await()
+            Result.success(defeatedNow)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimRaidBossReward(raidId: String): Result<Unit> {
+        val path = "boss_raids/$raidId"
+        return try {
+            val uid = requireUserId()
+            require(raidId.isNotBlank())
+            val docRef = db.collection("boss_raids").document(raidId)
+            db.runTransaction { tx ->
+                val snap = tx.get(docRef)
+                if (!snap.exists()) throw IllegalStateException("Data Raid tidak ditemukan.")
+                val status = snap.getString("status") ?: "ACTIVE"
+                if (status != "DEFEATED") throw IllegalStateException("Bos Raid belum dikalahkan.")
+                val participants = (snap.get("participantUids") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                if (!participants.contains(uid)) throw IllegalStateException("Kamu harus ikut menyerang Bos Raid terlebih dahulu.")
+                val claimed = (snap.get("claimedUids") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                if (claimed.contains(uid)) throw IllegalStateException("Hadiah Raid ini sudah diklaim.")
+                tx.update(
+                    docRef,
+                    mapOf(
+                        "claimedUids" to (claimed + uid),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- HELPERS ---
+
+    private fun parseParty(doc: DocumentSnapshot): PartyGroup? {
+        val data = doc.data ?: return null
+        val uids = (data["memberUids"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+        val membersRaw = (data["members"] as? Map<*, *>) ?: emptyMap<Any, Any>()
+        val membersMap = membersRaw.entries.mapNotNull { (k, v) ->
+            val key = k as? String ?: return@mapNotNull null
+            val m = v as? Map<*, *> ?: return@mapNotNull null
+            key to PartyMemberInfo.fromMap(key, m)
+        }.toMap()
+        return PartyGroup(
+            id = doc.id,
+            leaderId = data["leaderId"] as? String ?: "",
+            leaderName = data["leaderName"] as? String ?: "Pemimpin",
+            partyName = data["partyName"] as? String ?: "Tim Petualang",
+            targetActivity = data["targetActivity"] as? String ?: "HUNT",
+            status = data["status"] as? String ?: "OPEN",
+            memberUids = uids,
+            members = membersMap,
+            createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
+            updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        )
+    }
+
+    private fun parseBossRaid(doc: DocumentSnapshot): BossRaidSession? {
+        val data = doc.data ?: return null
+        val participants = (data["participantUids"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+        val claimed = (data["claimedUids"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+        val contribs = ((data["contributions"] as? Map<*, *>) ?: emptyMap<Any, Any>())
+            .entries.mapNotNull { (k, v) ->
+                val uid = k as? String ?: return@mapNotNull null
+                val m = v as? Map<*, *> ?: return@mapNotNull null
+                RaidContribution(
+                    uid = uid,
+                    displayName = m["displayName"] as? String ?: "Petualang",
+                    damage = (m["damage"] as? Number)?.toLong() ?: 0L
+                )
+            }.sortedByDescending { it.damage }
+
+        return BossRaidSession(
+            id = doc.id,
+            bossId = data["bossId"] as? String ?: "golem_titan",
+            bossName = data["bossName"] as? String ?: "Bos Raid",
+            tier = (data["tier"] as? Number)?.toInt() ?: 1,
+            maxHp = (data["maxHp"] as? Number)?.toLong() ?: 2600L,
+            currentHp = (data["currentHp"] as? Number)?.toLong() ?: 0L,
+            status = data["status"] as? String ?: "ACTIVE",
+            visibility = data["visibility"] as? String ?: "public",
+            creatorId = data["creatorId"] as? String ?: "",
+            creatorName = data["creatorName"] as? String ?: "Perintis",
+            partyId = data["partyId"] as? String,
+            participantUids = participants,
+            contributions = contribs,
+            claimedUids = claimed,
+            createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
+            updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        )
+    }
+
+    private fun logFlowError(error: Throwable, op: OperationType, path: String, uid: String) {
+        val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && error is CancellationException) return
+        val ex = firestoreError ?: (error as? Exception)
+        if (ex != null && auth.currentUser?.uid == uid) {
+            handleFirestoreError(ex, op, path)
+        }
+    }
+
+    private fun buildSaveCreateMap(save: PlayerSave): Map<String, Any> =
+        buildSaveUpdateMap(save) + mapOf(
+            "userId" to save.userId,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+
+    private fun buildSaveUpdateMap(save: PlayerSave): Map<String, Any> = mapOf(
+        "displayName" to sanitizeName(save.displayName),
+        "gold" to save.gold.coerceIn(0L, 99999999L),
+        "xp" to save.xp.coerceIn(0L, 99999999L),
+        "level" to save.level.coerceIn(1L, 999L),
+        "energy" to save.energy.coerceIn(0L, 100L),
+        "houseLevel" to save.houseLevel.coerceIn(1L, 6L),
+        "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
+        "axeLevel" to save.axeLevel.coerceIn(1L, 5L),
+        "pickaxeLevel" to save.pickaxeLevel.coerceIn(1L, 5L),
+        "rodLevel" to save.rodLevel.coerceIn(1L, 5L),
+        "swordLevel" to save.swordLevel.coerceIn(1L, 5L),
+        "inventory" to save.inventory.entries.take(50).associate { it.key to it.value.coerceAtLeast(0L) },
+        "structures" to save.structures.take(10),
+        "farmPlots" to save.farmPlots.take(12).map { it.toMap() },
+        "animals" to save.animals.take(12).map { it.toMap() },
+        "questProgress" to save.questProgress.entries.take(40).associate { it.key to it.value.coerceAtLeast(0L) },
+        "claimedQuests" to save.claimedQuests.take(40),
+        "npcAffinity" to save.npcAffinity.entries.take(20).associate { it.key to it.value.coerceAtLeast(0L) },
+        "appearance" to save.appearance.toMap(),
+        "ownedCosmetics" to save.ownedCosmetics.distinct().take(40),
+        "updatedAt" to FieldValue.serverTimestamp()
+    )
+
+    private fun parsePlayerSave(doc: DocumentSnapshot, fallbackUid: String): PlayerSave {
+        val data = doc.data ?: return PlayerSave(userId = fallbackUid)
+        val rawInv = (data["inventory"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
+            val key = k as? String ?: return@mapNotNull null
+            val qty = (v as? Number)?.toLong() ?: 0L
+            if (qty > 0L) key to qty else null
+        }?.toMap() ?: emptyMap()
+
+        val rawStructures = (data["structures"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+
+        val parsedPlots = (data["farmPlots"] as? List<*>)?.mapNotNull { entry ->
+            (entry as? Map<*, *>)?.let { FarmPlotState.fromMap(it) }
+        }?.takeIf { it.size == 8 } ?: List(8) { idx -> FarmPlotState(plotIndex = idx) }
+
+        val parsedAnimals = (data["animals"] as? List<*>)?.mapNotNull { entry ->
+            (entry as? Map<*, *>)?.let { LivestockState.fromMap(it) }
+        } ?: emptyList()
+
+        val rawQuests = (data["questProgress"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
+            val key = k as? String ?: return@mapNotNull null
+            key to ((v as? Number)?.toLong() ?: 0L)
+        }?.toMap() ?: emptyMap()
+
+        val rawClaimed = (data["claimedQuests"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+
+        val rawAffinity = (data["npcAffinity"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
+            val key = k as? String ?: return@mapNotNull null
+            key to ((v as? Number)?.toLong() ?: 0L)
+        }?.toMap() ?: emptyMap()
+
+        val parsedAppearance = CharacterAppearance.fromMap(data["appearance"] as? Map<*, *>)
+        val parsedCosmetics = ((data["ownedCosmetics"] as? List<*>)?.mapNotNull { it as? String }
+            ?: emptyList()).plus(CosmeticCatalog.defaultOwnedIds).distinct()
+
+        val createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        val updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+
+        return PlayerSave(
+            userId = data["userId"] as? String ?: fallbackUid,
+            displayName = data["displayName"] as? String ?: "Perintis",
+            gold = (data["gold"] as? Number)?.toLong() ?: 160L,
+            xp = (data["xp"] as? Number)?.toLong() ?: 0L,
+            level = (data["level"] as? Number)?.toLong() ?: 1L,
+            energy = (data["energy"] as? Number)?.toLong() ?: 100L,
+            houseLevel = (data["houseLevel"] as? Number)?.toLong() ?: 1L,
+            powerScore = (data["powerScore"] as? Number)?.toLong() ?: 145L,
+            axeLevel = (data["axeLevel"] as? Number)?.toLong() ?: 1L,
+            pickaxeLevel = (data["pickaxeLevel"] as? Number)?.toLong() ?: 1L,
+            rodLevel = (data["rodLevel"] as? Number)?.toLong() ?: 1L,
+            swordLevel = (data["swordLevel"] as? Number)?.toLong() ?: 1L,
+            inventory = rawInv,
+            structures = rawStructures,
+            farmPlots = parsedPlots,
+            animals = parsedAnimals,
+            questProgress = rawQuests,
+            claimedQuests = rawClaimed,
+            npcAffinity = rawAffinity,
+            appearance = parsedAppearance,
+            ownedCosmetics = parsedCosmetics,
+            createdAt = createdAt,
+            updatedAt = updatedAt
+        )
+    }
+}

@@ -1,0 +1,155 @@
+package com.example.data
+
+import androidx.compose.ui.graphics.Color
+
+enum class CosmeticSlot(val label: String) {
+    OUTFIT("Kostum"),
+    HAT("Kepala"),
+    CAPE("Jubah"),
+    AURA("Aura")
+}
+
+data class SkinToneDef(
+    val id: String,
+    val name: String,
+    val hex: Long
+) {
+    val color: Color get() = Color(hex)
+}
+
+data class HairStyleDef(
+    val id: String,
+    val name: String
+)
+
+data class HairColorDef(
+    val id: String,
+    val name: String,
+    val hex: Long
+) {
+    val color: Color get() = Color(hex)
+}
+
+data class CosmeticItemDef(
+    val id: String,
+    val slot: CosmeticSlot,
+    val name: String,
+    val rarity: String,
+    val description: String,
+    val goldPrice: Int,
+    val powerBonus: Int,
+    val primaryHex: Long,
+    val accentHex: Long
+) {
+    val primaryColor: Color get() = Color(primaryHex)
+    val accentColor: Color get() = Color(accentHex)
+}
+
+data class CharacterAppearance(
+    val skinId: String = "skin_warm",
+    val hairStyle: String = "pendek",
+    val hairColor: String = "hair_ebony",
+    val outfitId: String = "tunic_emerald",
+    val hatId: String = "hat_explorer",
+    val capeId: String = "cape_none",
+    val auraId: String = "aura_none"
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "skinId" to skinId,
+        "hairStyle" to hairStyle,
+        "hairColor" to hairColor,
+        "outfitId" to outfitId,
+        "hatId" to hatId,
+        "capeId" to capeId,
+        "auraId" to auraId
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>?): CharacterAppearance {
+            if (map == null) return CharacterAppearance()
+            return CharacterAppearance(
+                skinId = (map["skinId"] as? String)?.takeIf { it.isNotBlank() } ?: "skin_warm",
+                hairStyle = (map["hairStyle"] as? String)?.takeIf { it.isNotBlank() } ?: "pendek",
+                hairColor = (map["hairColor"] as? String)?.takeIf { it.isNotBlank() } ?: "hair_ebony",
+                outfitId = (map["outfitId"] as? String)?.takeIf { it.isNotBlank() } ?: "tunic_emerald",
+                hatId = (map["hatId"] as? String)?.takeIf { it.isNotBlank() } ?: "hat_explorer",
+                capeId = (map["capeId"] as? String)?.takeIf { it.isNotBlank() } ?: "cape_none",
+                auraId = (map["auraId"] as? String)?.takeIf { it.isNotBlank() } ?: "aura_none"
+            )
+        }
+    }
+}
+
+object CosmeticCatalog {
+
+    val defaultOwnedIds: List<String> = listOf(
+        "tunic_emerald",
+        "hat_explorer",
+        "hat_none",
+        "cape_none",
+        "aura_none"
+    )
+
+    val skinTones: List<SkinToneDef> = listOf(
+        SkinToneDef("skin_porcelain", "Cerah", 0xFFFCE0C5),
+        SkinToneDef("skin_warm", "Hangat", 0xFFF6D4AE),
+        SkinToneDef("skin_honey", "Madu", 0xFFE3B182),
+        SkinToneDef("skin_bronze", "Sawo", 0xFFC58C5E),
+        SkinToneDef("skin_espresso", "Gelap", 0xFF8C5A3C)
+    )
+
+    val hairStyles: List<HairStyleDef> = listOf(
+        HairStyleDef("pendek", "Klasik"),
+        HairStyleDef("panjang", "Panjang"),
+        HairStyleDef("kuncir", "Kuncir"),
+        HairStyleDef("gelombang", "Bangsawan")
+    )
+
+    val hairColors: List<HairColorDef> = listOf(
+        HairColorDef("hair_ebony", "Hitam", 0xFF231D1A),
+        HairColorDef("hair_chestnut", "Cokelat", 0xFF6B3E26),
+        HairColorDef("hair_gold", "Emas", 0xFFE6BA5C),
+        HairColorDef("hair_auburn", "Tembaga", 0xFFB5492B),
+        HairColorDef("hair_silver", "Perak", 0xFFD2DCE6),
+        HairColorDef("hair_mystic", "Zamrud", 0xFF2FA878)
+    )
+
+    val cosmetics: List<CosmeticItemDef> = listOf(
+        // OUTFITS
+        CosmeticItemDef("tunic_emerald", CosmeticSlot.OUTFIT, "Tunik Perintis", "Umum", "Busana penjelajah khas Lembah Agung.", 0, 0, 0xFF216E49, 0xFFF2C14E),
+        CosmeticItemDef("farmer_linen", CosmeticSlot.OUTFIT, "Baju Linen Ladang", "Langka", "Kemeja krem dengan suspender kulit elegan.", 120, 45, 0xFF4C77B2, 0xFFE8D7B4),
+        CosmeticItemDef("merchant_silk", CosmeticSlot.OUTFIT, "Jubah Sutra Pedagang", "Langka", "Sutra zamrud-emas pilihan para saudagar.", 260, 110, 0xFF1E7E6C, 0xFFF5C84B),
+        CosmeticItemDef("knight_plate", CosmeticSlot.OUTFIT, "Zirah Ksatria Baja", "Epik", "Baju besi berlapis perak berukir lambang lembah.", 520, 240, 0xFF7D8E9E, 0xFF3BB8D8),
+        CosmeticItemDef("duke_velvet", CosmeticSlot.OUTFIT, "Mantel Beludru Adipati", "Epik", "Beludru merah anggur berkerah bulu putih.", 950, 440, 0xFF8F2438, 0xFFF2C14E),
+        CosmeticItemDef("sovereign_gold", CosmeticSlot.OUTFIT, "Jubah Maharaja Emas", "Legendaris", "Busana kerajaan berlapis emas murni & kristal.", 1800, 880, 0xFF252A38, 0xFFFFD65C),
+
+        // HEADGEAR
+        CosmeticItemDef("hat_none", CosmeticSlot.HAT, "Tanpa Topi", "Umum", "Tampilkan gaya rambut aslimu dengan bebas.", 0, 0, 0xFF3A5C49, 0xFFB5C7BA),
+        CosmeticItemDef("hat_explorer", CosmeticSlot.HAT, "Topi Petualang", "Umum", "Topi kulit klasik penjelajah lembah.", 0, 0, 0xFF7D4B28, 0xFF5D3418),
+        CosmeticItemDef("hat_straw", CosmeticSlot.HAT, "Topi Jerami Emas", "Langka", "Topi panen berhias pita merah cerah.", 90, 35, 0xFFE7C568, 0xFFD94E4E),
+        CosmeticItemDef("hood_ranger", CosmeticSlot.HAT, "Tudung Penjaga Rimba", "Langka", "Tudung hijau berpinggiran emas misterius.", 220, 95, 0xFF1B5E3F, 0xFFF2C14E),
+        CosmeticItemDef("helm_steel", CosmeticSlot.HAT, "Ketopong Ksatria", "Epik", "Helm baja berkilau dengan jambul biru.", 460, 210, 0xFF9AA8B6, 0xFF3BB8D8),
+        CosmeticItemDef("tiara_crystal", CosmeticSlot.HAT, "Diadem Kristal Aether", "Epik", "Mahkota ramping bertahta permata ungu menyala.", 880, 400, 0xFFD9E3ED, 0xFFB888FF),
+        CosmeticItemDef("crown_sovereign", CosmeticSlot.HAT, "Mahkota Penguasa Agung", "Legendaris", "Mahkota emas bertatahkan rubi simbol kekuasaan tertinggi.", 1500, 750, 0xFFFFD65C, 0xFFE84855),
+
+        // CAPES
+        CosmeticItemDef("cape_none", CosmeticSlot.CAPE, "Tanpa Jubah", "Umum", "Tampilan ringan tanpa jubah belakang.", 0, 0, 0xFF3A5C49, 0xFF839B8B),
+        CosmeticItemDef("cape_forest", CosmeticSlot.CAPE, "Jubah Rimba", "Langka", "Jubah hijau berkibar lembut tertiup angin.", 160, 65, 0xFF1F6E47, 0xFF3CCB7F),
+        CosmeticItemDef("cape_crimson", CosmeticSlot.CAPE, "Jubah Merah Bangsawan", "Epik", "Jubah merah menyala bertepi benang emas.", 380, 170, 0xFFB02535, 0xFFF2C14E),
+        CosmeticItemDef("cape_royal_blue", CosmeticSlot.CAPE, "Jubah Safir Kerajaan", "Epik", "Jubah biru safir elegan milik bangsawan tinggi.", 680, 310, 0xFF20549E, 0xFF7FD4FF),
+        CosmeticItemDef("cape_aether", CosmeticSlot.CAPE, "Jubah Bintang Aether", "Legendaris", "Jubah ungu kosmik yang memancarkan kilau bintang.", 1250, 600, 0xFF5D34A8, 0xFFE3C2FF),
+
+        // AURAS
+        CosmeticItemDef("aura_none", CosmeticSlot.AURA, "Tanpa Aura", "Umum", "Tanpa efek aura di sekitar karakter.", 0, 0, 0xFF3A5C49, 0xFF839B8B),
+        CosmeticItemDef("aura_leaf", CosmeticSlot.AURA, "Aura Daun Lembah", "Langka", "Kelopak cahaya zamrud berputar halus mengelilingimu.", 280, 120, 0xFF3CCB7F, 0xFFB8FFD8),
+        CosmeticItemDef("aura_gold", CosmeticSlot.AURA, "Aura Sinar Maharaja", "Epik", "Cincin emas berkilau menandakan kekayaan & wibawa.", 750, 340, 0xFFF2C14E, 0xFFFFF4B8),
+        CosmeticItemDef("aura_aether", CosmeticSlot.AURA, "Aura Kristal Legendaris", "Legendaris", "Orbit kristal Aether menyala bagi sang penguasa sejati.", 1450, 680, 0xFFA77BFF, 0xFF69D4F5)
+    )
+
+    val byId: Map<String, CosmeticItemDef> = cosmetics.associateBy { it.id }
+    val skinById: Map<String, SkinToneDef> = skinTones.associateBy { it.id }
+    val hairColorById: Map<String, HairColorDef> = hairColors.associateBy { it.id }
+
+    fun cosmeticsForSlot(slot: CosmeticSlot): List<CosmeticItemDef> =
+        cosmetics.filter { it.slot == slot }
+}

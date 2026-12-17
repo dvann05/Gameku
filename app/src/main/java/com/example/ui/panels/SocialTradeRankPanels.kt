@@ -1,0 +1,924 @@
+package com.example.ui.panels
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.CharacterAppearance
+import com.example.data.CosmeticCatalog
+import com.example.data.GameCatalog
+import com.example.data.NpcDef
+import com.example.data.PlayerSave
+import com.example.data.RealmProfile
+import com.example.data.TradeListing
+import com.example.data.UiState
+import com.example.data.VillageMessage
+import com.example.ui.game.drawHeroCharacter
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.DeepForestBg
+import com.example.ui.theme.ForestBorder
+import com.example.ui.theme.ForestCardSurface
+import com.example.ui.theme.LakeTurquoise
+import com.example.ui.theme.MeadowEmerald
+import com.example.ui.theme.MutedSageText
+import com.example.ui.theme.ParchmentText
+import com.example.ui.theme.SovereignGold
+
+@Composable
+fun QuestsPanel(
+    save: PlayerSave,
+    progressFor: (String) -> Int,
+    onClaimQuest: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    PanelModalFrame(
+        title = "Misi Lembah Agung",
+        subtitle = "Selesaikan misi untuk Emas, XP, item langka, dan Kekuasaan",
+        icon = Icons.Filled.Assignment,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(GameCatalog.quests, key = { it.id }) { q ->
+                val cur = progressFor(q.id).coerceAtMost(q.target)
+                val claimed = save.claimedQuests.contains(q.id)
+                val ready = !claimed && cur >= q.target
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ForestCardSurface,
+                    border = BorderStroke(1.dp, if (ready) SovereignGold else if (claimed) MeadowEmerald.copy(alpha = 0.5f) else ForestBorder)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(q.title, style = MaterialTheme.typography.titleMedium, color = ParchmentText)
+                            Text(q.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f) },
+                                color = if (ready || claimed) MeadowEmerald else SovereignGold,
+                                trackColor = DeepForestBg,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(7.dp)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val itemText = q.itemReward?.let { " • +${it.second} ${GameCatalog.itemById[it.first]?.name}" } ?: ""
+                            Text(
+                                text = "Progres $cur/${q.target} • Hadiah: +${q.goldReward}G, +${q.powerBonus} Kekuasaan$itemText",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SovereignGold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        when {
+                            claimed -> {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald)
+                                    Text("Selesai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            ready -> {
+                                Button(
+                                    onClick = { onClaimQuest(q.id) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("claim_quest_${q.id}")
+                                ) {
+                                    Text("Klaim", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            else -> {
+                                Text("$cur/${q.target}", color = MutedSageText, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SocialPanel(
+    save: PlayerSave,
+    currentUserId: String,
+    chatState: UiState<List<VillageMessage>>,
+    onSendChat: (String) -> Unit,
+    onDeleteChat: (String) -> Unit,
+    onTalkNpc: (String) -> Unit,
+    onGiftNpc: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    var draft by remember { mutableStateOf("") }
+
+    PanelModalFrame(
+        title = "Sosial & Alun-Alun",
+        subtitle = "Ngobrol real-time dengan pemain lain & jalin persahabatan warga desa",
+        icon = Icons.Filled.Forum,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            PanelTabRow(
+                tabs = listOf("Obrolan Pemain (Live)", "Warga Desa (${GameCatalog.npcs.size})"),
+                selectedIndex = tab,
+                onSelect = { tab = it }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (tab == 0) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (chatState) {
+                            is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = SovereignGold)
+                            }
+                            is UiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(chatState.message, color = CrimsonAlert)
+                            }
+                            is UiState.Success -> {
+                                if (chatState.data.isEmpty()) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("Belum ada obrolan. Sapalah pemain lain di Lembah Agung!", color = MutedSageText)
+                                    }
+                                } else {
+                                    LazyColumn(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        reverseLayout = true,
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        items(chatState.data, key = { it.id }) { msg ->
+                                            val isMine = msg.senderId == currentUserId
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isMine) MeadowEmerald.copy(alpha = 0.16f) else ForestCardSurface,
+                                                border = BorderStroke(1.dp, if (isMine) MeadowEmerald.copy(alpha = 0.6f) else ForestBorder)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Text(msg.senderName, style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                                                            Text("[${msg.senderTitle}]", style = MaterialTheme.typography.labelSmall, color = LakeTurquoise)
+                                                        }
+                                                        Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = ParchmentText)
+                                                    }
+                                                    if (isMine) {
+                                                        IconButton(onClick = { onDeleteChat(msg.id) }) {
+                                                            Icon(Icons.Filled.Delete, contentDescription = "Hapus Pesan", tint = MutedSageText, modifier = Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { if (it.length <= 200) draft = it },
+                            placeholder = { Text("Tulis pesan ke alun-alun (mis. ajak trade)...") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("village_chat_input")
+                        )
+                        Button(
+                            onClick = {
+                                if (draft.isNotBlank()) {
+                                    onSendChat(draft)
+                                    draft = ""
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                            modifier = Modifier
+                                .height(54.dp)
+                                .testTag("send_chat_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim Pesan")
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(GameCatalog.npcs, key = { it.id }) { npc ->
+                        val affinity = save.npcAffinity[npc.id] ?: 0L
+                        val favName = GameCatalog.itemById[npc.favoriteItemId]?.name ?: npc.favoriteItemId
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = ForestCardSurface,
+                            border = BorderStroke(1.dp, ForestBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("${npc.name} (${npc.role})", style = MaterialTheme.typography.titleMedium, color = ParchmentText)
+                                        Icon(Icons.Filled.Favorite, contentDescription = null, tint = CrimsonAlert, modifier = Modifier.size(16.dp))
+                                        Text("$affinity", color = SovereignGold, style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    Text(npc.tip, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                    Text("Favorit: $favName (Stok: ${save.countOf(npc.favoriteItemId)})", style = MaterialTheme.typography.labelSmall, color = LakeTurquoise)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(
+                                        onClick = { onTalkNpc(npc.id) },
+                                        border = BorderStroke(1.dp, MeadowEmerald),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Text("Sapa", color = MeadowEmerald)
+                                    }
+                                    Button(
+                                        onClick = { onGiftNpc(npc.id) },
+                                        enabled = save.countOf(npc.favoriteItemId) > 0,
+                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Icon(Icons.Filled.CardGiftcard, contentDescription = "Hadiah", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NpcDialogPanel(
+    npc: NpcDef,
+    save: PlayerSave,
+    onTalk: () -> Unit,
+    onGift: () -> Unit,
+    onOpenShortcut: () -> Unit,
+    onClose: () -> Unit
+) {
+    val affinity = save.npcAffinity[npc.id] ?: 0L
+    val favName = GameCatalog.itemById[npc.favoriteItemId]?.name ?: npc.favoriteItemId
+    val shortcutLabel = when (npc.id) {
+        "smith_raka" -> "Buka Upgrade Alat"
+        "merchant_sari" -> "Buka Toko Benih & Ternak"
+        "elder_arya" -> "Lihat Papan Misi"
+        "commander_bima" -> "Buka Arena Raid Bos"
+        else -> "Tutup"
+    }
+
+    PanelModalFrame(
+        title = npc.name,
+        subtitle = "${npc.role} • Persahabatan ♥ $affinity",
+        icon = Icons.Filled.Forum,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = ForestCardSurface,
+                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("\"${npc.greeting}\"", style = MaterialTheme.typography.bodyLarge, color = ParchmentText)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Tips: ${npc.tip}", style = MaterialTheme.typography.bodyMedium, color = SovereignGold)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onTalk,
+                    border = BorderStroke(1.dp, MeadowEmerald),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                ) {
+                    Text("Berbincang (+5 ♥)", color = MeadowEmerald)
+                }
+                Button(
+                    onClick = onGift,
+                    enabled = save.countOf(npc.favoriteItemId) > 0,
+                    colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                ) {
+                    Text("Beri $favName (+25 ♥)")
+                }
+                if (npc.id != "angler_laras") {
+                    Button(
+                        onClick = onOpenShortcut,
+                        colors = ButtonDefaults.buttonColors(containerColor = LakeTurquoise, contentColor = DeepForestBg),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                    ) {
+                        Text(shortcutLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TradeMarketPanel(
+    save: PlayerSave,
+    currentUserId: String,
+    openTradesState: UiState<List<TradeListing>>,
+    myTradesState: UiState<List<TradeListing>>,
+    onCreateTrade: (String, Int, Int) -> Unit,
+    onBuyTrade: (TradeListing) -> Unit,
+    onCancelTrade: (TradeListing) -> Unit,
+    onClaimGold: (TradeListing) -> Unit,
+    onClose: () -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    val ownedItems = remember(save.inventory) { GameCatalog.items.filter { save.countOf(it.id) > 0 } }
+    var selectedItemId by remember(ownedItems) { mutableStateOf(ownedItems.firstOrNull()?.id ?: "") }
+    var qtyText by remember { mutableStateOf("1") }
+    var priceText by remember { mutableStateOf("50") }
+
+    PanelModalFrame(
+        title = "Pasar Trade Antar Pemain",
+        subtitle = "Jual beli sumber daya secara real-time dengan penguasa lain",
+        icon = Icons.Filled.Storefront,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            PanelTabRow(
+                tabs = listOf("Pasar Terbuka", "Jual Barang", "Daganganku"),
+                selectedIndex = tab,
+                onSelect = { tab = it }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            when (tab) {
+                0 -> {
+                    when (openTradesState) {
+                        is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = SovereignGold)
+                        }
+                        is UiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(openTradesState.message, color = CrimsonAlert)
+                        }
+                        is UiState.Success -> {
+                            val listings = openTradesState.data
+                            if (listings.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Belum ada barang dijual pemain. Jadilah yang pertama di tab Jual Barang!", color = MutedSageText)
+                                }
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(listings, key = { it.id }) { listing ->
+                                        val itemDef = GameCatalog.itemById[listing.itemId]
+                                        val isMine = listing.sellerId == currentUserId
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = ForestCardSurface,
+                                            border = BorderStroke(1.dp, if (isMine) LakeTurquoise else ForestBorder)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "${listing.quantity}x ${itemDef?.name ?: listing.itemId}",
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        color = ParchmentText
+                                                    )
+                                                    Text(
+                                                        text = "Penjual: ${listing.sellerName}${if (isMine) " (Kamu)" else ""}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MutedSageText
+                                                    )
+                                                }
+                                                if (isMine) {
+                                                    OutlinedButton(
+                                                        onClick = { onCancelTrade(listing) },
+                                                        border = BorderStroke(1.dp, CrimsonAlert),
+                                                        modifier = Modifier.height(48.dp)
+                                                    ) {
+                                                        Text("Batal", color = CrimsonAlert)
+                                                    }
+                                                } else {
+                                                    Button(
+                                                        onClick = { onBuyTrade(listing) },
+                                                        enabled = save.gold >= listing.priceGold,
+                                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                        modifier = Modifier
+                                                            .height(48.dp)
+                                                            .testTag("buy_trade_${listing.id}")
+                                                    ) {
+                                                        Text("Beli ${listing.priceGold}G", fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    if (ownedItems.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Tasmu kosong. Kumpulkan kayu, bijih, hasil panen, atau ikan dulu!", color = MutedSageText)
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Left: Select item from inventory
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(ownedItems, key = { it.id }) { item ->
+                                    val selected = item.id == selectedItemId
+                                    Surface(
+                                        onClick = {
+                                            selectedItemId = item.id
+                                            val suggested = (item.sellPrice * 1.4).toInt().coerceAtLeast(5)
+                                            priceText = suggested.toString()
+                                            qtyText = "1"
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) SovereignGold.copy(alpha = 0.22f) else ForestCardSurface,
+                                        border = BorderStroke(1.dp, if (selected) SovereignGold else ForestBorder),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(item.name, color = ParchmentText, style = MaterialTheme.typography.titleSmall)
+                                            Text("Stok: ${save.countOf(item.id)}", color = SovereignGold, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Right: Form to list item
+                            val chosen = GameCatalog.itemById[selectedItemId]
+                            val maxStock = save.countOf(selectedItemId)
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.dp, ForestBorder)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Jual: ${chosen?.name ?: "-"}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = SovereignGold
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = qtyText,
+                                            onValueChange = { s -> qtyText = s.filter { it.isDigit() }.take(3) },
+                                            label = { Text("Jumlah (maks $maxStock)") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedTextField(
+                                            value = priceText,
+                                            onValueChange = { s -> priceText = s.filter { it.isDigit() }.take(6) },
+                                            label = { Text("Harga Total (G)") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val q = qtyText.toIntOrNull() ?: 0
+                                            val p = priceText.toIntOrNull() ?: 0
+                                            if (selectedItemId.isNotBlank() && q in 1..maxStock && p >= 1) {
+                                                onCreateTrade(selectedItemId, q, p)
+                                                tab = 2
+                                            }
+                                        },
+                                        enabled = selectedItemId.isNotBlank() && (qtyText.toIntOrNull() ?: 0) in 1..maxStock && (priceText.toIntOrNull() ?: 0) >= 1,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .testTag("publish_trade_button")
+                                    ) {
+                                        Text("Pasang di Pasar Pemain", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    when (myTradesState) {
+                        is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = SovereignGold)
+                        }
+                        is UiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(myTradesState.message, color = CrimsonAlert)
+                        }
+                        is UiState.Success -> {
+                            val mine = myTradesState.data
+                            if (mine.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Belum ada riwayat daganganmu.", color = MutedSageText)
+                                }
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(mine, key = { it.id }) { listing ->
+                                        val itemName = GameCatalog.itemById[listing.itemId]?.name ?: listing.itemId
+                                        val claimable = listing.status == "SOLD" && !listing.sellerClaimed
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = ForestCardSurface,
+                                            border = BorderStroke(1.dp, if (claimable) SovereignGold else ForestBorder)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("${listing.quantity}x $itemName • ${listing.priceGold}G", style = MaterialTheme.typography.titleSmall, color = ParchmentText)
+                                                    val statusLabel = when {
+                                                        listing.status == "OPEN" -> "Aktif di Pasar"
+                                                        listing.status == "SOLD" && !listing.sellerClaimed -> "Terjual ke ${listing.buyerName ?: "Pemain"}! Klaim emasmu!"
+                                                        listing.status == "SOLD" -> "Selesai (Dibeli ${listing.buyerName ?: "Pemain"})"
+                                                        else -> "Dibatalkan"
+                                                    }
+                                                    Text(statusLabel, style = MaterialTheme.typography.bodySmall, color = if (claimable) SovereignGold else MutedSageText)
+                                                }
+                                                when {
+                                                    claimable -> {
+                                                        Button(
+                                                            onClick = { onClaimGold(listing) },
+                                                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                            modifier = Modifier.height(48.dp)
+                                                        ) {
+                                                            Text("Klaim +${listing.priceGold}G", fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                    listing.status == "OPEN" -> {
+                                                        OutlinedButton(
+                                                            onClick = { onCancelTrade(listing) },
+                                                            border = BorderStroke(1.dp, CrimsonAlert),
+                                                            modifier = Modifier.height(48.dp)
+                                                        ) {
+                                                            Text("Batalkan", color = CrimsonAlert)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LeaderboardPanel(
+    save: PlayerSave,
+    currentUserId: String,
+    leaderboardState: UiState<List<RealmProfile>>,
+    onClose: () -> Unit
+) {
+    PanelModalFrame(
+        title = "Peringkat Penguasa Terkuat",
+        subtitle = "Bangun Istana Agung, struktur kerajaan & kekayaan untuk merebut takhta #1",
+        icon = Icons.Filled.EmojiEvents,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        when (leaderboardState) {
+            is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = SovereignGold)
+            }
+            is UiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(leaderboardState.message, color = CrimsonAlert)
+            }
+            is UiState.Success -> {
+                val profiles = leaderboardState.data
+                if (profiles.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Belum ada penguasa tercatat.", color = MutedSageText)
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
+                    ) {
+                        itemsIndexed(profiles, key = { _, p -> p.userId }) { idx, profile ->
+                            val rank = idx + 1
+                            val isMe = profile.userId == currentUserId
+                            val rankColor = when (rank) {
+                                1 -> SovereignGold
+                                2 -> Color(0xFFD5DDE5)
+                                3 -> Color(0xFFE09F67)
+                                else -> MutedSageText
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isMe) SovereignGold.copy(alpha = 0.16f) else ForestCardSurface,
+                                border = BorderStroke(1.5.dp, if (rank == 1 || isMe) SovereignGold else ForestBorder)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .background(rankColor.copy(alpha = 0.22f), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("#$rank", color = rankColor, fontWeight = FontWeight.Bold)
+                                        }
+                                        // Mini dressed character portrait reflecting public outfit & hat
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .background(DeepForestBg, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                drawHeroCharacter(
+                                                    cx = size.width / 2f,
+                                                    cy = size.height * 0.68f,
+                                                    appearance = CharacterAppearance(
+                                                        outfitId = profile.outfitId,
+                                                        hatId = profile.hatId
+                                                    ),
+                                                    facingX = 0f,
+                                                    facingY = 1f,
+                                                    walkPhase = 0f,
+                                                    moving = false,
+                                                    swingTimer = 0f,
+                                                    worldTime = 0f,
+                                                    scale = 0.62f,
+                                                    showShadow = false
+                                                )
+                                            }
+                                        }
+                                        Column {
+                                            Text(
+                                                text = "${profile.displayName}${if (isMe) " (Kamu)" else ""}",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = ParchmentText
+                                            )
+                                            val outfitLabel = CosmeticCatalog.byId[profile.outfitId]?.name ?: "Tunik Perintis"
+                                            Text(
+                                                text = "${profile.title} • Rumah Lv.${profile.houseLevel} • $outfitLabel",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MutedSageText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "${profile.powerScore}",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = SovereignGold
+                                        )
+                                        Text("Kekuasaan", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfilePanel(
+    save: PlayerSave,
+    savingCloud: Boolean,
+    onUpdateName: (String) -> Unit,
+    onManualSync: () -> Unit,
+    onSignOut: () -> Unit,
+    onClose: () -> Unit
+) {
+    var nameInput by remember(save.displayName) { mutableStateOf(save.displayName) }
+
+    PanelModalFrame(
+        title = "Profil Penguasa",
+        subtitle = "Gelar: ${save.sovereignTitle} • Skor Kekuasaan: ${save.powerScore}",
+        icon = Icons.Filled.Person,
+        gold = save.gold,
+        onClose = onClose
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { if (it.length <= 30) nameInput = it },
+                        label = { Text("Nama Penguasa di Leaderboard & Trade") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = { onUpdateName(nameInput) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                        modifier = Modifier.height(54.dp)
+                    ) {
+                        Text("Simpan", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ForestCardSurface,
+                    border = BorderStroke(1.dp, ForestBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        StatColumn("Level", "${save.level}")
+                        StatColumn("Rumah", "Lv.${save.houseLevel}/6")
+                        StatColumn("Bangunan", "${save.structures.size}/4")
+                        StatColumn("Ternak", "${save.animals.size}/8")
+                        StatColumn("Misi", "${save.claimedQuests.size}/${GameCatalog.quests.size}")
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onManualSync,
+                    enabled = !savingCloud,
+                    border = BorderStroke(1.dp, MeadowEmerald),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                ) {
+                    Icon(Icons.Filled.Sync, contentDescription = null, tint = MeadowEmerald, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (savingCloud) "Menyimpan..." else "Simpan ke Cloud", color = MeadowEmerald)
+                }
+
+                Button(
+                    onClick = onSignOut,
+                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert, contentColor = ParchmentText),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("sign_out_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Keluar Akun")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatColumn(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, color = SovereignGold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+    }
+}

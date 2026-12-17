@@ -1,0 +1,352 @@
+package com.example.game
+
+import com.example.data.MonsterSpecies
+import com.example.data.NpcDef
+import kotlin.math.hypot
+
+object WorldBounds {
+    // Expanded 3600 x 2400 Open World Map!
+    const val WIDTH = 3600f
+    const val HEIGHT = 2400f
+
+    // Player Home Center (Safe Valley North)
+    const val HOUSE_X = 1020f
+    const val HOUSE_Y = 345f
+
+    // Trade Board & Leaderboard Monument in Village Square
+    const val TRADE_BOARD_X = 1365f
+    const val TRADE_BOARD_Y = 815f
+
+    const val RANK_MONUMENT_X = 1045f
+    const val RANK_MONUMENT_Y = 765f
+
+    // Fishing Pier Tip
+    const val PIER_X = 1715f
+    const val PIER_Y = 985f
+
+    // Pasture Fence Rectangle
+    const val PASTURE_LEFT = 220f
+    const val PASTURE_TOP = 930f
+    const val PASTURE_RIGHT = 740f
+    const val PASTURE_BOTTOM = 1230f
+
+    // Lake Elliptical Area (approximate collision blocker except pier)
+    const val LAKE_CENTER_X = 1850f
+    const val LAKE_CENTER_Y = 1090f
+    const val LAKE_RADIUS_X = 320f
+    const val LAKE_RADIUS_Y = 240f
+
+    // Dragon Crater Raid Boss Arena (South-East Volcanic Frontier)
+    const val RAID_ARENA_X = 2860f
+    const val RAID_ARENA_Y = 1820f
+    const val RAID_ARENA_RADIUS = 380f
+    const val RAID_ALTAR_X = 2580f
+    const val RAID_ALTAR_Y = 1820f
+}
+
+enum class ResourceNodeKind {
+    PINE_TREE,
+    OAK_TREE,
+    IRONWOOD_TREE,
+    STONE_ROCK,
+    IRON_VEIN,
+    GOLD_VEIN,
+    CRYSTAL_VEIN
+}
+
+data class ResourceNode(
+    val id: String,
+    val kind: ResourceNodeKind,
+    val x: Float,
+    val y: Float,
+    val hp: Int,
+    val maxHp: Int,
+    val respawnAtMs: Long = 0L,
+    val shakeTimer: Float = 0f
+) {
+    val isTree: Boolean
+        get() = kind == ResourceNodeKind.PINE_TREE ||
+            kind == ResourceNodeKind.OAK_TREE ||
+            kind == ResourceNodeKind.IRONWOOD_TREE
+
+    val isDepleted: Boolean
+        get() = hp <= 0
+
+    val label: String
+        get() = when (kind) {
+            ResourceNodeKind.PINE_TREE -> "Pohon Pinus"
+            ResourceNodeKind.OAK_TREE -> "Pohon Ek"
+            ResourceNodeKind.IRONWOOD_TREE -> "Pohon Jati Langka"
+            ResourceNodeKind.STONE_ROCK -> "Batu Granit"
+            ResourceNodeKind.IRON_VEIN -> "Urat Bijih Besi"
+            ResourceNodeKind.GOLD_VEIN -> "Urat Bijih Emas"
+            ResourceNodeKind.CRYSTAL_VEIN -> "Kristal Aether"
+        }
+}
+
+data class WorldMonster(
+    val id: String,
+    val species: MonsterSpecies,
+    val homeX: Float,
+    val homeY: Float,
+    val x: Float,
+    val y: Float,
+    val patrolTargetX: Float,
+    val patrolTargetY: Float,
+    val hp: Int,
+    val maxHp: Int,
+    val facingRight: Boolean = true,
+    val respawnAtMs: Long = 0L,
+    val hitFlashTimer: Float = 0f,
+    val attackCooldown: Float = 0f,
+    val windupTimer: Float = 0f
+) {
+    val isAlive: Boolean get() = hp > 0
+}
+
+data class WaypointTarget(
+    val label: String,
+    val worldX: Float,
+    val worldY: Float,
+    val colorHex: Long
+)
+
+data class FarmPlotCoord(
+    val plotIndex: Int,
+    val x: Float,
+    val y: Float
+)
+
+data class AnimalWorldPos(
+    val animalId: String,
+    val animalType: String,
+    val name: String,
+    val x: Float,
+    val y: Float,
+    val targetX: Float,
+    val targetY: Float,
+    val facingRight: Boolean = true
+)
+
+data class FloatingPopup(
+    val id: Long,
+    val text: String,
+    val worldX: Float,
+    val worldY: Float,
+    val colorHex: Long,
+    val ageSeconds: Float = 0f
+)
+
+data class FishingMinigameState(
+    val active: Boolean = false,
+    val cursorPos: Float = 0.1f,
+    val cursorDir: Float = 1f,
+    val zoneStart: Float = 0.36f,
+    val zoneWidth: Float = 0.28f,
+    val speed: Float = 1.05f,
+    val targetFishId: String = "tilapia"
+)
+
+sealed interface NearbyTarget {
+    val label: String
+    val actionVerb: String
+    val worldX: Float
+    val worldY: Float
+
+    data class Monster(val monster: WorldMonster) : NearbyTarget {
+        override val label = "${monster.species.displayName} Lv.${monster.species.level}"
+        override val actionVerb = "Serang!"
+        override val worldX = monster.x
+        override val worldY = monster.y
+    }
+
+    data class RaidBoss(
+        val raidId: String,
+        val bossName: String,
+        val currentHp: Long,
+        val maxHp: Long,
+        override val worldX: Float = WorldBounds.RAID_ARENA_X,
+        override val worldY: Float = WorldBounds.RAID_ARENA_Y
+    ) : NearbyTarget {
+        override val label = "BOS RAID: $bossName"
+        override val actionVerb = "SERANG!"
+    }
+
+    data class RaidAltar(
+        override val worldX: Float = WorldBounds.RAID_ALTAR_X,
+        override val worldY: Float = WorldBounds.RAID_ALTAR_Y
+    ) : NearbyTarget {
+        override val label = "Altar Raid Bos"
+        override val actionVerb = "Raid Bos"
+    }
+
+    data class TreeNode(val node: ResourceNode) : NearbyTarget {
+        override val label = node.label
+        override val actionVerb = "Tebang"
+        override val worldX = node.x
+        override val worldY = node.y
+    }
+
+    data class MineNode(val node: ResourceNode) : NearbyTarget {
+        override val label = node.label
+        override val actionVerb = "Tambang"
+        override val worldX = node.x
+        override val worldY = node.y
+    }
+
+    data class FarmPlot(val plotIndex: Int, val stage: Int, val watered: Boolean, override val worldX: Float, override val worldY: Float) : NearbyTarget {
+        override val label = when (stage) {
+            0 -> "Lahan Kosong"
+            3 -> "Panen Siap!"
+            else -> if (watered) "Tumbuh Cepat" else "Tanaman"
+        }
+        override val actionVerb = when (stage) {
+            0 -> "Tanam"
+            3 -> "Panen"
+            else -> if (watered) "Rawat" else "Siram"
+        }
+    }
+
+    data class Animal(val animalId: String, val animalName: String, val ready: Boolean, override val worldX: Float, override val worldY: Float) : NearbyTarget {
+        override val label = animalName
+        override val actionVerb = if (ready) "Ambil Hasil" else "Elus Ternak"
+    }
+
+    data class FishingPier(override val worldX: Float = WorldBounds.PIER_X, override val worldY: Float = WorldBounds.PIER_Y) : NearbyTarget {
+        override val label = "Dermaga Danau"
+        override val actionVerb = "Pancing"
+    }
+
+    data class HousePortal(val currentLevel: Int, override val worldX: Float = WorldBounds.HOUSE_X, override val worldY: Float = WorldBounds.HOUSE_Y + 60f) : NearbyTarget {
+        override val label = "Rumah Lv.$currentLevel"
+        override val actionVerb = "Bangun"
+    }
+
+    data class Villager(val npc: NpcDef) : NearbyTarget {
+        override val label = npc.name
+        override val actionVerb = "Bicara"
+        override val worldX = npc.worldX
+        override val worldY = npc.worldY
+    }
+
+    data class TradeBoard(override val worldX: Float = WorldBounds.TRADE_BOARD_X, override val worldY: Float = WorldBounds.TRADE_BOARD_Y) : NearbyTarget {
+        override val label = "Pasar Trade"
+        override val actionVerb = "Trade"
+    }
+
+    data class RankMonument(override val worldX: Float = WorldBounds.RANK_MONUMENT_X, override val worldY: Float = WorldBounds.RANK_MONUMENT_Y) : NearbyTarget {
+        override val label = "Tugu Penguasa"
+        override val actionVerb = "Peringkat"
+    }
+}
+
+object WorldLayout {
+    val farmPlotCoords: List<FarmPlotCoord> = listOf(
+        FarmPlotCoord(0, 310f, 560f),
+        FarmPlotCoord(1, 415f, 560f),
+        FarmPlotCoord(2, 520f, 560f),
+        FarmPlotCoord(3, 625f, 560f),
+        FarmPlotCoord(4, 310f, 680f),
+        FarmPlotCoord(5, 415f, 680f),
+        FarmPlotCoord(6, 520f, 680f),
+        FarmPlotCoord(7, 625f, 680f)
+    )
+
+    fun createInitialNodes(): List<ResourceNode> = listOf(
+        // Forest (North-West)
+        ResourceNode("t1", ResourceNodeKind.PINE_TREE, 195f, 185f, 3, 3),
+        ResourceNode("t2", ResourceNodeKind.PINE_TREE, 325f, 155f, 3, 3),
+        ResourceNode("t3", ResourceNodeKind.OAK_TREE, 470f, 200f, 4, 4),
+        ResourceNode("t4", ResourceNodeKind.PINE_TREE, 215f, 315f, 3, 3),
+        ResourceNode("t5", ResourceNodeKind.OAK_TREE, 375f, 295f, 4, 4),
+        ResourceNode("t6", ResourceNodeKind.IRONWOOD_TREE, 555f, 290f, 5, 5),
+        ResourceNode("t7", ResourceNodeKind.PINE_TREE, 170f, 435f, 3, 3),
+        ResourceNode("t8", ResourceNodeKind.IRONWOOD_TREE, 580f, 155f, 5, 5),
+        ResourceNode("t9", ResourceNodeKind.OAK_TREE, 710f, 190f, 4, 4),
+
+        // Crystal Quarry (North-East Valley)
+        ResourceNode("m1", ResourceNodeKind.STONE_ROCK, 1485f, 205f, 3, 3),
+        ResourceNode("m2", ResourceNodeKind.STONE_ROCK, 1630f, 175f, 3, 3),
+        ResourceNode("m3", ResourceNodeKind.IRON_VEIN, 1795f, 210f, 4, 4),
+        ResourceNode("m4", ResourceNodeKind.STONE_ROCK, 1530f, 345f, 3, 3),
+        ResourceNode("m5", ResourceNodeKind.IRON_VEIN, 1690f, 325f, 4, 4),
+        ResourceNode("m6", ResourceNodeKind.GOLD_VEIN, 1860f, 340f, 5, 5),
+        ResourceNode("m7", ResourceNodeKind.GOLD_VEIN, 1980f, 230f, 5, 5),
+        ResourceNode("m8", ResourceNodeKind.CRYSTAL_VEIN, 1975f, 405f, 6, 6),
+        ResourceNode("m9", ResourceNodeKind.CRYSTAL_VEIN, 1780f, 475f, 6, 6),
+
+        // Expanded Frontier Rich Nodes (Rimba Goblin & Reruntuhan Golem)
+        ResourceNode("ft1", ResourceNodeKind.IRONWOOD_TREE, 2380f, 240f, 5, 5),
+        ResourceNode("ft2", ResourceNodeKind.IRONWOOD_TREE, 3180f, 290f, 5, 5),
+        ResourceNode("ft3", ResourceNodeKind.OAK_TREE, 3360f, 760f, 4, 4),
+        ResourceNode("fm1", ResourceNodeKind.GOLD_VEIN, 360f, 1650f, 5, 5),
+        ResourceNode("fm2", ResourceNodeKind.CRYSTAL_VEIN, 450f, 2140f, 6, 6),
+        ResourceNode("fm3", ResourceNodeKind.GOLD_VEIN, 1520f, 2180f, 5, 5),
+        ResourceNode("fm4", ResourceNodeKind.CRYSTAL_VEIN, 2260f, 2180f, 6, 6)
+    )
+
+    fun createInitialMonsters(): List<WorldMonster> {
+        fun spawn(id: String, sp: MonsterSpecies, x: Float, y: Float) = WorldMonster(
+            id = id,
+            species = sp,
+            homeX = x,
+            homeY = y,
+            x = x,
+            y = y,
+            patrolTargetX = x,
+            patrolTargetY = y,
+            hp = sp.maxHp,
+            maxHp = sp.maxHp
+        )
+        return listOf(
+            // Rimba Goblin (East Frontier — Lv.1 to Lv.5)
+            spawn("mon_slime_1", MonsterSpecies.FOREST_SLIME, 2440f, 460f),
+            spawn("mon_slime_2", MonsterSpecies.FOREST_SLIME, 2560f, 760f),
+            spawn("mon_slime_3", MonsterSpecies.FOREST_SLIME, 2740f, 340f),
+            spawn("mon_goblin_1", MonsterSpecies.GOBLIN_RAIDER, 2860f, 620f),
+            spawn("mon_goblin_2", MonsterSpecies.GOBLIN_RAIDER, 3040f, 460f),
+            spawn("mon_goblin_3", MonsterSpecies.GOBLIN_RAIDER, 2920f, 890f),
+            spawn("mon_wolf_1", MonsterSpecies.SHADOW_WOLF, 3260f, 560f),
+            spawn("mon_wolf_2", MonsterSpecies.SHADOW_WOLF, 3310f, 920f),
+
+            // Reruntuhan Golem (South-West Frontier — Lv.6 to Lv.8)
+            spawn("mon_skel_1", MonsterSpecies.ANCIENT_SKELETON, 640f, 1680f),
+            spawn("mon_skel_2", MonsterSpecies.ANCIENT_SKELETON, 1080f, 1620f),
+            spawn("mon_skel_3", MonsterSpecies.ANCIENT_SKELETON, 1380f, 1840f),
+            spawn("mon_golem_1", MonsterSpecies.STONE_GOLEM, 760f, 2060f),
+            spawn("mon_golem_2", MonsterSpecies.STONE_GOLEM, 1210f, 2090f),
+
+            // Kawah Naga Outskirts (South-East Volcanic Frontier — Lv.10)
+            spawn("mon_wyvern_1", MonsterSpecies.FLAME_WYVERN, 2320f, 1520f),
+            spawn("mon_wyvern_2", MonsterSpecies.FLAME_WYVERN, 3260f, 1480f),
+            spawn("mon_wyvern_3", MonsterSpecies.FLAME_WYVERN, 3240f, 2140f)
+        )
+    }
+
+    fun zoneNameFor(x: Float, y: Float): String = when {
+        x >= 2180f && y < 1200f -> "Rimba Goblin (Hunt)"
+        x < 1900f && y >= 1380f -> "Reruntuhan Golem (Hunt)"
+        x >= 1900f && y >= 1200f -> "Kawah Naga (Raid Bos)"
+        x < 760f && y < 480f -> "Hutan Rimba"
+        x >= 1400f && y < 560f -> "Tambang Kristal"
+        x < 760f && y in 480f..840f -> "Lahan Pertanian"
+        x < 820f && y > 840f -> "Padang Peternakan"
+        x > 1470f && y > 820f -> "Danau & Dermaga"
+        x in 760f..1400f && y < 560f -> "Kawasan Rumahmu"
+        else -> "Alun-Alun Desa"
+    }
+
+    fun isCombatZone(x: Float, y: Float): Boolean {
+        return (x >= 2180f && y < 1200f) || y >= 1380f || (x >= 1900f && y >= 1200f)
+    }
+
+    fun isBlockedByLake(x: Float, y: Float): Boolean {
+        // Allow walking cleanly onto the wooden pier
+        if (x in 1560f..1755f && y in 945f..1025f) return false
+        val dx = (x - WorldBounds.LAKE_CENTER_X) / WorldBounds.LAKE_RADIUS_X
+        val dy = (y - WorldBounds.LAKE_CENTER_Y) / WorldBounds.LAKE_RADIUS_Y
+        return (dx * dx + dy * dy) < 0.88f
+    }
+
+    fun distance(x1: Float, y1: Float, x2: Float, y2: Float): Float = hypot(x2 - x1, y2 - y1)
+}

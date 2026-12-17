@@ -1,0 +1,679 @@
+package com.example.ui.game
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Castle
+import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.CombatCatalog
+import com.example.data.GameCatalog
+import com.example.data.UiState
+import com.example.game.ActivePanel
+import com.example.game.GameViewModel
+import com.example.ui.panels.BossRaidPanel
+import com.example.ui.panels.BuildPanel
+import com.example.ui.panels.InventoryPanel
+import com.example.ui.panels.LeaderboardPanel
+import com.example.ui.panels.NpcDialogPanel
+import com.example.ui.panels.PartyPanel
+import com.example.ui.panels.ProfilePanel
+import com.example.ui.panels.QuestsPanel
+import com.example.ui.panels.SocialPanel
+import com.example.ui.panels.TradeMarketPanel
+import com.example.ui.panels.WardrobePanel
+import com.example.ui.panels.WorldMapPanel
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.DeepForestBg
+import com.example.ui.theme.ForestBorder
+import com.example.ui.theme.ForestPanelSurface
+import com.example.ui.theme.LakeTurquoise
+import com.example.ui.theme.MeadowEmerald
+import com.example.ui.theme.MutedSageText
+import com.example.ui.theme.ParchmentText
+import com.example.ui.theme.SovereignGold
+
+@Composable
+fun GameScreen(
+    viewModel: GameViewModel,
+    onSignOut: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val leaderboardState by viewModel.leaderboardState.collectAsStateWithLifecycle()
+    val openTradesState by viewModel.openTradesState.collectAsStateWithLifecycle()
+    val myTradesState by viewModel.myTradesState.collectAsStateWithLifecycle()
+    val chatState by viewModel.chatState.collectAsStateWithLifecycle()
+    val openPartiesState by viewModel.openPartiesState.collectAsStateWithLifecycle()
+    val myPartiesState by viewModel.myPartiesState.collectAsStateWithLifecycle()
+    val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
+
+    if (state.loading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DeepForestBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(color = SovereignGold)
+                Text("Memasuki Lembah Agung...", style = MaterialTheme.typography.headlineSmall, color = SovereignGold)
+            }
+        }
+        return
+    }
+
+    if (state.loadError != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DeepForestBg)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = ForestPanelSurface,
+                border = BorderStroke(1.dp, CrimsonAlert)
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Gagal Memuat Data Cloud", style = MaterialTheme.typography.headlineSmall, color = CrimsonAlert)
+                    Text(state.loadError!!, style = MaterialTheme.typography.bodyMedium, color = ParchmentText)
+                    Button(
+                        onClick = viewModel::retryLoad,
+                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg)
+                    ) {
+                        Text("Coba Lagi")
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val claimableQuestCount = GameCatalog.quests.count { q ->
+        !state.save.claimedQuests.contains(q.id) && viewModel.questCurrentProgress(q.id) >= q.target
+    }
+    val claimableTradeCount = (myTradesState as? UiState.Success)?.data?.count {
+        it.status == "SOLD" && !it.sellerClaimed
+    } ?: 0
+
+    val myParty = (myPartiesState as? UiState.Success)?.data?.firstOrNull()
+    val partyTeammates = myParty?.members?.values?.filter { it.uid != viewModel.currentUserId }.orEmpty()
+    val allRaids = (bossRaidsState as? UiState.Success)?.data.orEmpty()
+    val activeRaid = allRaids.firstOrNull { it.status == "ACTIVE" && it.currentHp > 0L }
+    val claimableRaidCount = allRaids.count {
+        it.status == "DEFEATED" &&
+            it.participantUids.contains(viewModel.currentUserId) &&
+            !it.claimedUids.contains(viewModel.currentUserId)
+    }
+    val raidBadge = activeRaid != null || claimableRaidCount > 0
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 1. Live 2.5D Painted Landscape World Canvas (Expanded Biomes, Monsters, Boss Raid & Party)
+        WorldCanvas(
+            state = state,
+            activeRaid = activeRaid,
+            partyTeammates = partyTeammates,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // 2. Ergonomic Landscape HUD Layer (Respects Safe Drawing Insets)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            // Top Bar: Non-overlapping Row (Left: Ruler Card + Zone/Party, Right: Dock + Party/Raid/Minimap)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopStart),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                // Top-Left: Ruler Status Card (Lv, Name, HP, Energy, Gold, Power) + Zone & Party Pills
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Surface(
+                        onClick = { viewModel.openPanel(ActivePanel.PROFILE) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = DeepForestBg.copy(alpha = 0.86f),
+                        border = BorderStroke(
+                            width = 1.2.dp,
+                            color = if (state.playerHitFlash > 0f) CrimsonAlert else SovereignGold.copy(alpha = 0.65f)
+                        ),
+                        modifier = Modifier.testTag("hud_profile_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            // Level crest
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .background(SovereignGold, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${state.save.level}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepForestBg
+                                )
+                            }
+
+                            Column(modifier = Modifier.width(122.dp)) {
+                                Text(
+                                    text = state.save.displayName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = ParchmentText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = state.save.sovereignTitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SovereignGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                // Combat HP Bar
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Favorite, contentDescription = "HP", tint = CrimsonAlert, modifier = Modifier.size(11.dp))
+                                    LinearProgressIndicator(
+                                        progress = {
+                                            if (state.maxPlayerHp <= 0) 1f
+                                            else (state.playerHp.toFloat() / state.maxPlayerHp.toFloat()).coerceIn(0f, 1f)
+                                        },
+                                        color = CrimsonAlert,
+                                        trackColor = ForestPanelSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(5.dp)
+                                    )
+                                    Text("${state.playerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                // Energy Bar
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Bolt, contentDescription = "Energi", tint = MeadowEmerald, modifier = Modifier.size(11.dp))
+                                    LinearProgressIndicator(
+                                        progress = { (state.save.energy / 100f).coerceIn(0f, 1f) },
+                                        color = if (state.save.energy > 25) MeadowEmerald else CrimsonAlert,
+                                        trackColor = ForestPanelSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(5.dp)
+                                    )
+                                    Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                }
+                            }
+
+                            // Gold & Realm Power pills
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.MonetizationOn, contentDescription = "Emas", tint = SovereignGold, modifier = Modifier.size(14.dp))
+                                    Text("${state.save.gold}", style = MaterialTheme.typography.labelLarge, color = SovereignGold)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Filled.Shield, contentDescription = "Kekuasaan", tint = LakeTurquoise, modifier = Modifier.size(14.dp))
+                                    Text("${state.save.powerScore}", style = MaterialTheme.typography.labelLarge, color = LakeTurquoise)
+                                }
+                            }
+                        }
+                    }
+
+                    // Current Zone Compass Pill (Clickable -> World Map) + Active Party Synergy Chip
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = { viewModel.openPanel(ActivePanel.WORLD_MAP) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = DeepForestBg.copy(alpha = 0.80f),
+                            border = BorderStroke(1.dp, if (state.inCombatZone) CrimsonAlert.copy(alpha = 0.75f) else ForestBorder),
+                            modifier = Modifier.testTag("hud_zone_map_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Explore,
+                                    contentDescription = "Buka Peta",
+                                    tint = if (state.inCombatZone) CrimsonAlert else MeadowEmerald,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = state.currentZone,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ParchmentText,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        if (myParty != null) {
+                            Surface(
+                                onClick = { viewModel.openPanel(ActivePanel.PARTY) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = DeepForestBg.copy(alpha = 0.82f),
+                                border = BorderStroke(1.dp, LakeTurquoise.copy(alpha = 0.8f)),
+                                modifier = Modifier.testTag("hud_active_party_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Group, contentDescription = "Party", tint = LakeTurquoise, modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = "${myParty.memberUids.size}/4 +${myParty.damageBonusPercent}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = LakeTurquoise,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Top-Right: Scrollable Quick Feature Dock + Horizontal Row 2 (Party, Raid & Live Minimap)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false) {
+                            viewModel.openPanel(ActivePanel.INVENTORY)
+                        }
+                        HudMenuButton(Icons.Filled.Castle, "Bangun", "hud_btn_build", false) {
+                            viewModel.openPanel(ActivePanel.BUILD)
+                        }
+                        HudMenuButton(Icons.Filled.Checkroom, "Kostum", "hud_btn_wardrobe", false) {
+                            viewModel.openPanel(ActivePanel.WARDROBE)
+                        }
+                        HudMenuButton(Icons.AutoMirrored.Filled.Assignment, "Misi", "hud_btn_quests", claimableQuestCount > 0) {
+                            viewModel.openPanel(ActivePanel.QUESTS)
+                        }
+                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", false) {
+                            viewModel.openPanel(ActivePanel.SOCIAL)
+                        }
+                        HudMenuButton(Icons.Filled.Storefront, "Trade", "hud_btn_trade", claimableTradeCount > 0) {
+                            viewModel.openPanel(ActivePanel.TRADE)
+                        }
+                        HudMenuButton(Icons.Filled.EmojiEvents, "Rank", "hud_btn_rank", false) {
+                            viewModel.openPanel(ActivePanel.LEADERBOARD)
+                        }
+                        HudMenuButton(Icons.Filled.Person, "Akun", "hud_btn_profile", false) {
+                            viewModel.openPanel(ActivePanel.PROFILE)
+                        }
+                    }
+
+                    if (state.activePanel == ActivePanel.NONE) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            HudMenuButton(
+                                icon = Icons.Filled.Group,
+                                label = "Party",
+                                tag = "hud_btn_party",
+                                hasBadge = myParty != null,
+                                accentTint = LakeTurquoise
+                            ) {
+                                viewModel.openPanel(ActivePanel.PARTY)
+                            }
+                            HudMenuButton(
+                                icon = Icons.Filled.LocalFireDepartment,
+                                label = "Raid",
+                                tag = "hud_btn_raid",
+                                hasBadge = raidBadge,
+                                accentTint = CrimsonAlert
+                            ) {
+                                viewModel.openPanel(ActivePanel.RAID)
+                            }
+                            MinimapHud(
+                                state = state,
+                                activeRaid = activeRaid,
+                                partyTeammates = partyTeammates,
+                                onOpenWorldMap = { viewModel.openPanel(ActivePanel.WORLD_MAP) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Top-Center: Transient Feedback Toast Banner (positioned cleanly below Top Dock)
+            AnimatedVisibility(
+                visible = state.bannerMessage != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 56.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = DeepForestBg.copy(alpha = 0.92f),
+                    border = BorderStroke(1.2.dp, SovereignGold)
+                ) {
+                    Text(
+                        text = state.bannerMessage ?: "",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ParchmentText,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            // Bottom-Center: Interactive Fishing Minigame Bar OR Live Raid Boss HP Bar
+            AnimatedVisibility(
+                visible = state.fishing.active,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp)
+            ) {
+                FishingMinigameOverlay(
+                    fishing = state.fishing,
+                    onCancel = viewModel::cancelFishing
+                )
+            }
+
+            if (!state.fishing.active && activeRaid != null && state.activePanel == ActivePanel.NONE) {
+                RaidBossHudBar(
+                    raid = activeRaid,
+                    telegraphProgress = state.bossTelegraphProgress,
+                    onOpenRaidPanel = { viewModel.openPanel(ActivePanel.RAID) },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                )
+            }
+
+            // Bottom-Left: Virtual Analog Joystick & Bottom-Right: Tactile Action Buttons
+            if (state.activePanel == ActivePanel.NONE) {
+                VirtualAnalogJoystick(
+                    onDirectionChanged = viewModel::setAnalogInput,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, bottom = 4.dp)
+                )
+
+                ActionButtonsCluster(
+                    nearbyTarget = state.nearbyTarget,
+                    fishing = state.fishing,
+                    selectedSeedId = state.selectedSeedId,
+                    seedCount = state.save.countOf(state.selectedSeedId),
+                    sprinting = state.sprinting,
+                    inCombatZone = state.inCombatZone,
+                    skillCooldown = state.skillCooldown,
+                    onPrimaryAction = viewModel::performPrimaryAction,
+                    onSpecialSkill = viewModel::performSpecialSkill,
+                    onSprintChanged = viewModel::setSprinting,
+                    onCycleSeed = viewModel::cycleSelectedSeed,
+                    onQuickEat = viewModel::quickEatBestFood,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 6.dp, bottom = 4.dp)
+                )
+            }
+        }
+
+        // 3. Modal Feature Panels
+        when (state.activePanel) {
+            ActivePanel.NONE -> Unit
+            ActivePanel.INVENTORY -> InventoryPanel(
+                save = state.save,
+                onEatItem = viewModel::eatItem,
+                onSellItem = viewModel::sellItemToNpc,
+                onCraftRecipe = viewModel::craftRecipe,
+                onBuyItem = viewModel::buyShopItem,
+                onBuyAnimal = viewModel::buyAnimal,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.BUILD -> BuildPanel(
+                save = state.save,
+                onUpgradeHouse = viewModel::upgradeHouse,
+                onBuildStructure = viewModel::buildStructure,
+                onUpgradeTool = viewModel::upgradeTool,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.WARDROBE -> WardrobePanel(
+                save = state.save,
+                onSelectSkin = viewModel::setSkinTone,
+                onSelectHairStyle = viewModel::setHairStyle,
+                onSelectHairColor = viewModel::setHairColor,
+                onEquipOrBuyCosmetic = viewModel::equipOrBuyCosmetic,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.QUESTS -> QuestsPanel(
+                save = state.save,
+                progressFor = viewModel::questCurrentProgress,
+                onClaimQuest = viewModel::claimQuest,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.SOCIAL -> SocialPanel(
+                save = state.save,
+                currentUserId = viewModel.currentUserId,
+                chatState = chatState,
+                onSendChat = viewModel::sendChatMessage,
+                onDeleteChat = viewModel::deleteChatMessage,
+                onTalkNpc = viewModel::talkToNpc,
+                onGiftNpc = viewModel::giftNpc,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.TRADE -> TradeMarketPanel(
+                save = state.save,
+                currentUserId = viewModel.currentUserId,
+                openTradesState = openTradesState,
+                myTradesState = myTradesState,
+                onCreateTrade = viewModel::createPlayerTrade,
+                onBuyTrade = viewModel::buyPlayerTrade,
+                onCancelTrade = viewModel::cancelPlayerTrade,
+                onClaimGold = viewModel::claimPlayerTradeGold,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.LEADERBOARD -> LeaderboardPanel(
+                save = state.save,
+                currentUserId = viewModel.currentUserId,
+                leaderboardState = leaderboardState,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.WORLD_MAP -> WorldMapPanel(
+                state = state,
+                activeRaid = activeRaid,
+                partyTeammates = partyTeammates,
+                onSetWaypoint = viewModel::setWaypoint,
+                onClearWaypoint = viewModel::clearWaypoint,
+                onFastTravel = viewModel::fastTravelTo,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.PARTY -> PartyPanel(
+                save = state.save,
+                currentUserId = viewModel.currentUserId,
+                myParty = myParty,
+                openPartiesState = openPartiesState,
+                onCreateParty = viewModel::createParty,
+                onJoinParty = viewModel::joinParty,
+                onLeaveParty = viewModel::leaveCurrentParty,
+                onTeleportToLandmark = viewModel::fastTravelTo,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.RAID -> BossRaidPanel(
+                save = state.save,
+                currentUserId = viewModel.currentUserId,
+                myParty = myParty,
+                bossRaidsState = bossRaidsState,
+                onSummonBoss = viewModel::summonRaidBoss,
+                onClaimRaidReward = viewModel::claimRaidReward,
+                onTeleportToArena = {
+                    val crater = CombatCatalog.landmarks.firstOrNull { it.id == "dragon_crater" }
+                        ?: CombatCatalog.landmarks.last()
+                    viewModel.fastTravelTo(crater)
+                },
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.NPC_DIALOG -> {
+                val npc = state.activeNpc
+                if (npc != null) {
+                    NpcDialogPanel(
+                        npc = npc,
+                        save = state.save,
+                        onTalk = { viewModel.talkToNpc(npc.id) },
+                        onGift = { viewModel.giftNpc(npc.id) },
+                        onOpenShortcut = {
+                            when (npc.id) {
+                                "smith_raka" -> viewModel.openPanel(ActivePanel.BUILD)
+                                "merchant_sari" -> viewModel.openPanel(ActivePanel.INVENTORY)
+                                "elder_arya" -> viewModel.openPanel(ActivePanel.QUESTS)
+                                "commander_bima" -> viewModel.openPanel(ActivePanel.RAID)
+                                else -> viewModel.closePanel()
+                            }
+                        },
+                        onClose = viewModel::closePanel
+                    )
+                }
+            }
+            ActivePanel.PROFILE -> ProfilePanel(
+                save = state.save,
+                savingCloud = state.savingCloud,
+                onUpdateName = viewModel::updateDisplayName,
+                onManualSync = viewModel::saveImmediately,
+                onSignOut = {
+                    viewModel.saveImmediately()
+                    onSignOut()
+                },
+                onClose = viewModel::closePanel
+            )
+        }
+    }
+}
+
+@Composable
+private fun HudMenuButton(
+    icon: ImageVector,
+    label: String,
+    tag: String,
+    hasBadge: Boolean,
+    accentTint: Color = SovereignGold,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = DeepForestBg.copy(alpha = 0.86f),
+        border = BorderStroke(1.dp, if (hasBadge) accentTint else ForestBorder),
+        modifier = Modifier
+            .size(48.dp)
+            .testTag(tag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (hasBadge) accentTint else ParchmentText,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (hasBadge) accentTint else MutedSageText,
+                    maxLines = 1
+                )
+            }
+            if (hasBadge) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(8.dp)
+                        .background(CrimsonAlert, CircleShape)
+                )
+            }
+        }
+    }
+}
