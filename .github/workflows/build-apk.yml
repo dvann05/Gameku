@@ -51,14 +51,14 @@ jobs:
           KEY_PASSWORD: GamekuRelease2026!
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare Gameku.apk
+      - name: Prepare LembahAgung.apk
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Gameku.apk
-          ls -lh Gameku.apk
+          cp app/build/outputs/apk/release/app-release.apk LembahAgung.apk
+          ls -lh LembahAgung.apk
 
-      - name: Upload Gameku.apk artifact
+      - name: Upload LembahAgung.apk artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gameku-APK
-          path: Gameku.apk
+          name: LembahAgung-APK
+          path: LembahAgung.apk
           retention-days: 30
