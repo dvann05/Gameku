@@ -1,18 +1,18 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val LembahAgungColorScheme = darkColorScheme(
+private val LembahAgungColorScheme = lightColorScheme(
     primary = SovereignGold,
     onPrimary = DeepForestBg,
     primaryContainer = SovereignGoldSoft,
-    onPrimaryContainer = SovereignGold,
+    onPrimaryContainer = ParchmentText,
     secondary = MeadowEmerald,
     onSecondary = DeepForestBg,
     secondaryContainer = MeadowEmeraldSoft,
-    onSecondaryContainer = MeadowEmerald,
+    onSecondaryContainer = MeadowEmeraldDark,
     tertiary = LakeTurquoise,
     onTertiary = DeepForestBg,
     background = DeepForestBg,
@@ -23,7 +23,7 @@ private val LembahAgungColorScheme = darkColorScheme(
     onSurfaceVariant = MutedSageText,
     outline = ForestBorder,
     error = CrimsonAlert,
-    onError = ParchmentText
+    onError = DeepForestBg
 )
 
 @Composable

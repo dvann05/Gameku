@@ -59,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -90,30 +91,34 @@ fun PanelModalFrame(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.62f))
+            .background(Color(0xFF24160A).copy(alpha = 0.56f))
             .clickable(onClick = onClose)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxHeight(0.95f)
                 .fillMaxWidth()
-                .widthIn(max = 760.dp)
+                .widthIn(max = 780.dp)
                 .clickable(enabled = false, onClick = {}),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             color = ForestPanelSurface,
-            border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.55f)),
-            tonalElevation = 10.dp
+            border = BorderStroke(2.5.dp, SovereignGold),
+            shadowElevation = 16.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Header
+                // Royal Parchment & Burnished Gold Header Banner
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(DeepForestBg.copy(alpha = 0.72f))
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFFEED59B), Color(0xFFFAF0D4), Color(0xFFEED59B))
+                            )
+                        )
+                        .padding(horizontal = 18.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -124,19 +129,21 @@ fun PanelModalFrame(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = SovereignGold.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.6f)),
-                            modifier = Modifier.size(38.dp)
+                            color = DeepForestBg,
+                            border = BorderStroke(1.8.dp, SovereignGold),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(icon, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(20.dp))
+                                Icon(icon, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(21.dp))
                             }
                         }
                         Column {
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = SovereignGold,
+                                color = ParchmentText,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -153,26 +160,42 @@ fun PanelModalFrame(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = ForestCardSurface,
-                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.5f))
+                            color = DeepForestBg,
+                            border = BorderStroke(1.5.dp, SovereignGold),
+                            shadowElevation = 2.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(16.dp))
-                                Text("$gold", style = MaterialTheme.typography.labelLarge, color = SovereignGold)
+                                Text("$gold", style = MaterialTheme.typography.labelLarge, color = ParchmentText, fontWeight = FontWeight.Bold)
                             }
                         }
-                        IconButton(
+                        Surface(
                             onClick = onClose,
-                            modifier = Modifier.testTag("close_panel_button")
+                            shape = CircleShape,
+                            color = CrimsonAlert,
+                            border = BorderStroke(1.5.dp, Color(0xFFFFE4D6)),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("close_panel_button")
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = "Tutup Panel", tint = ParchmentText)
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Close, contentDescription = "Tutup Panel", tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
+
+                // Burnished Gold Hairline Divider
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(SovereignGold.copy(alpha = 0.65f))
+                )
 
                 Box(
                     modifier = Modifier
@@ -283,15 +306,16 @@ fun InventoryPanel(
                                     Surface(
                                         onClick = { selectedId = item.id },
                                         shape = RoundedCornerShape(14.dp),
-                                        color = if (isSelected) ForestPanelSurface else ForestCardSurface,
+                                        color = if (isSelected) DeepForestBg else Color(0xFFF6E9CC),
                                         border = BorderStroke(
-                                            width = if (isSelected || isActive) 2.dp else 1.dp,
+                                            width = if (isSelected || isActive) 2.2.dp else 1.2.dp,
                                             color = when {
                                                 isActive -> MeadowEmerald
                                                 isSelected -> SovereignGold
                                                 else -> ForestBorder
                                             }
-                                        )
+                                        ),
+                                        shadowElevation = if (isSelected) 4.dp else 1.dp
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(6.dp),
@@ -337,7 +361,7 @@ fun InventoryPanel(
                                                 }
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = DeepForestBg.copy(alpha = 0.90f),
+                                                    color = ParchmentText.copy(alpha = 0.88f),
                                                     modifier = Modifier
                                                         .align(Alignment.BottomEnd)
                                                         .padding(2.dp)
@@ -345,7 +369,7 @@ fun InventoryPanel(
                                                     Text(
                                                         text = "×$qty",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = SovereignGold,
+                                                        color = Color(0xFFFFE599),
                                                         fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                     )
@@ -369,9 +393,10 @@ fun InventoryPanel(
                                 val iconRes = itemIconRes(selected.id)
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = ForestPanelSurface,
-                                    border = BorderStroke(1.2.dp, SovereignGold.copy(alpha = 0.7f)),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = DeepForestBg,
+                                    border = BorderStroke(1.8.dp, SovereignGold),
+                                    shadowElevation = 4.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(

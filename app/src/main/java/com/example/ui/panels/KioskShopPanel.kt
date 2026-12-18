@@ -127,11 +127,12 @@ fun ShopItemGridContent(
                 Surface(
                     onClick = { selectedId = item.id },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) ForestPanelSurface else ForestCardSurface,
+                    color = if (isSelected) DeepForestBg else Color(0xFFF6E9CC),
                     border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
+                        width = if (isSelected) 2.2.dp else 1.2.dp,
                         color = if (isSelected) SovereignGold else ForestBorder
-                    )
+                    ),
+                    shadowElevation = if (isSelected) 4.dp else 1.dp
                 ) {
                     Column(
                         modifier = Modifier.padding(7.dp),
@@ -164,7 +165,7 @@ fun ShopItemGridContent(
                             if (owned > 0) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = DeepForestBg.copy(alpha = 0.88f),
+                                    color = ParchmentText.copy(alpha = 0.88f),
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .padding(2.dp)
@@ -172,7 +173,8 @@ fun ShopItemGridContent(
                                     Text(
                                         text = "×$owned",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = LakeTurquoise,
+                                        color = Color(0xFFFFE599),
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
                                 }
@@ -203,9 +205,10 @@ fun ShopItemGridContent(
             val iconRes = itemIconRes(selected.id)
             Spacer(modifier = Modifier.height(6.dp))
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = ForestPanelSurface,
-                border = BorderStroke(1.2.dp, SovereignGold.copy(alpha = 0.7f)),
+                shape = RoundedCornerShape(16.dp),
+                color = DeepForestBg,
+                border = BorderStroke(1.8.dp, SovereignGold),
+                shadowElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
