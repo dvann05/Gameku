@@ -81,6 +81,16 @@ data class ActiveBuffState(
     val isActive: Boolean get() = remainingSec > 0f
 }
 
+data class CookingJob(
+    val jobId: Long,
+    val recipeId: String,
+    val outputItemId: String,
+    val outputQty: Int,
+    val xpReward: Int,
+    val finishAtMs: Long,
+    val totalSec: Int
+)
+
 data class GameWorldUiState(
     val loading: Boolean = true,
     val loadError: String? = null,
@@ -99,6 +109,8 @@ data class GameWorldUiState(
     val skillCooldown: Float = 0f,
     val playerHp: Int = 116,
     val maxPlayerHp: Int = 116,
+    val playerMp: Int = 65,
+    val maxPlayerMp: Int = 65,
     val playerHitFlash: Float = 0f,
     val worldTime: Float = 0f,
     val nodes: List<ResourceNode> = WorldLayout.createInitialNodes(),
@@ -115,6 +127,7 @@ data class GameWorldUiState(
     val heldItemId: String? = null,
     val equippedWeaponId: String? = null,
     val activeBuff: ActiveBuffState = ActiveBuffState(),
+    val activeCooking: List<CookingJob> = emptyList(),
     val fishing: FishingMinigameState = FishingMinigameState(),
     val activePanel: ActivePanel = ActivePanel.NONE,
     val activeNpc: NpcDef? = null,
@@ -244,10 +257,12 @@ class GameViewModel(
     private var analogY: Float = 0f
 
     private var popupIdCounter = 1L
+    private var cookJobIdCounter = 1L
     private var saveJob: Job? = null
     private var bannerJob: Job? = null
-    private var lastEnergyRegenMs = System.currentTimeMillis()
-    private var lastHpRegenMs = System.currentTimeMillis()
+    private var lastStaRegenMs = System.currentTimeMillis()
+    private var lastMpRegenMs = System.currentTimeMillis()
+    private var sprintStaAccum = 0f
     private var lastPartySyncMs = 0L
     private var lastSyncedX = 0f
     private var lastSyncedY = 0f
@@ -275,15 +290,19 @@ class GameViewModel(
             _uiState.update { it.copy(loading = true, loadError = null) }
             val result = repository.loadOrCreateSave(currentUserId, initialDisplayName)
             result.fold(
-                onSuccess = { loaded ->
+                onSuccess = { loadedRaw ->
+                    val loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
                     val animalPos = buildAnimalWorldPositions(loaded.animals)
                     val maxHp = CombatCatalog.maxPlayerHp(loaded.level, loaded.swordLevel)
+                    val maxMp = maxPlayerMp(loaded.level)
                     _uiState.update {
                         it.copy(
                             loading = false,
                             save = loaded,
                             playerHp = maxHp,
                             maxPlayerHp = maxHp,
+                            playerMp = maxMp,
+                            maxPlayerMp = maxMp,
                             animalPositions = animalPos,
                             nearbyTarget = findNearestTarget(it.playerX, it.playerY, it.nodes, it.monsters, loaded, animalPos, currentActiveRaid())
                         )
@@ -339,19 +358,31 @@ class GameViewModel(
     fun quickEatBestFood() {
         val state = _uiState.value
         val needsHp = state.playerHp < state.maxPlayerHp
-        val needsEnergy = state.save.energy < 100L
-        if (!needsHp && !needsEnergy) {
-            showBanner("HP dan Energi sudah penuh!")
+        val needsSta = state.save.energy < 100L
+        if (!needsHp && !needsSta) {
+            showBanner("HP dan STA (Tenaga) sudah penuh!")
             return
         }
-        val priority = if (needsHp) {
-            listOf("health_potion", "hero_elixir", "royal_feast", "bread", "milk", "tilapia", "carrot", "egg", "pumpkin")
+        // HP hanya diisi Potion HP / Eliksir; Makanan biasa mengisi STA (Tenaga)!
+        val priority = if (needsHp && state.playerHp <= (state.maxPlayerHp * 0.72f).toInt()) {
+            listOf("health_potion", "hero_elixir")
+        } else if (needsSta) {
+            listOf(
+                "bread", "carrot", "egg", "tilapia", "milk", "wheat", "apple", "banana",
+                "pumpkin", "salad_bowl", "pumpkin_soup", "watermelon_juice", "chili_skewer",
+                "strawberry_cake", "mushroom_stew", "tropical_smoothie", "grape_wine",
+                "royal_feast", "starfruit_elixir"
+            )
         } else {
-            listOf("bread", "carrot", "egg", "tilapia", "milk", "wheat", "pumpkin", "health_potion", "royal_feast", "hero_elixir")
+            listOf("health_potion", "hero_elixir")
         }
         val found = priority.firstOrNull { state.save.countOf(it) > 0 }
         if (found == null) {
-            showBanner("Tidak ada makanan/ramuan! Beli Ramuan Kesehatan di Sari atau masak di Tas.")
+            if (needsHp) {
+                showBanner("Potion HP habis! Beli Potion HP di Kios Ramuan untuk memulihkan HP.")
+            } else {
+                showBanner("Tidak ada makanan! Beli Roti di Kios Ramuan atau masak di Dapur.")
+            }
             return
         }
         eatItem(found)
@@ -408,13 +439,17 @@ class GameViewModel(
 
                 var wasDefeatedThisTick = false
                 var triggerAutoGatherId: String? = null
+                var finishedCookingBanner: String? = null
                 _uiState.update { state ->
                     if (state.loading) return@update state
 
                     val ax = analogX
                     val ay = analogY
                     val mag = hypot(ax, ay)
-                    val canWalk = state.activePanel == ActivePanel.NONE && !state.fishing.active
+                    // Moving joystick while waiting for fish quietly cancels fishing so player can walk away freely
+                    val cancelledFishByMove = state.fishing.isWaitingForBite && mag > 0.28f
+                    val workingFishing = if (cancelledFishByMove) FishingMinigameState() else state.fishing
+                    val canWalk = state.activePanel == ActivePanel.NONE && !workingFishing.active
                     val isMoving = canWalk && mag > 0.08f
 
                     var px = state.playerX
@@ -428,12 +463,15 @@ class GameViewModel(
                         if (rem <= 0f) ActiveBuffState() else state.activeBuff.copy(remainingSec = rem)
                     } else state.activeBuff
 
+                    var updatedSave = state.save
+                    val isActuallySprinting = isMoving && state.sprinting && updatedSave.energy > 0L
+
                     if (isMoving) {
-                        val baseSpeed = if (state.sprinting) 325f else 220f
+                        val baseSpeed = if (isActuallySprinting) 325f else 220f
                         val speed = baseSpeed * (1f + nextBuff.speedBonusPercent / 100f)
                         val nextX = (px + ax * speed * dt).coerceIn(70f, WorldBounds.WIDTH - 70f)
                         val nextY = (py + ay * speed * dt).coerceIn(90f, WorldBounds.HEIGHT - 70f)
-                        val builtStructs = state.save.structures
+                        val builtStructs = updatedSave.structures
                         val currentlyStuck = WorldLayout.isBlockedByWorld(px, py, state.nodes, builtStructs)
                         if (currentlyStuck || !WorldLayout.isBlockedByWorld(nextX, nextY, state.nodes, builtStructs)) {
                             px = nextX
@@ -445,28 +483,59 @@ class GameViewModel(
                         }
                         fx = ax / mag
                         fy = ay / mag
-                        walkPhase += dt * (if (state.sprinting) 13f else 9f)
+                        walkPhase += dt * (if (isActuallySprinting) 13f else 9f)
+                        if (isActuallySprinting) {
+                            sprintStaAccum += dt * 3.5f
+                            if (sprintStaAccum >= 1f) {
+                                val drain = sprintStaAccum.toLong()
+                                sprintStaAccum -= drain.toFloat()
+                                updatedSave = updatedSave.copy(energy = (updatedSave.energy - drain).coerceAtLeast(0L))
+                            }
+                        }
                     }
 
-                    // Passive energy regeneration (+1 every 2.8s, faster near house)
-                    var updatedSave = state.save
+                    // 3-Bar System: HP (NO auto-regen — Potion HP only!), MP (slow regen), STA (restored by food; tiny rest regen near house only)
                     val maxHp = CombatCatalog.maxPlayerHp(updatedSave.level, updatedSave.swordLevel)
+                    val maxMp = maxPlayerMp(updatedSave.level)
                     var curHp = state.playerHp.coerceAtMost(maxHp)
+                    var curMp = state.playerMp.coerceAtMost(maxMp)
                     var hitFlash = max(0f, state.playerHitFlash - dt)
                     val newPopups = mutableListOf<FloatingPopup>()
 
-                    val nearHome = WorldLayout.distance(px, py, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y + 60f) < 260f
-                    val inSafeVillage = !WorldLayout.isCombatZone(px, py)
-                    val regenInterval = if (nearHome) 1300L else 3000L
-                    if (updatedSave.energy < 100L && nowMs - lastEnergyRegenMs >= regenInterval) {
-                        lastEnergyRegenMs = nowMs
+                    val nearHome = WorldLayout.distance(px, py, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y + 60f) < 240f
+                    if (nearHome && !isMoving && updatedSave.energy < 100L && nowMs - lastStaRegenMs >= 5500L) {
+                        lastStaRegenMs = nowMs
                         updatedSave = updatedSave.copy(energy = (updatedSave.energy + 1L).coerceAtMost(100L))
                     }
-                    val hpRegenInterval = if (nearHome) 650L else if (inSafeVillage) 1200L else 3800L
-                    if (curHp < maxHp && nowMs - lastHpRegenMs >= hpRegenInterval) {
-                        lastHpRegenMs = nowMs
-                        val healAmt = if (nearHome) 8 else if (inSafeVillage) 4 else 1
-                        curHp = (curHp + healAmt).coerceAtMost(maxHp)
+                    if (curMp < maxMp && nowMs - lastMpRegenMs >= 2600L) {
+                        lastMpRegenMs = nowMs
+                        curMp = (curMp + 1).coerceAtMost(maxMp)
+                    }
+
+                    // Active Cooking Timer completion check
+                    var nextCooking = state.activeCooking
+                    if (state.activeCooking.isNotEmpty()) {
+                        val stillCooking = mutableListOf<CookingJob>()
+                        var cookedAny = false
+                        for (job in state.activeCooking) {
+                            if (nowMs >= job.finishAtMs) {
+                                cookedAny = true
+                                updatedSave = updatedSave
+                                    .addItem(job.outputItemId, job.outputQty)
+                                    .incrementQuest("dishes_cooked", 1)
+                                    .addXp(job.xpReward.toLong())
+                                    .withRecomputedPower()
+                                val dishName = GameCatalog.itemById[job.outputItemId]?.name ?: job.outputItemId
+                                newPopups += createPopup("Matang: ${job.outputQty}x $dishName!", px, py - 56f, 0xFFF2C14E)
+                                finishedCookingBanner = "Masakan matang! +${job.outputQty}x $dishName masuk ke Tas."
+                            } else {
+                                stillCooking += job
+                            }
+                        }
+                        if (cookedAny) {
+                            nextCooking = stillCooking
+                            emitSfx(SfxType.COIN, volume = 0.80f)
+                        }
                     }
 
                     // Crop growth stage tick
@@ -680,17 +749,17 @@ class GameViewModel(
                     }
 
                     // Fishing minigame: 5s-14s wait phase based on fish tier/price, then active catch bar!
-                    val nextFishing = if (state.fishing.active && !tookDamageThisTick) {
-                        if (state.fishing.waitRemainingSec > 0f) {
-                            val nextWait = max(0f, state.fishing.waitRemainingSec - dt)
+                    val nextFishing = if (workingFishing.active && !tookDamageThisTick) {
+                        if (workingFishing.waitRemainingSec > 0f) {
+                            val nextWait = max(0f, workingFishing.waitRemainingSec - dt)
                             if (nextWait <= 0f) {
                                 emitSfx(SfxType.WATER, volume = 0.85f)
                                 newPopups += createPopup("IKAN MENYAMBAR!", WorldBounds.PIER_X + 24f, WorldBounds.PIER_Y - 40f, 0xFF3BB8D8)
                             }
-                            state.fishing.copy(waitRemainingSec = nextWait)
+                            workingFishing.copy(waitRemainingSec = nextWait)
                         } else {
-                            var c = state.fishing.cursorPos + state.fishing.cursorDir * state.fishing.speed * dt
-                            var dir = state.fishing.cursorDir
+                            var c = workingFishing.cursorPos + workingFishing.cursorDir * workingFishing.speed * dt
+                            var dir = workingFishing.cursorDir
                             if (c >= 1f) {
                                 c = 1f
                                 dir = -1f
@@ -698,12 +767,12 @@ class GameViewModel(
                                 c = 0f
                                 dir = 1f
                             }
-                            state.fishing.copy(cursorPos = c, cursorDir = dir)
+                            workingFishing.copy(cursorPos = c, cursorDir = dir)
                         }
-                    } else if (state.fishing.active && tookDamageThisTick) {
+                    } else if (workingFishing.active && tookDamageThisTick) {
                         showBanner("Memancing dibatalkan karena diserang monster!")
                         FishingMinigameState()
-                    } else state.fishing
+                    } else workingFishing
 
                     // Popups aging
                     val updatedPopups = state.popups.mapNotNull { pop ->
@@ -742,6 +811,8 @@ class GameViewModel(
                         skillCooldown = max(0f, state.skillCooldown - dt),
                         playerHp = curHp,
                         maxPlayerHp = maxHp,
+                        playerMp = curMp,
+                        maxPlayerMp = maxMp,
                         playerHitFlash = hitFlash,
                         bossTelegraphProgress = nextBossTelegraph,
                         bossHitFlash = max(0f, state.bossHitFlash - dt),
@@ -755,11 +826,16 @@ class GameViewModel(
                         inCombatZone = WorldLayout.isCombatZone(px, py),
                         waypoint = nextWaypoint,
                         activeBuff = nextBuff,
+                        activeCooking = nextCooking,
                         fishing = nextFishing
                     )
                 }
                 if (wasDefeatedThisTick) {
                     showBanner("Kamu pingsan saat bertarung dan diselamatkan kembali ke Rumah dengan HP penuh!")
+                }
+                if (finishedCookingBanner != null) {
+                    showBanner(finishedCookingBanner!!)
+                    scheduleCloudSave()
                 }
                 if (triggerAutoGatherId != null) {
                     hitResourceNode(triggerAutoGatherId!!)
@@ -774,11 +850,9 @@ class GameViewModel(
         val state = _uiState.value
         if (state.loading || state.activePanel != ActivePanel.NONE) return
 
-        // If fishing minigame is running, wait for bite or attempt catch!
+        // If fishing minigame is running, stay quiet while waiting for bite or attempt catch when biting!
         if (state.fishing.active) {
-            if (state.fishing.isWaitingForBite) {
-                showBanner("Sabar! Menunggu ikan menyambar kail...")
-            } else {
+            if (!state.fishing.isWaitingForBite) {
                 resolveFishingCatch()
             }
             return
@@ -829,8 +903,9 @@ class GameViewModel(
             showBanner("Jurus Aether sedang mengisi ulang (${state.skillCooldown.toInt() + 1} dtk)!")
             return
         }
-        if (state.save.energy < 8L) {
-            showBanner("Energi kurang (butuh 8) untuk Jurus Tebasan Aether!")
+        val mpCost = 18
+        if (state.playerMp < mpCost) {
+            showBanner("MP tidak cukup (butuh $mpCost MP) untuk Jurus Tebasan Aether!")
             return
         }
 
@@ -843,16 +918,16 @@ class GameViewModel(
         emitSfx(SfxType.SKILL, volume = 0.88f, pitchJitter = 0.03f)
         _uiState.update {
             it.copy(
-                save = it.save.copy(energy = (it.save.energy - 8L).coerceAtLeast(0L)),
+                playerMp = (it.playerMp - mpCost).coerceAtLeast(0),
                 swingTimer = 0.44f,
                 heroAction = HeroActionKind.SKILL,
                 skillFlashTimer = 0.55f,
                 skillCooldown = 4.5f,
                 popups = it.popups + createPopup(
-                    if (it.useMageClass) "LINGKARAN AETHER!" else "TEBASAN AETHER!",
+                    if (it.useMageClass) "LINGKARAN AETHER! (-$mpCost MP)" else "TEBASAN AETHER! (-$mpCost MP)",
                     px,
                     py - 58f,
-                    0xFFB888FF
+                    0xFF4FC3F7
                 )
             )
         }
@@ -869,25 +944,34 @@ class GameViewModel(
         }
     }
 
-    private fun computeCombatDamage(save: PlayerSave, isSkill: Boolean): Pair<Int, Boolean> {
+    private fun computeCombatDamage(save: PlayerSave, isSkill: Boolean, isBoss: Boolean = false): Triple<Int, Boolean, com.example.data.WeaponEffectDef?> {
         val base = CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
-        val eqWeaponBonus = (GameCatalog.itemById[_uiState.value.equippedWeaponId]?.powerValue ?: 0) / 4
+        val eqId = _uiState.value.equippedWeaponId
+        val eqWeaponBonus = (GameCatalog.itemById[eqId]?.powerValue ?: 0) / 4
+        val wFx = GameCatalog.weaponEffectById[eqId]
+        val weaponElemMult = 1f + ((wFx?.bonusDamagePercent ?: 0) / 100f)
+        val bossMult = if (isBoss) 1f + ((wFx?.bossBonusPercent ?: 0) / 100f) else 1f
         val buffAtkMult = 1f + (_uiState.value.activeBuff.atkBonusPercent / 100f)
         val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
         val skillMult = if (isSkill) 1.85f else 1.0f
-        val isCrit = Random.nextFloat() < (0.20f + save.swordLevel * 0.03f)
+        val critChance = (0.18f + save.swordLevel * 0.03f + (wFx?.critBonus ?: 0f)).coerceAtMost(0.85f)
+        val isCrit = Random.nextFloat() < critChance
         val critMult = if (isCrit) 1.55f else 1.0f
         val variance = 0.90f + Random.nextFloat() * 0.22f
-        val total = ((base + eqWeaponBonus) * buffAtkMult * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
-        return total to isCrit
+        val total = ((base + eqWeaponBonus) * weaponElemMult * bossMult * buffAtkMult * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
+        return Triple(total, isCrit, wFx)
     }
 
     private fun attackMonster(monsterId: String, isSkill: Boolean) {
         val state = _uiState.value
         val mon = state.monsters.firstOrNull { it.id == monsterId } ?: return
         if (!mon.isAlive) return
+        if (!isSkill && state.save.energy < 2L) {
+            showBanner("STA (Tenaga) habis! Makan makanan (tombol Y) untuk mengisi STA.")
+            return
+        }
 
-        val (dmg, isCrit) = computeCombatDamage(state.save, isSkill)
+        val (dmg, isCrit, wFx) = computeCombatDamage(state.save, isSkill, isBoss = false)
         val newHp = (mon.hp - dmg).coerceAtLeast(0)
         val killed = newHp == 0
         val nowMs = System.currentTimeMillis()
@@ -896,10 +980,15 @@ class GameViewModel(
             if (isCrit) "KRIT -$dmg!" else "-$dmg",
             mon.x,
             mon.y - 34f,
-            if (isCrit) 0xFFF2C14E else 0xFFFF7A66
+            if (isCrit) 0xFFF2C14E else (wFx?.effectType?.fxColorHex ?: 0xFFFF7A66)
         )
+        if (wFx != null && (isCrit || Random.nextFloat() < 0.45f)) {
+            newPopups += createPopup(wFx.effectType.procText, mon.x + 18f, mon.y - 54f, wFx.effectType.fxColorHex)
+        }
 
-        var updatedSave = state.save
+        var updatedSave = if (!isSkill) {
+            state.save.copy(energy = (state.save.energy - 2L).coerceAtLeast(0L))
+        } else state.save
         if (killed) {
             val sp = mon.species
             val partyLootMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 200f)
@@ -956,24 +1045,35 @@ class GameViewModel(
         lastRaidAttackMs = nowMs
 
         val state = _uiState.value
-        val (dmg, isCrit) = computeCombatDamage(state.save, isSkill)
+        if (!isSkill && state.save.energy < 2L) {
+            showBanner("STA (Tenaga) habis! Makan makanan (tombol Y) untuk mengisi STA.")
+            return
+        }
+        val (dmg, isCrit, wFx) = computeCombatDamage(state.save, isSkill, isBoss = true)
         val bx = WorldBounds.RAID_ARENA_X
         val by = WorldBounds.RAID_ARENA_Y
         if (!isSkill) {
             emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
         }
         emitSfx(SfxType.HIT, volume = if (isCrit) 0.90f else 0.76f)
+        val raidPopups = mutableListOf(
+            createPopup(
+                if (isCrit) "RAID KRIT -$dmg!" else "RAID -$dmg",
+                bx + Random.nextFloat() * 60f - 30f,
+                by - 85f,
+                if (isCrit) 0xFFF2C14E else (wFx?.effectType?.fxColorHex ?: 0xFFFF6E6E)
+            )
+        )
+        if (wFx != null && (isCrit || Random.nextFloat() < 0.50f)) {
+            raidPopups += createPopup(wFx.effectType.procText, bx + 26f, by - 110f, wFx.effectType.fxColorHex)
+        }
         _uiState.update {
             it.copy(
+                save = if (!isSkill) it.save.copy(energy = (it.save.energy - 2L).coerceAtLeast(0L)) else it.save,
                 swingTimer = if (isSkill) it.swingTimer else 0.32f,
                 heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
                 bossHitFlash = 0.26f,
-                popups = it.popups + createPopup(
-                    if (isCrit) "RAID KRIT -$dmg!" else "RAID -$dmg",
-                    bx + Random.nextFloat() * 60f - 30f,
-                    by - 85f,
-                    if (isCrit) 0xFFF2C14E else 0xFFFF6E6E
-                )
+                popups = it.popups + raidPopups
             )
         }
         viewModelScope.launch {
@@ -995,10 +1095,10 @@ class GameViewModel(
         val state = _uiState.value
         val node = state.nodes.firstOrNull { it.id == nodeId } ?: return
         if (node.isDepleted) return
-        val energyCost = 1L
+        val energyCost = 2L
         if (state.save.energy < energyCost) {
             autoGatherNodeId = null
-            showBanner("Energi habis! Makan Roti (tombol Y) atau istirahat dekat rumah.")
+            showBanner("STA (Tenaga) habis! Makan makanan (tombol Y) untuk mengisi STA.")
             return
         }
 
@@ -1083,7 +1183,7 @@ class GameViewModel(
                     return
                 }
                 if (state.save.energy < 3L) {
-                    showBanner("Energi tidak cukup untuk menanam.")
+                    showBanner("STA (Tenaga) tidak cukup untuk menanam.")
                     return
                 }
                 val newPlots = state.save.farmPlots.map {
@@ -1113,10 +1213,17 @@ class GameViewModel(
                     showBanner("Tanaman sudah disiram dan tumbuh cepat!")
                     return
                 }
+                if (state.save.energy < 1L) {
+                    showBanner("STA (Tenaga) habis untuk menyiram! Makan terlebih dahulu.")
+                    return
+                }
                 val newPlots = state.save.farmPlots.map {
                     if (it.plotIndex == plotIndex) it.copy(watered = true) else it
                 }
-                val updated = state.save.copy(farmPlots = newPlots).addXp(4L).withRecomputedPower()
+                val updated = state.save.copy(
+                    farmPlots = newPlots,
+                    energy = (state.save.energy - 1L).coerceAtLeast(0L)
+                ).addXp(4L).withRecomputedPower()
                 emitSfx(SfxType.WATER, volume = 0.78f)
                 _uiState.update {
                     it.copy(
@@ -1196,7 +1303,7 @@ class GameViewModel(
     private fun startFishingMinigame() {
         val state = _uiState.value
         if (state.save.energy < 6L) {
-            showBanner("Energi terlalu rendah untuk memancing!")
+            showBanner("STA (Tenaga) terlalu rendah untuk memancing! Makan terlebih dahulu.")
             return
         }
         val rodLv = state.save.rodLevel.toInt()
@@ -1523,26 +1630,33 @@ class GameViewModel(
 
     fun eatItem(itemId: String) {
         val def = GameCatalog.itemById[itemId] ?: return
-        if (def.energyRestore <= 0) return
+        if (def.energyRestore <= 0 && itemId != "health_potion") return
         val state = _uiState.value
         val save = state.save
         if (save.countOf(itemId) <= 0) return
-        val newEnergy = (save.energy + def.energyRestore).coerceAtMost(100L)
-        val hpRestore = when (itemId) {
-            "health_potion" -> 95
-            "hero_elixir", "royal_feast", "starfruit_elixir" -> state.maxPlayerHp
-            "grape_wine" -> 125
-            "mushroom_stew" -> 115
-            "strawberry_cake" -> 95
-            "tropical_smoothie" -> 90
-            "pumpkin_soup" -> 65
-            "chili_skewer", "salad_bowl" -> 55
-            "watermelon_juice" -> 50
-            "bread" -> 35
-            "milk" -> 30
-            else -> (def.energyRestore / 2).coerceAtLeast(15)
+
+        // HP hanya dipulihkan oleh Potion HP & Eliksir Pahlawan! Makanan biasa memulihkan STA (Tenaga)!
+        val isHpPotion = itemId == "health_potion"
+        val isHeroElixir = itemId == "hero_elixir"
+        val staRestore = if (isHpPotion) 0 else def.energyRestore
+        val hpRestore = when {
+            isHpPotion -> 120
+            isHeroElixir -> state.maxPlayerHp
+            else -> 0
         }
+        val mpRestore = when (itemId) {
+            "hero_elixir", "starfruit_elixir" -> state.maxPlayerMp
+            "grape_wine" -> 50
+            "royal_feast" -> 40
+            "tropical_smoothie" -> 35
+            "strawberry_cake" -> 25
+            "mushroom_stew" -> 20
+            else -> 0
+        }
+
+        val newEnergy = (save.energy + staRestore).coerceAtMost(100L)
         val nextHp = (state.playerHp + hpRestore).coerceAtMost(state.maxPlayerHp)
+        val nextMp = (state.playerMp + mpRestore).coerceAtMost(state.maxPlayerMp)
         val buffDef = GameCatalog.foodBuffById[itemId]
         val nextBuff = if (buffDef != null) {
             emitSfx(SfxType.MAGIC, volume = 0.80f)
@@ -1558,17 +1672,29 @@ class GameViewModel(
             state.activeBuff
         }
         val updated = save.removeItem(itemId, 1).copy(energy = newEnergy).withRecomputedPower()
+        val popupParts = mutableListOf<String>()
+        if (hpRestore > 0) popupParts += "+$hpRestore HP"
+        if (mpRestore > 0) popupParts += "+$mpRestore MP"
+        if (staRestore > 0) popupParts += "+$staRestore STA"
+        val popupColor = when {
+            hpRestore > 0 -> 0xFFFF6B6B
+            mpRestore > 0 -> 0xFF4FC3F7
+            else -> 0xFFFFD54F
+        }
         val extraPopups = mutableListOf(
-            createPopup("+$hpRestore HP • +${def.energyRestore} En", state.playerX, state.playerY - 40f, 0xFF3CCB7F)
+            createPopup(popupParts.joinToString(" • "), state.playerX, state.playerY - 40f, popupColor)
         )
         if (buffDef != null) {
             extraPopups += createPopup("BUFF: ${buffDef.label}!", state.playerX, state.playerY - 68f, 0xFFF2C14E)
             showBanner("Buff Aktif (${buffDef.durationSec / 60} mnt): ${buffDef.label}!")
+        } else if (isHpPotion) {
+            showBanner("Potion HP diminum! +$hpRestore HP.")
         }
         _uiState.update {
             it.copy(
                 save = updated,
                 playerHp = nextHp,
+                playerMp = nextMp,
                 activeBuff = nextBuff,
                 popups = it.popups + extraPopups
             )
@@ -1578,10 +1704,15 @@ class GameViewModel(
 
     fun craftRecipe(recipeId: String) {
         val recipe = GameCatalog.craftRecipes.firstOrNull { it.id == recipeId } ?: return
-        val save = _uiState.value.save
+        val state = _uiState.value
+        val save = state.save
+        if (state.activeCooking.size >= 3) {
+            showBanner("Tungku dapur penuh (maks 3 masakan bersamaan)! Tunggu salah satu matang.")
+            return
+        }
         for ((reqId, reqQty) in recipe.ingredients) {
             if (save.countOf(reqId) < reqQty) {
-                showBanner("Bahan kurang untuk membuat ${GameCatalog.itemById[recipe.outputItemId]?.name}.")
+                showBanner("Bahan kurang untuk memasak ${GameCatalog.itemById[recipe.outputItemId]?.name}.")
                 return
             }
         }
@@ -1589,11 +1720,29 @@ class GameViewModel(
         for ((reqId, reqQty) in recipe.ingredients) {
             updated = updated.removeItem(reqId, reqQty)
         }
-        updated = updated.addItem(recipe.outputItemId, recipe.outputQty)
-            .addXp(recipe.xpReward.toLong())
-            .withRecomputedPower()
-        _uiState.update { it.copy(save = updated) }
-        showBanner("Berhasil membuat ${recipe.outputQty} ${GameCatalog.itemById[recipe.outputItemId]?.name}!")
+        updated = updated.withRecomputedPower()
+        val nowMs = System.currentTimeMillis()
+        val job = CookingJob(
+            jobId = cookJobIdCounter++,
+            recipeId = recipe.id,
+            outputItemId = recipe.outputItemId,
+            outputQty = recipe.outputQty,
+            xpReward = recipe.xpReward,
+            finishAtMs = nowMs + recipe.cookSeconds * 1000L,
+            totalSec = recipe.cookSeconds
+        )
+        val mins = recipe.cookSeconds / 60
+        val secs = recipe.cookSeconds % 60
+        val timeText = if (secs == 0) "$mins mnt" else "$mins mnt $secs dtk"
+        val dishName = GameCatalog.itemById[recipe.outputItemId]?.name ?: recipe.outputItemId
+        emitSfx(SfxType.BUILD, volume = 0.72f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                activeCooking = it.activeCooking + job
+            )
+        }
+        showBanner("Memasak ${recipe.outputQty}x $dishName... Matang dalam $timeText!")
         saveImmediately()
     }
 
@@ -2229,9 +2378,39 @@ class GameViewModel(
         return copy(inventory = if (next == 0L) inventory - itemId else inventory + (itemId to next))
     }
 
+    private fun maxPlayerMp(level: Long): Int = (60 + level.toInt() * 5).coerceAtMost(300)
+
+    private fun ensureQuestPeriodsReset(save: PlayerSave, nowMs: Long): PlayerSave {
+        val dayKey = nowMs / 86_400_000L
+        val weekKey = nowMs / (7L * 86_400_000L)
+        var qp = save.questProgress
+        var claimed = save.claimedQuests
+        var changed = false
+
+        if (qp["daily_day_key"] != dayKey) {
+            qp = qp.filterKeys { !it.startsWith("d_") } + ("daily_day_key" to dayKey)
+            claimed = claimed.filterNot { it.startsWith("qd_") }
+            changed = true
+        }
+        if (qp["weekly_week_key"] != weekKey) {
+            qp = qp.filterKeys { !it.startsWith("w_") } + ("weekly_week_key" to weekKey)
+            claimed = claimed.filterNot { it.startsWith("qw_") && !it.startsWith("qw_house_") }
+            changed = true
+        }
+        return if (changed) save.copy(questProgress = qp, claimedQuests = claimed) else save
+    }
+
     private fun PlayerSave.incrementQuest(statKey: String, amount: Int): PlayerSave {
-        val next = (questProgress[statKey] ?: 0L) + amount.toLong()
-        return copy(questProgress = questProgress + (statKey to next))
+        val synced = ensureQuestPeriodsReset(this, System.currentTimeMillis())
+        val dKey = "d_$statKey"
+        val wKey = "w_$statKey"
+        val nextMap = synced.questProgress.toMutableMap()
+        nextMap[dKey] = (nextMap[dKey] ?: 0L) + amount.toLong()
+        nextMap[wKey] = (nextMap[wKey] ?: 0L) + amount.toLong()
+        if (statKey == "monsters_slain" || statKey == "bosses_raided") {
+            nextMap[statKey] = (nextMap[statKey] ?: 0L) + amount.toLong()
+        }
+        return synced.copy(questProgress = nextMap)
     }
 
     private fun PlayerSave.addXp(gain: Long): PlayerSave {

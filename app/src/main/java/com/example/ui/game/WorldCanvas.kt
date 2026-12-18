@@ -99,8 +99,15 @@ fun WorldCanvas(
             // 3. Turquoise Lake, Ripples & Wooden Fishing Pier
             drawLakeAndPier(t, atlas)
 
-            // 4. Farm Terraces (8 Interactive Plots)
-            drawFarmZone(state.save.farmPlots, t, atlas)
+            // 4. Farm Terraces (8 Interactive Plots with Live Growth Countdown Timer!)
+            drawFarmZone(
+                plots = state.save.farmPlots,
+                hasWindmill = state.save.structures.contains("windmill"),
+                nowMs = nowMs,
+                t = t,
+                timerPaint = subPaint,
+                atlas = atlas
+            )
 
             // 5. Fenced Pasture Ground & Fence (Barn is Y-sorted below)
             drawPastureZone()
@@ -233,30 +240,11 @@ fun WorldCanvas(
 }
 
 private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
-    // Rich hand-painted sunlit meadow base (seamless tiled texture)
+    // Rich hand-painted sunlit meadow base (seamless tiled texture — clean ground under trees & mining!)
     drawRect(
         brush = atlas.grassBrush,
         topLeft = Offset.Zero,
         size = Size(WorldBounds.WIDTH, WorldBounds.HEIGHT)
-    )
-
-    // Forest floor biome shade (North-West)
-    drawOval(
-        color = Color(0xFF1A3D24).copy(alpha = 0.36f),
-        topLeft = Offset(30f, 20f),
-        size = Size(780f, 470f)
-    )
-
-    // Crystal quarry slate plateau (North-East)
-    drawOval(
-        color = Color(0xFF4A535E).copy(alpha = 0.78f),
-        topLeft = Offset(1380f, 55f),
-        size = Size(760f, 495f)
-    )
-    drawOval(
-        color = Color(0xFF6B737E).copy(alpha = 0.42f),
-        topLeft = Offset(1460f, 110f),
-        size = Size(580f, 360f)
     )
 
     // Homestead warm sunlit highlight (Center-North)
@@ -362,7 +350,14 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     drawSprite(atlas.lakeDock, cx = 1665f, bottomY = 1048f, targetHeight = 148f)
 }
 
-private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: GameSpriteAtlas) {
+private fun DrawScope.drawFarmZone(
+    plots: List<FarmPlotState>,
+    hasWindmill: Boolean,
+    nowMs: Long,
+    t: Float,
+    timerPaint: Paint,
+    atlas: GameSpriteAtlas
+) {
     // Timber border surrounding the 8 plots
     drawRoundRect(
         color = Color(0xFF704A28),
@@ -372,6 +367,7 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: 
         style = Stroke(width = 8f)
     )
 
+    val speedMult = if (hasWindmill) 1.25f else 1.0f
     for (coord in WorldLayout.farmPlotCoords) {
         val plot = plots.firstOrNull { it.plotIndex == coord.plotIndex }
         val soilSprite = if (plot?.watered == true) atlas.soilWet else atlas.soilDry
@@ -402,6 +398,33 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: 
                     val pulse = 0.55f + 0.45f * sin(t * 5f + coord.plotIndex)
                     drawCircle(Color(0xFFFFF3B0).copy(alpha = pulse), 5.5f, Offset(coord.x + 22f, coord.y - 26f))
                 }
+            }
+
+            // Live Farm Growth Timer Badge directly on each planted plot!
+            val timerLabel = if (plot.stage >= 3) {
+                "SIAP!"
+            } else if (cropDef != null) {
+                val waterMult = if (plot.watered) 1.75f else 1.0f
+                val effectiveSec = (cropDef.growthSeconds / (speedMult * waterMult)).coerceAtLeast(5f)
+                val elapsedSec = ((nowMs - plot.plantedAtMs) / 1000f).coerceAtLeast(0f)
+                val remSec = kotlin.math.ceil((effectiveSec - elapsedSec).toDouble()).toInt().coerceAtLeast(1)
+                val mins = remSec / 60
+                val secs = remSec % 60
+                "${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
+            } else ""
+
+            if (timerLabel.isNotEmpty()) {
+                val pillW = if (plot.stage >= 3) 64f else 68f
+                val pillTop = coord.y + 20f
+                drawRoundRect(
+                    color = if (plot.stage >= 3) Color(0xFF1F6E3D).copy(alpha = 0.92f) else Color(0xFF2B1C10).copy(alpha = 0.86f),
+                    topLeft = Offset(coord.x - pillW / 2f, pillTop),
+                    size = Size(pillW, 22f),
+                    cornerRadius = CornerRadius(10f, 10f)
+                )
+                timerPaint.color = if (plot.stage >= 3) android.graphics.Color.parseColor("#FFFFE57F") else android.graphics.Color.parseColor("#FFFFF8E1")
+                drawContext.canvas.nativeCanvas.drawText(timerLabel, coord.x, pillTop + 17f, timerPaint)
+                timerPaint.color = android.graphics.Color.parseColor("#FFF2C14E")
             }
         }
     }
@@ -843,8 +866,13 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
             if (isMage) atlas.mageHurt else atlas.heroHurt
         }
         state.fishing.active -> {
-            val fishFrame = ((state.worldTime * 2.5f).toInt() % 2) + 1 // subtle bobbing cast/pull
-            atlas.heroFishFrames[fishFrame]
+            // While waiting for bite, hero stands calmly holding fishing rod (no restless animation!)
+            if (state.fishing.isWaitingForBite) {
+                atlas.heroFishFrames[1]
+            } else {
+                val fishFrame = ((state.worldTime * 4f).toInt() % 2) + 1
+                atlas.heroFishFrames[fishFrame]
+            }
         }
         swingActive -> {
             when (state.heroAction) {
@@ -1009,6 +1037,45 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
             else -> cx + 22f
         }
         val weapY = cy + 6f
+        val weaponFx = GameCatalog.weaponEffectById[eqWeaponId]
+        // Elemental & Quality Weapon Swing Trail + Sparks!
+        if (swingActive && (state.heroAction == HeroActionKind.SWORD || state.heroAction == HeroActionKind.SKILL) && weaponFx != null) {
+            val fxColor = Color(weaponFx.effectType.fxColorHex)
+            val qualityScale = when (weaponFx.quality) {
+                com.example.data.WeaponQuality.BIASA -> 0.85f
+                com.example.data.WeaponQuality.LANGKA -> 1.0f
+                com.example.data.WeaponQuality.EPIK -> 1.18f
+                com.example.data.WeaponQuality.LEGENDARIS -> 1.35f
+                com.example.data.WeaponQuality.MITOLOGI -> 1.55f
+            }
+            val arcR = 46f * qualityScale
+            val arcAlpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.95f)
+            val baseAngle = if (facingLeft) 135f else -45f
+            drawArc(
+                color = fxColor.copy(alpha = arcAlpha),
+                startAngle = baseAngle - 55f,
+                sweepAngle = 115f * swingProgress.coerceIn(0.25f, 1f),
+                useCenter = false,
+                topLeft = Offset(cx - arcR, cy - arcR),
+                size = Size(arcR * 2f, arcR * 2f),
+                style = Stroke(width = 7f * qualityScale, cap = StrokeCap.Round)
+            )
+            val sparkCount = when (weaponFx.quality) {
+                com.example.data.WeaponQuality.BIASA -> 3
+                com.example.data.WeaponQuality.LANGKA -> 4
+                com.example.data.WeaponQuality.EPIK -> 6
+                else -> 8
+            }
+            for (i in 0 until sparkCount) {
+                val a = ((baseAngle - 45f + i * (100f / sparkCount)) * PI.toFloat() / 180f)
+                val dist = (26f + swingProgress * 38f) * qualityScale
+                drawCircle(
+                    color = fxColor.copy(alpha = (1f - swingProgress) * 0.92f),
+                    radius = (4.5f * qualityScale) * (1f - swingProgress * 0.5f),
+                    center = Offset(cx + cos(a) * dist, cy + sin(a) * dist)
+                )
+            }
+        }
         drawSprite(
             bitmap = eqWeaponBmp,
             cx = weapX,

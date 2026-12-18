@@ -251,6 +251,7 @@ fun InventoryPanel(
     save: PlayerSave,
     heldItemId: String?,
     equippedWeaponId: String?,
+    activeCooking: List<com.example.game.CookingJob>,
     onSelectItem: (String) -> Unit,
     onDiscardItem: (String, Int) -> Unit,
     onEatItem: (String) -> Unit,
@@ -444,14 +445,15 @@ fun InventoryPanel(
                                             ) {
                                                 Text(if (selected.category == ItemCategory.WEAPON) "Pakai" else "Pilih")
                                             }
-                                            if (selected.energyRestore > 0) {
+                                            if (selected.energyRestore > 0 || selected.id == "health_potion") {
+                                                val isPotion = selected.id == "health_potion" || selected.id == "hero_elixir"
                                                 OutlinedButton(
                                                     onClick = { onEatItem(selected.id) },
-                                                    border = BorderStroke(1.dp, LakeTurquoise),
+                                                    border = BorderStroke(1.dp, if (isPotion) CrimsonAlert else LakeTurquoise),
                                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                                     modifier = Modifier.height(44.dp)
                                                 ) {
-                                                    Text("Makan", color = LakeTurquoise)
+                                                    Text(if (isPotion) "Minum" else "Makan", color = if (isPotion) CrimsonAlert else LakeTurquoise)
                                                 }
                                             }
                                             Button(
@@ -478,82 +480,209 @@ fun InventoryPanel(
                     }
                 }
                 1 -> {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 8.dp)
-                    ) {
-                        items(GameCatalog.craftRecipes, key = { it.id }) { recipe ->
-                            val outItem = GameCatalog.itemById[recipe.outputItemId]
-                            val buffDef = GameCatalog.foodBuffById[recipe.outputItemId]
-                            val iconRes = itemIconRes(recipe.outputItemId)
-                            val canCraft = recipe.ingredients.all { (id, req) -> save.countOf(id) >= req }
+                    var selectedRecipeId by remember { mutableStateOf(GameCatalog.craftRecipes.firstOrNull()?.id) }
+                    val selectedRecipe = GameCatalog.craftRecipes.firstOrNull { it.id == selectedRecipeId }
+                        ?: GameCatalog.craftRecipes.first()
+                    val nowMs = System.currentTimeMillis()
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Active Cooking Pots Live Countdown Strip
+                        if (activeCooking.isNotEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (canCraft) DeepForestBg else ForestCardSurface,
-                                border = BorderStroke(
-                                    if (canCraft) 1.6.dp else 1.dp,
-                                    if (canCraft) MeadowEmerald else ForestBorder
-                                )
+                                shape = RoundedCornerShape(12.dp),
+                                color = DeepForestBg,
+                                border = BorderStroke(1.2.dp, MeadowEmerald),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .background((outItem?.color ?: SovereignGold).copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (iconRes != null) {
-                                            Image(
-                                                painter = painterResource(id = iconRes),
-                                                contentDescription = outItem?.name,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.size(40.dp)
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${recipe.outputQty}x ${outItem?.name ?: recipe.outputItemId}",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = ParchmentText,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        if (buffDef != null) {
+                                    Text(
+                                        text = "Sedang Dimasak (${activeCooking.size}/3):",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeadowEmerald,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    activeCooking.forEach { job ->
+                                        val dishName = GameCatalog.itemById[job.outputItemId]?.name ?: job.outputItemId
+                                        val remSec = ((job.finishAtMs - nowMs) / 1000L).coerceAtLeast(0L)
+                                        val m = remSec / 60L
+                                        val s = remSec % 60L
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = ForestCardSurface,
+                                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.6f))
+                                        ) {
                                             Text(
-                                                text = "Buff ${buffDef.label} (${buffDef.durationSec / 60} mnt)",
+                                                text = "${dishName.take(12)} $m:${s.toString().padStart(2, '0')}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MeadowEmerald,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        } else {
-                                            Text(
-                                                text = outItem?.description ?: "",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MutedSageText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                color = ParchmentText,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                             )
                                         }
-                                        val reqText = recipe.ingredients.entries.joinToString(" • ") { (id, req) ->
-                                            val name = GameCatalog.itemById[id]?.name ?: id
-                                            "$name ${save.countOf(id)}/$req"
-                                        }
-                                        Text(reqText, style = MaterialTheme.typography.labelSmall, color = SovereignGold)
                                     }
-                                    Button(
-                                        onClick = { onCraftRecipe(recipe.id) },
-                                        enabled = canCraft,
-                                        colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
-                                        modifier = Modifier.height(44.dp)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        // Recipe Grid (Tap a dish to inspect required ingredients & cook!)
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 88.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            items(GameCatalog.craftRecipes, key = { it.id }) { recipe ->
+                                val outItem = GameCatalog.itemById[recipe.outputItemId]
+                                val iconRes = itemIconRes(recipe.outputItemId)
+                                val canCraft = recipe.ingredients.all { (id, req) -> save.countOf(id) >= req }
+                                val isSel = recipe.id == selectedRecipe.id
+                                val cookMins = recipe.cookSeconds / 60
+                                val cookRem = recipe.cookSeconds % 60
+                                val cookBadge = if (cookRem == 0) "${cookMins}m" else "${cookMins}m${cookRem}d"
+
+                                Surface(
+                                    onClick = { selectedRecipeId = recipe.id },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSel) DeepForestBg else Color(0xFFF6E9CC),
+                                    border = BorderStroke(
+                                        width = if (isSel) 2.2.dp else if (canCraft) 1.6.dp else 1.2.dp,
+                                        color = when {
+                                            isSel -> SovereignGold
+                                            canCraft -> MeadowEmerald
+                                            else -> ForestBorder
+                                        }
+                                    ),
+                                    shadowElevation = if (isSel) 4.dp else 1.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("Masak")
+                                        Box(
+                                            modifier = Modifier
+                                                .size(54.dp)
+                                                .background((outItem?.color ?: SovereignGold).copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (iconRes != null) {
+                                                Image(
+                                                    painter = painterResource(id = iconRes),
+                                                    contentDescription = outItem?.name,
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.size(44.dp)
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = ParchmentText.copy(alpha = 0.88f),
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .padding(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = cookBadge,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(0xFFFFE599),
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = outItem?.name ?: recipe.outputItemId,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ParchmentText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
+                                }
+                            }
+                        }
+
+                        // Selected Recipe Ingredient & Cook Detail Bar
+                        val selOut = GameCatalog.itemById[selectedRecipe.outputItemId]
+                        val selBuff = GameCatalog.foodBuffById[selectedRecipe.outputItemId]
+                        val selIcon = itemIconRes(selectedRecipe.outputItemId)
+                        val selCanCraft = selectedRecipe.ingredients.all { (id, req) -> save.countOf(id) >= req }
+                        val selMins = selectedRecipe.cookSeconds / 60
+                        val selRem = selectedRecipe.cookSeconds % 60
+                        val selTimeText = if (selRem == 0) "$selMins mnt" else "$selMins mnt $selRem dtk"
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = DeepForestBg,
+                            border = BorderStroke(1.8.dp, SovereignGold),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .background((selOut?.color ?: SovereignGold).copy(alpha = 0.24f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selIcon != null) {
+                                        Image(
+                                            painter = painterResource(id = selIcon),
+                                            contentDescription = selOut?.name,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(42.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${selectedRecipe.outputQty}x ${selOut?.name ?: selectedRecipe.outputItemId}  •  Waktu: $selTimeText",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = ParchmentText,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (selBuff != null) "Buff ${selBuff.label} (${selBuff.durationSec / 60} mnt) • ${selOut?.description ?: ""}" else (selOut?.description ?: ""),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeadowEmerald,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val reqText = selectedRecipe.ingredients.entries.joinToString(" • ") { (id, req) ->
+                                        val name = GameCatalog.itemById[id]?.name ?: id
+                                        "$name ${save.countOf(id)}/$req"
+                                    }
+                                    Text(
+                                        text = "Bahan: $reqText",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selCanCraft) SovereignGold else CrimsonAlert,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Button(
+                                    onClick = { onCraftRecipe(selectedRecipe.id) },
+                                    enabled = selCanCraft && activeCooking.size < 3,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                    modifier = Modifier.height(44.dp)
+                                ) {
+                                    Text("Masak", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

@@ -86,71 +86,96 @@ fun QuestsPanel(
     onClaimQuest: (String) -> Unit,
     onClose: () -> Unit
 ) {
+    var tab by remember { mutableIntStateOf(0) }
+    val dailyQuests = remember { GameCatalog.quests.filter { it.period == com.example.data.QuestPeriod.DAILY } }
+    val weeklyQuests = remember { GameCatalog.quests.filter { it.period == com.example.data.QuestPeriod.WEEKLY } }
+    val dailyReady = dailyQuests.count { !save.claimedQuests.contains(it.id) && progressFor(it.id) >= it.target }
+    val weeklyReady = weeklyQuests.count { !save.claimedQuests.contains(it.id) && progressFor(it.id) >= it.target }
+    val shownQuests = if (tab == 0) dailyQuests else weeklyQuests
+
     PanelModalFrame(
-        title = "Misi Lembah Agung",
-        subtitle = "Selesaikan misi untuk Emas, XP, item langka, dan Kekuasaan",
+        title = "Misi Harian & Mingguan",
+        subtitle = "Selesaikan misi harian & mingguan untuk Emas, XP, item langka, dan Kekuasaan",
         icon = Icons.Filled.Assignment,
         gold = save.gold,
         onClose = onClose
     ) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(GameCatalog.quests, key = { it.id }) { q ->
-                val cur = progressFor(q.id).coerceAtMost(q.target)
-                val claimed = save.claimedQuests.contains(q.id)
-                val ready = !claimed && cur >= q.target
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = ForestCardSurface,
-                    border = BorderStroke(1.dp, if (ready) SovereignGold else if (claimed) MeadowEmerald.copy(alpha = 0.5f) else ForestBorder)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+        Column(modifier = Modifier.fillMaxSize()) {
+            PanelTabRow(
+                tabs = listOf(
+                    if (dailyReady > 0) "Misi Harian (${dailyQuests.size}) • $dailyReady!" else "Misi Harian (${dailyQuests.size})",
+                    if (weeklyReady > 0) "Misi Mingguan (${weeklyQuests.size}) • $weeklyReady!" else "Misi Mingguan (${weeklyQuests.size})"
+                ),
+                selectedIndex = tab,
+                onSelect = { tab = it }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(shownQuests, key = { it.id }) { q ->
+                    val cur = progressFor(q.id).coerceAtMost(q.target)
+                    val claimed = save.claimedQuests.contains(q.id)
+                    val ready = !claimed && cur >= q.target
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = ForestCardSurface,
+                        border = BorderStroke(
+                            if (ready) 1.6.dp else 1.dp,
+                            if (ready) SovereignGold else if (claimed) MeadowEmerald.copy(alpha = 0.5f) else ForestBorder
+                        )
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(q.title, style = MaterialTheme.typography.titleMedium, color = ParchmentText)
-                            Text(q.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f) },
-                                color = if (ready || claimed) MeadowEmerald else SovereignGold,
-                                trackColor = DeepForestBg,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.85f)
-                                    .height(7.dp)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            val itemText = q.itemReward?.let { " • +${it.second} ${GameCatalog.itemById[it.first]?.name}" } ?: ""
-                            Text(
-                                text = "Progres $cur/${q.target} • Hadiah: +${q.goldReward}G, +${q.powerBonus} Kekuasaan$itemText",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = SovereignGold
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        when {
-                            claimed -> {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald)
-                                    Text("Selesai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                            ready -> {
-                                Button(
-                                    onClick = { onClaimQuest(q.id) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(q.title, style = MaterialTheme.typography.titleMedium, color = ParchmentText, fontWeight = FontWeight.Bold)
+                                Text(q.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LinearProgressIndicator(
+                                    progress = { (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f) },
+                                    color = if (ready || claimed) MeadowEmerald else SovereignGold,
+                                    trackColor = DeepForestBg,
                                     modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("claim_quest_${q.id}")
-                                ) {
-                                    Text("Klaim", fontWeight = FontWeight.Bold)
-                                }
+                                        .fillMaxWidth(0.85f)
+                                        .height(7.dp)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                val itemText = q.itemReward?.let { " • +${it.second} ${GameCatalog.itemById[it.first]?.name}" } ?: ""
+                                Text(
+                                    text = "Progres $cur/${q.target} • Hadiah: +${q.goldReward}G, +${q.powerBonus} Kekuasaan$itemText",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SovereignGold
+                                )
                             }
-                            else -> {
-                                Text("$cur/${q.target}", color = MutedSageText, style = MaterialTheme.typography.labelLarge)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            when {
+                                claimed -> {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald)
+                                        Text("Selesai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                                ready -> {
+                                    Button(
+                                        onClick = { onClaimQuest(q.id) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("claim_quest_${q.id}")
+                                    ) {
+                                        Text("Klaim", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                else -> {
+                                    Text("$cur/${q.target}", color = MutedSageText, style = MaterialTheme.typography.labelLarge)
+                                }
                             }
                         }
                     }

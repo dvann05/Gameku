@@ -235,7 +235,7 @@ fun ActionButtonsCluster(
     }
 
     val actionLabel = when {
-        fishing.isWaitingForBite -> "Tunggu"
+        fishing.isWaitingForBite -> "Pancing"
         fishing.active -> "TARIK!"
         nearbyTarget != null -> nearbyTarget.actionVerb
         else -> "Aksi"
@@ -513,17 +513,11 @@ fun FishingMinigameOverlay(
                 }
             }
 
-            val waiting = fishing.isWaitingForBite
-            val waitSec = kotlin.math.ceil(fishing.waitRemainingSec.toDouble()).toInt().coerceAtLeast(1)
             Text(
-                text = if (waiting) {
-                    "Menunggu ikan menyambar... ($waitSec dtk)"
-                } else {
-                    "IKAN MENYAMBAR! Tekan TARIK saat garis di zona hijau!"
-                },
+                text = "IKAN MENYAMBAR! Tekan TARIK saat garis di zona hijau!",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (waiting) MutedSageText else MeadowEmerald,
-                fontWeight = if (waiting) FontWeight.Normal else FontWeight.Bold
+                color = MeadowEmerald,
+                fontWeight = FontWeight.Bold
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -540,33 +534,23 @@ fun FishingMinigameOverlay(
                     size = size,
                     cornerRadius = CornerRadius(12f, 12f)
                 )
-                if (waiting) {
-                    val progress = (1f - (fishing.waitRemainingSec / fishing.totalWaitSec.coerceAtLeast(1f))).coerceIn(0f, 1f)
-                    drawRoundRect(
-                        color = LakeTurquoise,
-                        topLeft = Offset(2f, 3f),
-                        size = Size((size.width - 4f) * progress, size.height - 6f),
-                        cornerRadius = CornerRadius(10f, 10f)
-                    )
-                } else {
-                    // Catch Zone (Green)
-                    val zStart = size.width * fishing.zoneStart
-                    val zWidth = size.width * fishing.zoneWidth
-                    drawRoundRect(
-                        color = MeadowEmerald,
-                        topLeft = Offset(zStart, 3f),
-                        size = Size(zWidth, size.height - 6f),
-                        cornerRadius = CornerRadius(10f, 10f)
-                    )
-                    // Moving Cursor (Gold)
-                    val cx = (size.width * fishing.cursorPos).coerceIn(6f, size.width - 6f)
-                    drawRoundRect(
-                        color = SovereignGold,
-                        topLeft = Offset(cx - 5f, 0f),
-                        size = Size(10f, size.height),
-                        cornerRadius = CornerRadius(5f, 5f)
-                    )
-                }
+                // Catch Zone (Green)
+                val zStart = size.width * fishing.zoneStart
+                val zWidth = size.width * fishing.zoneWidth
+                drawRoundRect(
+                    color = MeadowEmerald,
+                    topLeft = Offset(zStart, 3f),
+                    size = Size(zWidth, size.height - 6f),
+                    cornerRadius = CornerRadius(10f, 10f)
+                )
+                // Moving Cursor (Gold)
+                val cx = (size.width * fishing.cursorPos).coerceIn(6f, size.width - 6f)
+                drawRoundRect(
+                    color = SovereignGold,
+                    topLeft = Offset(cx - 5f, 0f),
+                    size = Size(10f, size.height),
+                    cornerRadius = CornerRadius(5f, 5f)
+                )
             }
         }
     }

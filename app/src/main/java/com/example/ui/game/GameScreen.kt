@@ -289,12 +289,12 @@ fun GameScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
-                                // Combat HP Bar
+                                // 1. HP Bar (Merah — hanya diisi Potion HP!)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Filled.Favorite, contentDescription = "HP", tint = CrimsonAlert, modifier = Modifier.size(11.dp))
+                                    Text("HP", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert, fontWeight = FontWeight.Bold)
                                     LinearProgressIndicator(
                                         progress = {
                                             if (state.maxPlayerHp <= 0) 1f
@@ -309,21 +309,41 @@ fun GameScreen(
                                     Text("${state.playerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
-                                // Energy Bar
+                                // 2. MP Bar (Biru — berkurang saat pakai Skill)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Filled.Bolt, contentDescription = "Energi", tint = MeadowEmerald, modifier = Modifier.size(11.dp))
+                                    Text("MP", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
                                     LinearProgressIndicator(
-                                        progress = { (state.save.energy / 100f).coerceIn(0f, 1f) },
-                                        color = if (state.save.energy > 25) MeadowEmerald else CrimsonAlert,
+                                        progress = {
+                                            if (state.maxPlayerMp <= 0) 1f
+                                            else (state.playerMp.toFloat() / state.maxPlayerMp.toFloat()).coerceIn(0f, 1f)
+                                        },
+                                        color = Color(0xFF29B6F6),
                                         trackColor = ForestPanelSurface,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(5.dp)
                                     )
-                                    Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                    Text("${state.playerMp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                // 3. STA Bar (Kuning — Tenaga untuk aksi, diisi lewat Makan)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("STA", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD49300), fontWeight = FontWeight.Bold)
+                                    LinearProgressIndicator(
+                                        progress = { (state.save.energy / 100f).coerceIn(0f, 1f) },
+                                        color = if (state.save.energy > 20) Color(0xFFF5B700) else CrimsonAlert,
+                                        trackColor = ForestPanelSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(5.dp)
+                                    )
+                                    Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
                                 }
                             }
 
@@ -455,6 +475,36 @@ fun GameScreen(
                             }
                         }
 
+                        if (state.activeCooking.isNotEmpty()) {
+                            val soonest = state.activeCooking.minByOrNull { it.finishAtMs }
+                            if (soonest != null) {
+                                val remSec = ((soonest.finishAtMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                                val m = remSec / 60L
+                                val s = remSec % 60L
+                                val cTime = "$m:${s.toString().padStart(2, '0')}"
+                                Surface(
+                                    onClick = { viewModel.openPanel(ActivePanel.INVENTORY) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = DeepForestBg.copy(alpha = 0.90f),
+                                    border = BorderStroke(1.2.dp, MeadowEmerald)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Masak (${state.activeCooking.size}) $cTime",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MeadowEmerald,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         if (myParty != null) {
                             Surface(
                                 onClick = { viewModel.openPanel(ActivePanel.PARTY) },
@@ -577,9 +627,9 @@ fun GameScreen(
                 }
             }
 
-            // Bottom-Center: Interactive Fishing Minigame Bar OR Live Raid Boss HP Bar
+            // Bottom-Center: Interactive Fishing Minigame Bar (ONLY when fish bites — hidden while waiting!)
             AnimatedVisibility(
-                visible = state.fishing.active,
+                visible = state.fishing.active && !state.fishing.isWaitingForBite,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
@@ -641,6 +691,7 @@ fun GameScreen(
                 save = state.save,
                 heldItemId = state.heldItemId,
                 equippedWeaponId = state.equippedWeaponId,
+                activeCooking = state.activeCooking,
                 onSelectItem = viewModel::selectItemFromBag,
                 onDiscardItem = viewModel::discardItem,
                 onEatItem = viewModel::eatItem,

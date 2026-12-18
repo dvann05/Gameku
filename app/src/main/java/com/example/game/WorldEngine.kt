@@ -290,36 +290,87 @@ object WorldLayout {
     )
 
     fun createInitialNodes(): List<ResourceNode> = listOf(
-        // Forest (North-West) — Higher HP scaled by tree tier (auto-chop supported!)
-        ResourceNode("t1", ResourceNodeKind.PINE_TREE, 195f, 185f, 8, 8),
-        ResourceNode("t2", ResourceNodeKind.PINE_TREE, 325f, 155f, 8, 8),
-        ResourceNode("t3", ResourceNodeKind.OAK_TREE, 470f, 200f, 12, 12),
-        ResourceNode("t4", ResourceNodeKind.PINE_TREE, 215f, 315f, 8, 8),
-        ResourceNode("t5", ResourceNodeKind.OAK_TREE, 375f, 295f, 12, 12),
-        ResourceNode("t6", ResourceNodeKind.IRONWOOD_TREE, 555f, 290f, 16, 16),
-        ResourceNode("t7", ResourceNodeKind.PINE_TREE, 170f, 435f, 8, 8),
-        ResourceNode("t8", ResourceNodeKind.IRONWOOD_TREE, 580f, 155f, 16, 16),
-        ResourceNode("t9", ResourceNodeKind.OAK_TREE, 710f, 190f, 12, 12),
+        // 1. Hutan Rimba (North-West — tersebar alami)
+        ResourceNode("t1", ResourceNodeKind.PINE_TREE, 165f, 165f, 8, 8),
+        ResourceNode("t2", ResourceNodeKind.PINE_TREE, 340f, 145f, 8, 8),
+        ResourceNode("t3", ResourceNodeKind.OAK_TREE, 520f, 175f, 12, 12),
+        ResourceNode("t4", ResourceNodeKind.PINE_TREE, 195f, 325f, 8, 8),
+        ResourceNode("t5", ResourceNodeKind.OAK_TREE, 410f, 295f, 12, 12),
+        ResourceNode("t6", ResourceNodeKind.IRONWOOD_TREE, 610f, 265f, 16, 16),
+        ResourceNode("t7", ResourceNodeKind.PINE_TREE, 145f, 460f, 8, 8),
+        ResourceNode("t8", ResourceNodeKind.IRONWOOD_TREE, 695f, 155f, 16, 16),
+        ResourceNode("t9", ResourceNodeKind.OAK_TREE, 765f, 250f, 12, 12),
+        // 2. Pinggiran Barat & Selatan Ladang/Peternakan
+        ResourceNode("t10", ResourceNodeKind.PINE_TREE, 130f, 640f, 8, 8),
+        ResourceNode("t11", ResourceNodeKind.OAK_TREE, 140f, 845f, 12, 12),
+        ResourceNode("t12", ResourceNodeKind.PINE_TREE, 145f, 1080f, 8, 8),
+        ResourceNode("t13", ResourceNodeKind.OAK_TREE, 180f, 1345f, 12, 12),
+        ResourceNode("t14", ResourceNodeKind.PINE_TREE, 465f, 1365f, 8, 8),
+        ResourceNode("t15", ResourceNodeKind.OAK_TREE, 865f, 1310f, 12, 12),
+        ResourceNode("t16", ResourceNodeKind.PINE_TREE, 1185f, 1295f, 8, 8),
+        ResourceNode("t17", ResourceNodeKind.OAK_TREE, 1445f, 1315f, 12, 12),
+        // 3. Perbukitan Utara & Sekitar Danau
+        ResourceNode("t18", ResourceNodeKind.PINE_TREE, 865f, 150f, 8, 8),
+        ResourceNode("t19", ResourceNodeKind.OAK_TREE, 1245f, 155f, 12, 12),
+        ResourceNode("t20", ResourceNodeKind.PINE_TREE, 1365f, 440f, 8, 8),
+        ResourceNode("t21", ResourceNodeKind.OAK_TREE, 1685f, 645f, 12, 12),
+        ResourceNode("t22", ResourceNodeKind.PINE_TREE, 1985f, 675f, 8, 8),
+        ResourceNode("t23", ResourceNodeKind.OAK_TREE, 2195f, 945f, 12, 12),
+        // 4. Rimba Goblin (Timur — tersebar luas di zona buruan)
+        ResourceNode("ft1", ResourceNodeKind.IRONWOOD_TREE, 2340f, 220f, 16, 16),
+        ResourceNode("ft2", ResourceNodeKind.OAK_TREE, 2610f, 195f, 12, 12),
+        ResourceNode("ft3", ResourceNodeKind.PINE_TREE, 2940f, 240f, 8, 8),
+        ResourceNode("ft4", ResourceNodeKind.IRONWOOD_TREE, 3260f, 250f, 16, 16),
+        ResourceNode("ft5", ResourceNodeKind.OAK_TREE, 2320f, 640f, 12, 12),
+        ResourceNode("ft6", ResourceNodeKind.PINE_TREE, 2720f, 540f, 8, 8),
+        ResourceNode("ft7", ResourceNodeKind.IRONWOOD_TREE, 3140f, 695f, 16, 16),
+        ResourceNode("ft8", ResourceNodeKind.OAK_TREE, 3410f, 780f, 12, 12),
+        ResourceNode("ft9", ResourceNodeKind.IRONWOOD_TREE, 2650f, 1060f, 16, 16),
+        ResourceNode("ft10", ResourceNodeKind.OAK_TREE, 3160f, 1110f, 12, 12),
+        // 5. Selatan (Reruntuhan Golem & Pinggir Kawah Naga)
+        ResourceNode("ft11", ResourceNodeKind.OAK_TREE, 290f, 1850f, 12, 12),
+        ResourceNode("ft12", ResourceNodeKind.IRONWOOD_TREE, 940f, 1880f, 16, 16),
+        ResourceNode("ft13", ResourceNodeKind.OAK_TREE, 1660f, 1680f, 12, 12),
+        ResourceNode("ft14", ResourceNodeKind.IRONWOOD_TREE, 2140f, 1980f, 16, 16),
 
-        // Crystal Quarry (North-East Valley) — Higher HP scaled by ore tier (auto-mine supported!)
-        ResourceNode("m1", ResourceNodeKind.STONE_ROCK, 1485f, 205f, 8, 8),
-        ResourceNode("m2", ResourceNodeKind.STONE_ROCK, 1630f, 175f, 8, 8),
-        ResourceNode("m3", ResourceNodeKind.IRON_VEIN, 1795f, 210f, 12, 12),
-        ResourceNode("m4", ResourceNodeKind.STONE_ROCK, 1530f, 345f, 8, 8),
-        ResourceNode("m5", ResourceNodeKind.IRON_VEIN, 1690f, 325f, 12, 12),
-        ResourceNode("m6", ResourceNodeKind.GOLD_VEIN, 1860f, 340f, 16, 16),
-        ResourceNode("m7", ResourceNodeKind.GOLD_VEIN, 1980f, 230f, 16, 16),
-        ResourceNode("m8", ResourceNodeKind.CRYSTAL_VEIN, 1975f, 405f, 22, 22),
-        ResourceNode("m9", ResourceNodeKind.CRYSTAL_VEIN, 1780f, 475f, 22, 22),
-
-        // Expanded Frontier Rich Nodes (Rimba Goblin & Reruntuhan Golem)
-        ResourceNode("ft1", ResourceNodeKind.IRONWOOD_TREE, 2380f, 240f, 16, 16),
-        ResourceNode("ft2", ResourceNodeKind.IRONWOOD_TREE, 3180f, 290f, 16, 16),
-        ResourceNode("ft3", ResourceNodeKind.OAK_TREE, 3360f, 760f, 12, 12),
-        ResourceNode("fm1", ResourceNodeKind.GOLD_VEIN, 360f, 1650f, 16, 16),
-        ResourceNode("fm2", ResourceNodeKind.CRYSTAL_VEIN, 450f, 2140f, 22, 22),
-        ResourceNode("fm3", ResourceNodeKind.GOLD_VEIN, 1520f, 2180f, 16, 16),
-        ResourceNode("fm4", ResourceNodeKind.CRYSTAL_VEIN, 2260f, 2180f, 22, 22)
+        // === BATU & URAT TAMBANG (Tersebar luas di Utara, Timur, Selatan & Kawah) ===
+        // 1. Tebing Kristal (North-East)
+        ResourceNode("m1", ResourceNodeKind.STONE_ROCK, 1465f, 195f, 8, 8),
+        ResourceNode("m2", ResourceNodeKind.STONE_ROCK, 1615f, 165f, 8, 8),
+        ResourceNode("m3", ResourceNodeKind.IRON_VEIN, 1920f, 180f, 12, 12),
+        ResourceNode("m4", ResourceNodeKind.STONE_ROCK, 1525f, 345f, 8, 8),
+        ResourceNode("m5", ResourceNodeKind.IRON_VEIN, 1715f, 330f, 12, 12),
+        ResourceNode("m6", ResourceNodeKind.GOLD_VEIN, 1945f, 320f, 16, 16),
+        ResourceNode("m7", ResourceNodeKind.GOLD_VEIN, 2120f, 225f, 16, 16),
+        ResourceNode("m8", ResourceNodeKind.CRYSTAL_VEIN, 2065f, 435f, 22, 22),
+        ResourceNode("m9", ResourceNodeKind.CRYSTAL_VEIN, 1795f, 485f, 22, 22),
+        // 2. Batu Tersebar di Pinggiran Barat & Utara Hutan
+        ResourceNode("m10", ResourceNodeKind.STONE_ROCK, 280f, 430f, 8, 8),
+        ResourceNode("m11", ResourceNodeKind.IRON_VEIN, 515f, 385f, 12, 12),
+        ResourceNode("m12", ResourceNodeKind.STONE_ROCK, 140f, 1220f, 8, 8),
+        ResourceNode("m13", ResourceNodeKind.IRON_VEIN, 690f, 1340f, 12, 12),
+        ResourceNode("m14", ResourceNodeKind.STONE_ROCK, 1310f, 1245f, 8, 8),
+        ResourceNode("m15", ResourceNodeKind.IRON_VEIN, 1640f, 1365f, 12, 12),
+        // 3. Rimba Goblin (Timur — batu, besi, emas tersebar)
+        ResourceNode("fm1", ResourceNodeKind.STONE_ROCK, 2265f, 415f, 8, 8),
+        ResourceNode("fm2", ResourceNodeKind.IRON_VEIN, 2540f, 365f, 12, 12),
+        ResourceNode("fm3", ResourceNodeKind.GOLD_VEIN, 2890f, 380f, 16, 16),
+        ResourceNode("fm4", ResourceNodeKind.IRON_VEIN, 3370f, 440f, 12, 12),
+        ResourceNode("fm5", ResourceNodeKind.GOLD_VEIN, 2460f, 945f, 16, 16),
+        ResourceNode("fm6", ResourceNodeKind.CRYSTAL_VEIN, 3420f, 1060f, 22, 22),
+        // 4. Reruntuhan Golem (South-West — kaya besi, emas, kristal)
+        ResourceNode("fm7", ResourceNodeKind.STONE_ROCK, 240f, 1580f, 8, 8),
+        ResourceNode("fm8", ResourceNodeKind.GOLD_VEIN, 410f, 1670f, 16, 16),
+        ResourceNode("fm9", ResourceNodeKind.IRON_VEIN, 860f, 1560f, 12, 12),
+        ResourceNode("fm10", ResourceNodeKind.CRYSTAL_VEIN, 450f, 2140f, 22, 22),
+        ResourceNode("fm11", ResourceNodeKind.GOLD_VEIN, 1020f, 2190f, 16, 16),
+        ResourceNode("fm12", ResourceNodeKind.GOLD_VEIN, 1520f, 2160f, 16, 16),
+        ResourceNode("fm13", ResourceNodeKind.CRYSTAL_VEIN, 1790f, 1940f, 22, 22),
+        // 5. Kawah Naga Outskirts (South-East — urat emas & kristal langka)
+        ResourceNode("fm14", ResourceNodeKind.CRYSTAL_VEIN, 2260f, 2180f, 22, 22),
+        ResourceNode("fm15", ResourceNodeKind.GOLD_VEIN, 2420f, 1410f, 16, 16),
+        ResourceNode("fm16", ResourceNodeKind.CRYSTAL_VEIN, 3390f, 1650f, 22, 22),
+        ResourceNode("fm17", ResourceNodeKind.GOLD_VEIN, 3360f, 2220f, 16, 16)
     )
 
     fun createInitialMonsters(): List<WorldMonster> {

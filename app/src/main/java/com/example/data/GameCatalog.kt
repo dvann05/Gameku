@@ -75,7 +75,8 @@ data class CraftRecipe(
     val outputItemId: String,
     val outputQty: Int,
     val ingredients: Map<String, Int>,
-    val xpReward: Int
+    val xpReward: Int,
+    val cookSeconds: Int = 120
 )
 
 data class FoodBuffDef(
@@ -86,6 +87,38 @@ data class FoodBuffDef(
     val durationSec: Int = 180
 )
 
+enum class WeaponQuality(val label: String, val colorHex: Long) {
+    BIASA("Biasa", 0xFF8E9AA3),
+    LANGKA("Langka", 0xFF3BB8D8),
+    EPIK("Epik", 0xFFA77BFF),
+    LEGENDARIS("Legendaris", 0xFFF2C14E),
+    MITOLOGI("Mitologi", 0xFFFF5252)
+}
+
+enum class WeaponEffectType(val label: String, val procText: String, val fxColorHex: Long) {
+    CRIT_EDGE("Tebasan Kritis", "KRIT TAJAM!", 0xFFFFE082),
+    WIND_SWIFT("Angin Cepat", "ANGIN!", 0xFFB2EBF2),
+    FIRE_BURN("Api Membara", "BAKAR!", 0xFFFF7043),
+    FROST_CHILL("Beku Abadi", "BEKU!", 0xFF4FC3F7),
+    LIGHTNING_STRIKE("Sambar Petir", "PETIR!", 0xFFFFD740),
+    VENOM_BITE("Bisa Racun", "RACUN!", 0xFF76FF03),
+    AETHER_SLAYER("Penghancur Bos", "AETHER!", 0xFFE040FB)
+}
+
+data class WeaponEffectDef(
+    val quality: WeaponQuality,
+    val effectType: WeaponEffectType,
+    val critBonus: Float = 0f,
+    val bonusDamagePercent: Int = 0,
+    val bossBonusPercent: Int = 0,
+    val summary: String
+)
+
+enum class QuestPeriod(val label: String) {
+    DAILY("Harian"),
+    WEEKLY("Mingguan")
+}
+
 data class QuestDef(
     val id: String,
     val title: String,
@@ -95,7 +128,8 @@ data class QuestDef(
     val goldReward: Int,
     val xpReward: Int,
     val powerBonus: Int,
-    val itemReward: Pair<String, Int>? = null
+    val itemReward: Pair<String, Int>? = null,
+    val period: QuestPeriod = QuestPeriod.DAILY
 )
 
 data class NpcDef(
@@ -121,39 +155,39 @@ object GameCatalog {
         GameItemDef("gold_ore", "Bijih Emas", ItemCategory.RESOURCE, 48, null, 0, 8, 0xFFF2C14E, "Logam mulia dari tebing tambang."),
         GameItemDef("crystal", "Kristal Aether", ItemCategory.RESOURCE, 95, null, 0, 16, 0xFFA77BFF, "Permata magis untuk Istana Agung."),
 
-        // Seeds (32 Unlimited Varieties — Minimal 1 Menit mulai Gandum, skala sesuai harga!)
-        GameItemDef("wheat_seed", "Benih Gandum", ItemCategory.SEED, 4, 10, 0, 0, 0xFFE5C463, "Stok ∞ • Tumbuh 1 mnt (60 dtk)."),
-        GameItemDef("carrot_seed", "Benih Wortel", ItemCategory.SEED, 8, 20, 0, 0, 0xFFF08B3E, "Stok ∞ • Tumbuh 1,5 mnt (95 dtk)."),
-        GameItemDef("potato_seed", "Benih Kentang", ItemCategory.SEED, 7, 18, 0, 0, 0xFFC99D66, "Stok ∞ • Tumbuh 1,5 mnt (90 dtk)."),
-        GameItemDef("cabbage_seed", "Benih Kubis", ItemCategory.SEED, 9, 24, 0, 0, 0xFF66BB6A, "Stok ∞ • Tumbuh 1,8 mnt (110 dtk)."),
-        GameItemDef("tomato_seed", "Benih Tomat", ItemCategory.SEED, 10, 26, 0, 0, 0xFFE53935, "Stok ∞ • Tumbuh 2 mnt (120 dtk)."),
-        GameItemDef("pumpkin_seed", "Benih Labu Emas", ItemCategory.SEED, 18, 45, 0, 0, 0xFFE8A52C, "Stok ∞ • Tumbuh 3,2 mnt (195 dtk)."),
-        GameItemDef("corn_seed", "Benih Jagung", ItemCategory.SEED, 11, 28, 0, 0, 0xFFFDD835, "Stok ∞ • Tumbuh 2,2 mnt (130 dtk)."),
-        GameItemDef("chili_seed", "Benih Cabai Merah", ItemCategory.SEED, 12, 30, 0, 0, 0xFFD84315, "Stok ∞ • Tumbuh 2,4 mnt (145 dtk)."),
-        GameItemDef("eggplant_seed", "Benih Terong Ungu", ItemCategory.SEED, 13, 32, 0, 0, 0xFF8E24AA, "Stok ∞ • Tumbuh 2,5 mnt (150 dtk)."),
-        GameItemDef("onion_seed", "Benih Bawang Merah", ItemCategory.SEED, 9, 22, 0, 0, 0xFFAB47BC, "Stok ∞ • Tumbuh 1,7 mnt (105 dtk)."),
-        GameItemDef("garlic_seed", "Benih Bawang Putih", ItemCategory.SEED, 10, 25, 0, 0, 0xFFE0D7C6, "Stok ∞ • Tumbuh 1,9 mnt (115 dtk)."),
-        GameItemDef("radish_seed", "Benih Lobak", ItemCategory.SEED, 8, 20, 0, 0, 0xFFEC407A, "Stok ∞ • Tumbuh 1,6 mnt (95 dtk)."),
-        GameItemDef("lettuce_seed", "Benih Selada", ItemCategory.SEED, 7, 16, 0, 0, 0xFF81C784, "Stok ∞ • Tumbuh 1,3 mnt (80 dtk)."),
-        GameItemDef("cucumber_seed", "Benih Timun", ItemCategory.SEED, 9, 22, 0, 0, 0xFF43A047, "Stok ∞ • Tumbuh 1,7 mnt (105 dtk)."),
-        GameItemDef("broccoli_seed", "Benih Brokoli", ItemCategory.SEED, 14, 34, 0, 0, 0xFF2E7D32, "Stok ∞ • Tumbuh 2,7 mnt (160 dtk)."),
-        GameItemDef("mushroom_seed", "Bibit Jamur Hutan", ItemCategory.SEED, 16, 40, 0, 0, 0xFFA1887F, "Stok ∞ • Tumbuh 3 mnt (180 dtk)."),
-        GameItemDef("strawberry_seed", "Benih Stroberi", ItemCategory.SEED, 15, 38, 0, 0, 0xFFE91E63, "Stok ∞ • Tumbuh 2,9 mnt (175 dtk)."),
-        GameItemDef("watermelon_seed", "Benih Semangka", ItemCategory.SEED, 22, 55, 0, 0, 0xFF388E3C, "Stok ∞ • Tumbuh 4 mnt (240 dtk)."),
-        GameItemDef("melon_seed", "Benih Melon", ItemCategory.SEED, 20, 50, 0, 0, 0xFF9CCC65, "Stok ∞ • Tumbuh 3,7 mnt (220 dtk)."),
-        GameItemDef("pineapple_seed", "Benih Nanas", ItemCategory.SEED, 24, 60, 0, 0, 0xFFFFB300, "Stok ∞ • Tumbuh 4,3 mnt (260 dtk)."),
-        GameItemDef("apple_seed", "Bibit Apel Merah", ItemCategory.SEED, 18, 46, 0, 0, 0xFFD32F2F, "Stok ∞ • Tumbuh 3,3 mnt (200 dtk)."),
-        GameItemDef("orange_seed", "Bibit Jeruk Manis", ItemCategory.SEED, 17, 44, 0, 0, 0xFFFB8C00, "Stok ∞ • Tumbuh 3,2 mnt (195 dtk)."),
-        GameItemDef("grape_seed", "Bibit Anggur Ungu", ItemCategory.SEED, 26, 65, 0, 0, 0xFF7B1FA2, "Stok ∞ • Tumbuh 4,7 mnt (280 dtk)."),
-        GameItemDef("cherry_seed", "Bibit Ceri", ItemCategory.SEED, 21, 52, 0, 0, 0xFFC2185B, "Stok ∞ • Tumbuh 3,8 mnt (230 dtk)."),
-        GameItemDef("banana_seed", "Bibit Pisang Emas", ItemCategory.SEED, 16, 42, 0, 0, 0xFFFBC02D, "Stok ∞ • Tumbuh 3,1 mnt (185 dtk)."),
-        GameItemDef("mango_seed", "Bibit Mangga Harum", ItemCategory.SEED, 22, 56, 0, 0, 0xFFFF7043, "Stok ∞ • Tumbuh 4,1 mnt (245 dtk)."),
-        GameItemDef("peach_seed", "Bibit Persik", ItemCategory.SEED, 23, 58, 0, 0, 0xFFFF8A80, "Stok ∞ • Tumbuh 4,2 mnt (250 dtk)."),
-        GameItemDef("pear_seed", "Bibit Pir Hijau", ItemCategory.SEED, 19, 48, 0, 0, 0xFFAED581, "Stok ∞ • Tumbuh 3,5 mnt (210 dtk)."),
-        GameItemDef("blueberry_seed", "Bibit Bluberi", ItemCategory.SEED, 25, 62, 0, 0, 0xFF3949AB, "Stok ∞ • Tumbuh 4,5 mnt (270 dtk)."),
-        GameItemDef("lemon_seed", "Bibit Lemon Segar", ItemCategory.SEED, 16, 40, 0, 0, 0xFFFFEE58, "Stok ∞ • Tumbuh 3 mnt (180 dtk)."),
-        GameItemDef("coconut_seed", "Bibit Kelapa Tropis", ItemCategory.SEED, 28, 70, 0, 0, 0xFF8D6E63, "Stok ∞ • Tumbuh 5 mnt (300 dtk)."),
-        GameItemDef("starfruit_seed", "Benih Buah Bintang Emas", ItemCategory.SEED, 65, 160, 0, 0, 0xFFFFD54F, "Stok ∞ • Buah legendaris (8 mnt / 480 dtk)."),
+        // Seeds (32 Unlimited Varieties — Gandum 1 mnt tercepat, x2.5 per tingkat kualitas!)
+        GameItemDef("wheat_seed", "Benih Gandum", ItemCategory.SEED, 4, 10, 0, 0, 0xFFE5C463, "Stok ∞ • Biasa • Tumbuh 1 mnt."),
+        GameItemDef("lettuce_seed", "Benih Selada", ItemCategory.SEED, 7, 16, 0, 0, 0xFF81C784, "Stok ∞ • Biasa • Tumbuh 1 mnt 15 dtk."),
+        GameItemDef("potato_seed", "Benih Kentang", ItemCategory.SEED, 7, 18, 0, 0, 0xFFC99D66, "Stok ∞ • Biasa • Tumbuh 1 mnt 30 dtk."),
+        GameItemDef("radish_seed", "Benih Lobak", ItemCategory.SEED, 8, 20, 0, 0, 0xFFEC407A, "Stok ∞ • Biasa • Tumbuh 1 mnt 40 dtk."),
+        GameItemDef("carrot_seed", "Benih Wortel", ItemCategory.SEED, 8, 20, 0, 0, 0xFFF08B3E, "Stok ∞ • Biasa • Tumbuh 1 mnt 50 dtk."),
+        GameItemDef("onion_seed", "Benih Bawang Merah", ItemCategory.SEED, 9, 22, 0, 0, 0xFFAB47BC, "Stok ∞ • Biasa • Tumbuh 2 mnt."),
+        GameItemDef("cucumber_seed", "Benih Timun", ItemCategory.SEED, 9, 22, 0, 0, 0xFF43A047, "Stok ∞ • Biasa • Tumbuh 2 mnt 10 dtk."),
+        GameItemDef("cabbage_seed", "Benih Kubis", ItemCategory.SEED, 9, 24, 0, 0, 0xFF66BB6A, "Stok ∞ • Segar (2.5x) • Tumbuh 2 mnt 30 dtk."),
+        GameItemDef("garlic_seed", "Benih Bawang Putih", ItemCategory.SEED, 10, 25, 0, 0, 0xFFE0D7C6, "Stok ∞ • Segar • Tumbuh 2 mnt 45 dtk."),
+        GameItemDef("tomato_seed", "Benih Tomat", ItemCategory.SEED, 10, 26, 0, 0, 0xFFE53935, "Stok ∞ • Segar • Tumbuh 3 mnt."),
+        GameItemDef("corn_seed", "Benih Jagung", ItemCategory.SEED, 11, 28, 0, 0, 0xFFFDD835, "Stok ∞ • Segar • Tumbuh 3 mnt 20 dtk."),
+        GameItemDef("chili_seed", "Benih Cabai Merah", ItemCategory.SEED, 12, 30, 0, 0, 0xFFD84315, "Stok ∞ • Segar • Tumbuh 3 mnt 45 dtk."),
+        GameItemDef("eggplant_seed", "Benih Terong Ungu", ItemCategory.SEED, 13, 32, 0, 0, 0xFF8E24AA, "Stok ∞ • Segar • Tumbuh 4 mnt 10 dtk."),
+        GameItemDef("broccoli_seed", "Benih Brokoli", ItemCategory.SEED, 14, 34, 0, 0, 0xFF2E7D32, "Stok ∞ • Segar • Tumbuh 4 mnt 35 dtk."),
+        GameItemDef("mushroom_seed", "Bibit Jamur Hutan", ItemCategory.SEED, 16, 40, 0, 0, 0xFFA1887F, "Stok ∞ • Segar • Tumbuh 5 mnt."),
+        GameItemDef("strawberry_seed", "Benih Stroberi", ItemCategory.SEED, 15, 38, 0, 0, 0xFFE91E63, "Stok ∞ • Pilihan (2.5x) • Tumbuh 6 mnt 15 dtk."),
+        GameItemDef("lemon_seed", "Bibit Lemon Segar", ItemCategory.SEED, 16, 40, 0, 0, 0xFFFFEE58, "Stok ∞ • Pilihan • Tumbuh 6 mnt 40 dtk."),
+        GameItemDef("banana_seed", "Bibit Pisang Emas", ItemCategory.SEED, 16, 42, 0, 0, 0xFFFBC02D, "Stok ∞ • Pilihan • Tumbuh 7 mnt."),
+        GameItemDef("orange_seed", "Bibit Jeruk Manis", ItemCategory.SEED, 17, 44, 0, 0, 0xFFFB8C00, "Stok ∞ • Pilihan • Tumbuh 7 mnt 30 dtk."),
+        GameItemDef("pumpkin_seed", "Benih Labu Emas", ItemCategory.SEED, 18, 45, 0, 0, 0xFFE8A52C, "Stok ∞ • Pilihan • Tumbuh 8 mnt."),
+        GameItemDef("apple_seed", "Bibit Apel Merah", ItemCategory.SEED, 18, 46, 0, 0, 0xFFD32F2F, "Stok ∞ • Pilihan • Tumbuh 8 mnt 30 dtk."),
+        GameItemDef("pear_seed", "Bibit Pir Hijau", ItemCategory.SEED, 19, 48, 0, 0, 0xFFAED581, "Stok ∞ • Pilihan • Tumbuh 9 mnt."),
+        GameItemDef("melon_seed", "Benih Melon", ItemCategory.SEED, 20, 50, 0, 0, 0xFF9CCC65, "Stok ∞ • Pilihan • Tumbuh 10 mnt."),
+        GameItemDef("cherry_seed", "Bibit Ceri", ItemCategory.SEED, 21, 52, 0, 0, 0xFFC2185B, "Stok ∞ • Pilihan • Tumbuh 11 mnt."),
+        GameItemDef("watermelon_seed", "Benih Semangka", ItemCategory.SEED, 22, 55, 0, 0, 0xFF388E3C, "Stok ∞ • Premium (2.5x) • Tumbuh 15 mnt 38 dtk."),
+        GameItemDef("mango_seed", "Bibit Mangga Harum", ItemCategory.SEED, 22, 56, 0, 0, 0xFFFF7043, "Stok ∞ • Premium • Tumbuh 17 mnt."),
+        GameItemDef("peach_seed", "Bibit Persik", ItemCategory.SEED, 23, 58, 0, 0, 0xFFFF8A80, "Stok ∞ • Premium • Tumbuh 18 mnt 30 dtk."),
+        GameItemDef("pineapple_seed", "Benih Nanas", ItemCategory.SEED, 24, 60, 0, 0, 0xFFFFB300, "Stok ∞ • Premium • Tumbuh 20 mnt."),
+        GameItemDef("blueberry_seed", "Bibit Bluberi", ItemCategory.SEED, 25, 62, 0, 0, 0xFF3949AB, "Stok ∞ • Premium • Tumbuh 22 mnt."),
+        GameItemDef("grape_seed", "Bibit Anggur Ungu", ItemCategory.SEED, 26, 65, 0, 0, 0xFF7B1FA2, "Stok ∞ • Premium • Tumbuh 23 mnt 30 dtk."),
+        GameItemDef("coconut_seed", "Bibit Kelapa Tropis", ItemCategory.SEED, 28, 70, 0, 0, 0xFF8D6E63, "Stok ∞ • Premium • Tumbuh 25 mnt."),
+        GameItemDef("starfruit_seed", "Benih Buah Bintang Emas", ItemCategory.SEED, 65, 160, 0, 0, 0xFFFFD54F, "Stok ∞ • Legendaris (2.5x) • Tumbuh 39 mnt 5 dtk."),
 
         // Crops (32 Matching Harvests)
         GameItemDef("wheat", "Gandum Emas", ItemCategory.CROP, 20, null, 12, 1, 0xFFE8C85A, "Dapat dijual atau dimasak menjadi Roti."),
@@ -189,37 +223,37 @@ object GameCatalog {
         GameItemDef("coconut", "Kelapa Tropis", ItemCategory.CROP, 150, null, 55, 9, 0xFF8D6E63, "Air kelapa memulihkan stamina besar."),
         GameItemDef("starfruit", "Buah Bintang Emas", ItemCategory.CROP, 380, null, 100, 28, 0xFFFFD54F, "Buah legendaris berkilau! Memulihkan 100% Energi & bernilai sangat tinggi."),
 
-        // Weapons / Swords (30 Unlimited Legendary & Elemental Swords!)
-        GameItemDef("sword_01", "Pedang Kayu Latihan", ItemCategory.WEAPON, 18, 40, 0, 12, 0xFFB07846, "Stok ∞ • +12 Kekuasaan & Serangan."),
-        GameItemDef("sword_02", "Belati Besi Tua", ItemCategory.WEAPON, 30, 70, 0, 18, 0xFF8E9AA3, "Stok ∞ • +18 Kekuasaan & Serangan."),
-        GameItemDef("sword_03", "Pedang Tembaga", ItemCategory.WEAPON, 45, 110, 0, 26, 0xFFD97A42, "Stok ∞ • +26 Kekuasaan & Serangan."),
-        GameItemDef("sword_04", "Pedang Perunggu", ItemCategory.WEAPON, 65, 160, 0, 36, 0xFFD49E48, "Stok ∞ • +36 Kekuasaan & Serangan."),
-        GameItemDef("sword_05", "Pedang Baja Desa", ItemCategory.WEAPON, 90, 220, 0, 48, 0xFF9EB0BF, "Stok ∞ • +48 Kekuasaan & Serangan."),
-        GameItemDef("sword_06", "Pedang Ksatria Perak", ItemCategory.WEAPON, 120, 300, 0, 62, 0xFFC8D6E5, "Stok ∞ • +62 Kekuasaan & Serangan."),
-        GameItemDef("sword_07", "Golok Lengkung Angin", ItemCategory.WEAPON, 150, 380, 0, 78, 0xFFB8C9D9, "Stok ∞ • +78 Kekuasaan & Serangan."),
-        GameItemDef("sword_08", "Pedang Safir Biru", ItemCategory.WEAPON, 190, 480, 0, 96, 0xFF4FC3F7, "Stok ∞ • +96 Kekuasaan & Serangan."),
-        GameItemDef("sword_09", "Pedang Daun Rimba", ItemCategory.WEAPON, 230, 580, 0, 115, 0xFF66BB6A, "Stok ∞ • +115 Kekuasaan & Serangan."),
-        GameItemDef("sword_10", "Pedang Bangsawan Emas", ItemCategory.WEAPON, 280, 700, 0, 138, 0xFFF2C14E, "Stok ∞ • +138 Kekuasaan & Serangan."),
-        GameItemDef("sword_11", "Pedang Rune Zamrud", ItemCategory.WEAPON, 340, 850, 0, 165, 0xFF3CCB7F, "Stok ∞ • +165 Kekuasaan & Serangan."),
-        GameItemDef("sword_12", "Pedang Kristal Aether", ItemCategory.WEAPON, 410, 1020, 0, 195, 0xFF40C4FF, "Stok ∞ • +195 Kekuasaan & Serangan."),
-        GameItemDef("sword_13", "Pedang Magma Kawah", ItemCategory.WEAPON, 490, 1220, 0, 230, 0xFFFF5722, "Stok ∞ • +230 Kekuasaan & Serangan."),
-        GameItemDef("sword_14", "Pedang Es Abadi", ItemCategory.WEAPON, 570, 1420, 0, 265, 0xFF80DEEA, "Stok ∞ • +265 Kekuasaan & Serangan."),
-        GameItemDef("sword_15", "Pedang Halilintar", ItemCategory.WEAPON, 660, 1650, 0, 305, 0xFF448AFF, "Stok ∞ • +305 Kekuasaan & Serangan."),
-        GameItemDef("sword_16", "Pedang Batu Golem", ItemCategory.WEAPON, 760, 1900, 0, 350, 0xFFB388FF, "Stok ∞ • +350 Kekuasaan & Serangan."),
-        GameItemDef("sword_17", "Pedang Bayangan Kelam", ItemCategory.WEAPON, 860, 2150, 0, 400, 0xFF7C4DFF, "Stok ∞ • +400 Kekuasaan & Serangan."),
-        GameItemDef("sword_18", "Bilah Racun Naga", ItemCategory.WEAPON, 960, 2400, 0, 455, 0xFF76FF03, "Stok ∞ • +455 Kekuasaan & Serangan."),
-        GameItemDef("sword_19", "Pedang Bulan Sabit", ItemCategory.WEAPON, 1080, 2700, 0, 515, 0xFF90CAF9, "Stok ∞ • +515 Kekuasaan & Serangan."),
-        GameItemDef("sword_20", "Pedang Rubi Darah", ItemCategory.WEAPON, 1200, 3000, 0, 580, 0xFFE53935, "Stok ∞ • +580 Kekuasaan & Serangan."),
-        GameItemDef("sword_21", "Pedang Raja Emas", ItemCategory.WEAPON, 1360, 3400, 0, 660, 0xFFFFD54F, "Stok ∞ • +660 Kekuasaan & Serangan."),
-        GameItemDef("sword_22", "Pedang Sayap Naga Api", ItemCategory.WEAPON, 1520, 3800, 0, 750, 0xFFFF6E40, "Stok ∞ • +750 Kekuasaan & Serangan."),
-        GameItemDef("sword_23", "Pedang Cahaya Malaikat", ItemCategory.WEAPON, 1700, 4250, 0, 850, 0xFFFFF59D, "Stok ∞ • +850 Kekuasaan & Serangan."),
-        GameItemDef("sword_24", "Pedang Prisma Pelangi", ItemCategory.WEAPON, 1880, 4700, 0, 960, 0xFF80D8FF, "Stok ∞ • +960 Kekuasaan & Serangan."),
-        GameItemDef("sword_25", "Pedang Petir Surgawi", ItemCategory.WEAPON, 2080, 5200, 0, 1080, 0xFFFFD740, "Stok ∞ • +1080 Kekuasaan & Serangan."),
-        GameItemDef("sword_26", "Pedang Gerhana Surya", ItemCategory.WEAPON, 2300, 5750, 0, 1220, 0xFFFFAB40, "Stok ∞ • +1220 Kekuasaan & Serangan."),
-        GameItemDef("sword_27", "Pedang Galaksi Bintang", ItemCategory.WEAPON, 2550, 6400, 0, 1380, 0xFF7C4DFF, "Stok ∞ • +1380 Kekuasaan & Serangan."),
-        GameItemDef("sword_28", "Pedang Phoenix Abadi", ItemCategory.WEAPON, 2850, 7100, 0, 1560, 0xFFFF5252, "Stok ∞ • +1560 Kekuasaan & Serangan."),
-        GameItemDef("sword_29", "Pedang Penguasa Abyss", ItemCategory.WEAPON, 3200, 8000, 0, 1780, 0xFFE040FB, "Stok ∞ • +1780 Kekuasaan & Serangan."),
-        GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, 9500, 0, 2200, 0xFFFFF176, "Stok ∞ • Senjata Mitologi Tertinggi (+2200 Kekuasaan!)."),
+        // Weapons / Swords (30 Named Legendary & Elemental Swords with Unique Quality Effects!)
+        GameItemDef("sword_01", "Pedang Kayu Latihan", ItemCategory.WEAPON, 18, 40, 0, 12, 0xFFB07846, "Biasa • +3 ATK • Tebasan Kritis (+4% Crit)."),
+        GameItemDef("sword_02", "Belati Besi Tua", ItemCategory.WEAPON, 30, 70, 0, 18, 0xFF8E9AA3, "Biasa • +4 ATK • Tebasan Kritis (+6% Crit)."),
+        GameItemDef("sword_03", "Pedang Tembaga", ItemCategory.WEAPON, 45, 110, 0, 26, 0xFFD97A42, "Biasa • +6 ATK • Api Membara (+5% DMG Api)."),
+        GameItemDef("sword_04", "Pedang Perunggu", ItemCategory.WEAPON, 65, 160, 0, 36, 0xFFD49E48, "Biasa • +9 ATK • Tebasan Kritis (+8% Crit)."),
+        GameItemDef("sword_05", "Pedang Baja Desa", ItemCategory.WEAPON, 90, 220, 0, 48, 0xFF9EB0BF, "Biasa • +12 ATK • Angin Cepat (+6% DMG, +6% Crit)."),
+        GameItemDef("sword_06", "Pedang Ksatria Perak", ItemCategory.WEAPON, 120, 300, 0, 62, 0xFFC8D6E5, "Langka • +15 ATK • Tebasan Kritis (+10% Crit, +6% DMG)."),
+        GameItemDef("sword_07", "Golok Lengkung Angin", ItemCategory.WEAPON, 150, 380, 0, 78, 0xFFB8C9D9, "Langka • +19 ATK • Angin Cepat (+10% DMG, +10% Crit)."),
+        GameItemDef("sword_08", "Pedang Safir Biru", ItemCategory.WEAPON, 190, 480, 0, 96, 0xFF4FC3F7, "Langka • +24 ATK • Beku Abadi (+12% DMG Es)."),
+        GameItemDef("sword_09", "Pedang Daun Rimba", ItemCategory.WEAPON, 230, 580, 0, 115, 0xFF66BB6A, "Langka • +28 ATK • Bisa Racun (+12% DMG Racun)."),
+        GameItemDef("sword_10", "Pedang Bangsawan Emas", ItemCategory.WEAPON, 280, 700, 0, 138, 0xFFF2C14E, "Langka • +34 ATK • Penghancur Bos (+15% DMG Bos)."),
+        GameItemDef("sword_11", "Pedang Rune Zamrud", ItemCategory.WEAPON, 340, 850, 0, 165, 0xFF3CCB7F, "Epik • +41 ATK • Bisa Racun (+16% DMG Racun, +6% Crit)."),
+        GameItemDef("sword_12", "Pedang Kristal Aether", ItemCategory.WEAPON, 410, 1020, 0, 195, 0xFF40C4FF, "Epik • +48 ATK • Beku Abadi (+18% DMG Es, +8% Crit)."),
+        GameItemDef("sword_13", "Pedang Magma Kawah", ItemCategory.WEAPON, 490, 1220, 0, 230, 0xFFFF5722, "Epik • +57 ATK • Api Membara (+20% DMG Api)."),
+        GameItemDef("sword_14", "Pedang Es Abadi", ItemCategory.WEAPON, 570, 1420, 0, 265, 0xFF80DEEA, "Epik • +66 ATK • Beku Abadi (+22% DMG Es, +8% Crit)."),
+        GameItemDef("sword_15", "Pedang Halilintar", ItemCategory.WEAPON, 660, 1650, 0, 305, 0xFF448AFF, "Epik • +76 ATK • Sambar Petir (+22% DMG Petir, +10% Crit)."),
+        GameItemDef("sword_16", "Pedang Batu Golem", ItemCategory.WEAPON, 760, 1900, 0, 350, 0xFFB388FF, "Epik • +87 ATK • Penghancur Bos (+16% DMG, +22% Bos)."),
+        GameItemDef("sword_17", "Pedang Bayangan Kelam", ItemCategory.WEAPON, 860, 2150, 0, 400, 0xFF7C4DFF, "Epik • +100 ATK • Tebasan Kritis (+18% Crit, +15% DMG)."),
+        GameItemDef("sword_18", "Bilah Racun Naga", ItemCategory.WEAPON, 960, 2400, 0, 455, 0xFF76FF03, "Legendaris • +113 ATK • Bisa Racun (+26% DMG Racun, +10% Crit)."),
+        GameItemDef("sword_19", "Pedang Bulan Sabit", ItemCategory.WEAPON, 1080, 2700, 0, 515, 0xFF90CAF9, "Legendaris • +128 ATK • Angin Cepat (+22% DMG, +18% Crit)."),
+        GameItemDef("sword_20", "Pedang Rubi Darah", ItemCategory.WEAPON, 1200, 3000, 0, 580, 0xFFE53935, "Legendaris • +145 ATK • Api Membara (+28% DMG, +12% Crit)."),
+        GameItemDef("sword_21", "Pedang Raja Emas", ItemCategory.WEAPON, 1360, 3400, 0, 660, 0xFFFFD54F, "Legendaris • +165 ATK • Penghancur Bos (+24% DMG, +30% Bos)."),
+        GameItemDef("sword_22", "Pedang Sayap Naga Api", ItemCategory.WEAPON, 1520, 3800, 0, 750, 0xFFFF6E40, "Legendaris • +187 ATK • Api Membara (+32% DMG Api, +14% Crit)."),
+        GameItemDef("sword_23", "Pedang Cahaya Malaikat", ItemCategory.WEAPON, 1700, 4250, 0, 850, 0xFFFFF59D, "Legendaris • +212 ATK • Penghancur Bos (+28% DMG, +35% Bos)."),
+        GameItemDef("sword_24", "Pedang Prisma Pelangi", ItemCategory.WEAPON, 1880, 4700, 0, 960, 0xFF80D8FF, "Legendaris • +240 ATK • Sambar Petir (+32% DMG, +18% Crit)."),
+        GameItemDef("sword_25", "Pedang Petir Surgawi", ItemCategory.WEAPON, 2080, 5200, 0, 1080, 0xFFFFD740, "Mitologi • +270 ATK • Sambar Petir (+38% DMG Petir, +20% Crit)."),
+        GameItemDef("sword_26", "Pedang Gerhana Surya", ItemCategory.WEAPON, 2300, 5750, 0, 1220, 0xFFFFAB40, "Mitologi • +305 ATK • Api Membara (+40% DMG Surya, +20% Crit)."),
+        GameItemDef("sword_27", "Pedang Galaksi Bintang", ItemCategory.WEAPON, 2550, 6400, 0, 1380, 0xFF7C4DFF, "Mitologi • +345 ATK • Penghancur Bos (+40% DMG, +45% Bos)."),
+        GameItemDef("sword_28", "Pedang Phoenix Abadi", ItemCategory.WEAPON, 2850, 7100, 0, 1560, 0xFFFF5252, "Mitologi • +390 ATK • Api Membara (+45% DMG Api, +24% Crit)."),
+        GameItemDef("sword_29", "Pedang Penguasa Abyss", ItemCategory.WEAPON, 3200, 8000, 0, 1780, 0xFFE040FB, "Mitologi • +445 ATK • Penghancur Bos (+48% DMG, +55% Bos)."),
+        GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, 9500, 0, 2200, 0xFFFFF176, "Mitologi Tertinggi • +550 ATK • Aether (+55% DMG, +30% Crit, +65% Bos!)."),
 
         // Livestock Products
         GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan ayam ternak."),
@@ -233,22 +267,22 @@ object GameCatalog {
         GameItemDef("spark_eel", "Belut Kilat", ItemCategory.FISH, 95, null, 45, 9, 0xFF69D4F5, "Ikan eksotis pemulih energi besar."),
         GameItemDef("aether_carp", "Karper Aether", ItemCategory.FISH, 180, null, 60, 20, 0xFFB888FF, "Ikan legendaris yang sangat dicari."),
 
-        // Consumables / Crafted (All Unlimited in Magic/Supply Kiosk!)
-        GameItemDef("bread", "Roti Hangat", ItemCategory.CONSUMABLE, 45, 55, 55, 1, 0xFFD99448, "Stok ∞ • Memulihkan +55 Energi & +35 HP."),
-        GameItemDef("royal_feast", "Jamuan Raja", ItemCategory.CONSUMABLE, 160, 220, 100, 10, 0xFFE86C52, "Stok ∞ • Memulihkan 100% Energi & HP instan."),
-        GameItemDef("health_potion", "Ramuan Kesehatan", ItemCategory.CONSUMABLE, 55, 75, 25, 3, 0xFFE85D5D, "Stok ∞ • Ramuan merah pemulih +95 HP."),
-        GameItemDef("hero_elixir", "Eliksir Pahlawan", ItemCategory.CONSUMABLE, 140, 195, 60, 12, 0xFFA77BFF, "Stok ∞ • Memulihkan 100% HP & +60 Energi."),
+        // Consumables / Crafted (Makanan isi STA/Tenaga, Potion HP khusus isi HP!)
+        GameItemDef("bread", "Roti Hangat", ItemCategory.CONSUMABLE, 45, 55, 55, 1, 0xFFD99448, "Stok ∞ • Memulihkan +55 STA (Tenaga)."),
+        GameItemDef("royal_feast", "Jamuan Raja", ItemCategory.CONSUMABLE, 160, 220, 100, 10, 0xFFE86C52, "Stok ∞ • Memulihkan 100% STA & +40 MP."),
+        GameItemDef("health_potion", "Potion HP", ItemCategory.CONSUMABLE, 55, 75, 1, 3, 0xFFE85D5D, "Stok ∞ • Ramuan merah khusus pemulih +120 HP."),
+        GameItemDef("hero_elixir", "Eliksir Pahlawan", ItemCategory.CONSUMABLE, 140, 195, 60, 12, 0xFFA77BFF, "Stok ∞ • Memulihkan 100% HP, 100% MP & +60 STA."),
 
-        // Royal Kitchen Buff Dishes (Craftable from 32 Fruits & Veggies!)
-        GameItemDef("pumpkin_soup", "Sup Labu Hangat", ItemCategory.CONSUMABLE, 185, null, 70, 8, 0xFFF4A825, "+70 En, +65 HP • Buff +15% ATK (3 mnt)."),
-        GameItemDef("chili_skewer", "Sate Cabai Pedas", ItemCategory.CONSUMABLE, 195, null, 55, 9, 0xFFD84315, "+55 En, +55 HP • Buff +22% ATK (3 mnt)."),
-        GameItemDef("watermelon_juice", "Jus Semangka Segar", ItemCategory.CONSUMABLE, 210, null, 65, 9, 0xFF388E3C, "+65 En, +50 HP • Buff +22% Speed (3 mnt)."),
-        GameItemDef("salad_bowl", "Salad Sayur Segar", ItemCategory.CONSUMABLE, 175, null, 60, 7, 0xFF66BB6A, "+60 En, +55 HP • Buff +20% Speed (2,5 mnt)."),
-        GameItemDef("strawberry_cake", "Kue Stroberi Istana", ItemCategory.CONSUMABLE, 240, null, 85, 12, 0xFFE91E63, "+85 En, +95 HP • Buff +18% ATK & +15% Speed (3 mnt)."),
-        GameItemDef("mushroom_stew", "Semur Jamur Rimba", ItemCategory.CONSUMABLE, 255, null, 80, 13, 0xFFA1887F, "+80 En, +115 HP • Buff +25% Pertahanan (3 mnt)."),
-        GameItemDef("tropical_smoothie", "Smoothie Tropis Emas", ItemCategory.CONSUMABLE, 360, null, 95, 16, 0xFFFFB300, "+95 En, +90 HP • Buff +20% ATK & +20% Speed (3,5 mnt)."),
-        GameItemDef("grape_wine", "Sari Anggur Bangsawan", ItemCategory.CONSUMABLE, 390, null, 75, 18, 0xFF7B1FA2, "+75 En, +125 HP • Buff +25% ATK & +20% Pertahanan (3,5 mnt)."),
-        GameItemDef("starfruit_elixir", "Eliksir Buah Bintang", ItemCategory.CONSUMABLE, 680, null, 100, 35, 0xFFFFD54F, "Full HP & En • ULTIMATE +35% ATK, +25% Speed, +30% DEF (5 mnt)!"),
+        // Royal Kitchen Buff Dishes (Isi STA + Buff Tempur!)
+        GameItemDef("pumpkin_soup", "Sup Labu Hangat", ItemCategory.CONSUMABLE, 185, null, 70, 8, 0xFFF4A825, "+70 STA • Buff +15% ATK (3 mnt)."),
+        GameItemDef("chili_skewer", "Sate Cabai Pedas", ItemCategory.CONSUMABLE, 195, null, 55, 9, 0xFFD84315, "+55 STA • Buff +22% ATK (3 mnt)."),
+        GameItemDef("watermelon_juice", "Jus Semangka Segar", ItemCategory.CONSUMABLE, 210, null, 65, 9, 0xFF388E3C, "+65 STA • Buff +22% Speed (3 mnt)."),
+        GameItemDef("salad_bowl", "Salad Sayur Segar", ItemCategory.CONSUMABLE, 175, null, 60, 7, 0xFF66BB6A, "+60 STA • Buff +20% Speed (2,5 mnt)."),
+        GameItemDef("strawberry_cake", "Kue Stroberi Istana", ItemCategory.CONSUMABLE, 240, null, 85, 12, 0xFFE91E63, "+85 STA, +25 MP • Buff +18% ATK & +15% Speed (3 mnt)."),
+        GameItemDef("mushroom_stew", "Semur Jamur Rimba", ItemCategory.CONSUMABLE, 255, null, 80, 13, 0xFFA1887F, "+80 STA, +20 MP • Buff +25% DEF (3 mnt)."),
+        GameItemDef("tropical_smoothie", "Smoothie Tropis Emas", ItemCategory.CONSUMABLE, 360, null, 95, 16, 0xFFFFB300, "+95 STA, +35 MP • Buff +20% ATK & +20% Speed (3,5 mnt)."),
+        GameItemDef("grape_wine", "Sari Anggur Bangsawan", ItemCategory.CONSUMABLE, 390, null, 75, 18, 0xFF7B1FA2, "+75 STA, +50 MP • Buff +25% ATK & +20% DEF (3,5 mnt)."),
+        GameItemDef("starfruit_elixir", "Eliksir Buah Bintang", ItemCategory.CONSUMABLE, 680, null, 100, 35, 0xFFFFD54F, "Full STA & MP • ULTIMATE +35% ATK, +25% Speed, +30% DEF (5 mnt)!"),
 
         // Monster & Raid Boss Loot
         GameItemDef("slime_gel", "Gel Slime", ItemCategory.RESOURCE, 24, null, 0, 3, 0xFF4BE08A, "Tetesan kenyal Slime Rimba untuk bahan ramuan."),
@@ -263,38 +297,43 @@ object GameCatalog {
     val itemById: Map<String, GameItemDef> = items.associateBy { it.id }
 
     val crops: List<CropDef> = listOf(
+        // Tier 1 Biasa (Gandum 1 mnt = 60 dtk tercepat!)
         CropDef("wheat_seed", "wheat", "Gandum Emas", 60L, 2, 3, 14, 0xFFE8C85A),
-        CropDef("carrot_seed", "carrot", "Wortel Segar", 95L, 2, 3, 22, 0xFFF27D32),
+        CropDef("lettuce_seed", "lettuce", "Selada Keriting", 75L, 2, 3, 18, 0xFF81C784),
         CropDef("potato_seed", "potato", "Kentang Lembah", 90L, 2, 3, 20, 0xFFC99D66),
-        CropDef("cabbage_seed", "cabbage", "Kubis Hijau", 110L, 2, 3, 24, 0xFF66BB6A),
-        CropDef("tomato_seed", "tomato", "Tomat Merah", 120L, 2, 4, 28, 0xFFE53935),
-        CropDef("pumpkin_seed", "pumpkin", "Labu Emas", 195L, 1, 2, 45, 0xFFF4A825),
-        CropDef("corn_seed", "corn", "Jagung Manis", 130L, 2, 3, 30, 0xFFFDD835),
-        CropDef("chili_seed", "chili", "Cabai Pedas", 145L, 2, 4, 34, 0xFFD84315),
-        CropDef("eggplant_seed", "eggplant", "Terong Ungu", 150L, 2, 3, 36, 0xFF8E24AA),
-        CropDef("onion_seed", "onion", "Bawang Merah", 105L, 2, 4, 22, 0xFFAB47BC),
-        CropDef("garlic_seed", "garlic", "Bawang Putih", 115L, 2, 4, 26, 0xFFE0D7C6),
-        CropDef("radish_seed", "radish", "Lobak Merah", 95L, 2, 3, 20, 0xFFEC407A),
-        CropDef("lettuce_seed", "lettuce", "Selada Keriting", 80L, 2, 3, 18, 0xFF81C784),
-        CropDef("cucumber_seed", "cucumber", "Timun Segar", 105L, 2, 3, 24, 0xFF43A047),
-        CropDef("broccoli_seed", "broccoli", "Brokoli Hijau", 160L, 2, 3, 38, 0xFF2E7D32),
-        CropDef("mushroom_seed", "mushroom", "Jamur Hutan", 180L, 2, 3, 44, 0xFFA1887F),
-        CropDef("strawberry_seed", "strawberry", "Stroberi Manis", 175L, 2, 4, 42, 0xFFE91E63),
-        CropDef("watermelon_seed", "watermelon", "Semangka Raksasa", 240L, 1, 2, 58, 0xFF388E3C),
-        CropDef("melon_seed", "melon", "Melon Madu", 220L, 1, 2, 54, 0xFF9CCC65),
-        CropDef("pineapple_seed", "pineapple", "Nanas Emas", 260L, 1, 2, 64, 0xFFFFB300),
-        CropDef("apple_seed", "apple", "Apel Merah", 200L, 2, 3, 48, 0xFFD32F2F),
-        CropDef("orange_seed", "orange", "Jeruk Manis", 195L, 2, 3, 46, 0xFFFB8C00),
-        CropDef("grape_seed", "grape", "Anggur Ungu", 280L, 2, 3, 72, 0xFF7B1FA2),
-        CropDef("cherry_seed", "cherry", "Ceri Delima", 230L, 2, 4, 56, 0xFFC2185B),
-        CropDef("banana_seed", "banana", "Pisang Emas", 185L, 2, 3, 44, 0xFFFBC02D),
-        CropDef("mango_seed", "mango", "Mangga Harum", 245L, 2, 3, 60, 0xFFFF7043),
-        CropDef("peach_seed", "peach", "Persik Lembut", 250L, 2, 3, 62, 0xFFFF8A80),
-        CropDef("pear_seed", "pear", "Pir Hijau", 210L, 2, 3, 50, 0xFFAED581),
-        CropDef("blueberry_seed", "blueberry", "Bluberi Mistis", 270L, 2, 4, 68, 0xFF3949AB),
-        CropDef("lemon_seed", "lemon", "Lemon Segar", 180L, 2, 3, 44, 0xFFFFEE58),
-        CropDef("coconut_seed", "coconut", "Kelapa Tropis", 300L, 1, 2, 78, 0xFF8D6E63),
-        CropDef("starfruit_seed", "starfruit", "Buah Bintang Emas", 480L, 1, 2, 160, 0xFFFFD54F)
+        CropDef("radish_seed", "radish", "Lobak Merah", 100L, 2, 3, 20, 0xFFEC407A),
+        CropDef("carrot_seed", "carrot", "Wortel Segar", 110L, 2, 3, 22, 0xFFF27D32),
+        CropDef("onion_seed", "onion", "Bawang Merah", 120L, 2, 4, 22, 0xFFAB47BC),
+        CropDef("cucumber_seed", "cucumber", "Timun Segar", 130L, 2, 3, 24, 0xFF43A047),
+        // Tier 2 Segar (~2.5x dari Gandum = 150-300 dtk)
+        CropDef("cabbage_seed", "cabbage", "Kubis Hijau", 150L, 2, 3, 24, 0xFF66BB6A),
+        CropDef("garlic_seed", "garlic", "Bawang Putih", 165L, 2, 4, 26, 0xFFE0D7C6),
+        CropDef("tomato_seed", "tomato", "Tomat Merah", 180L, 2, 4, 28, 0xFFE53935),
+        CropDef("corn_seed", "corn", "Jagung Manis", 200L, 2, 3, 30, 0xFFFDD835),
+        CropDef("chili_seed", "chili", "Cabai Pedas", 225L, 2, 4, 34, 0xFFD84315),
+        CropDef("eggplant_seed", "eggplant", "Terong Ungu", 250L, 2, 3, 36, 0xFF8E24AA),
+        CropDef("broccoli_seed", "broccoli", "Brokoli Hijau", 275L, 2, 3, 38, 0xFF2E7D32),
+        CropDef("mushroom_seed", "mushroom", "Jamur Hutan", 300L, 2, 3, 44, 0xFFA1887F),
+        // Tier 3 Pilihan (~2.5x dari Tier 2 = 375-660 dtk)
+        CropDef("strawberry_seed", "strawberry", "Stroberi Manis", 375L, 2, 4, 42, 0xFFE91E63),
+        CropDef("lemon_seed", "lemon", "Lemon Segar", 400L, 2, 3, 44, 0xFFFFEE58),
+        CropDef("banana_seed", "banana", "Pisang Emas", 420L, 2, 3, 44, 0xFFFBC02D),
+        CropDef("orange_seed", "orange", "Jeruk Manis", 450L, 2, 3, 46, 0xFFFB8C00),
+        CropDef("pumpkin_seed", "pumpkin", "Labu Emas", 480L, 1, 2, 45, 0xFFF4A825),
+        CropDef("apple_seed", "apple", "Apel Merah", 510L, 2, 3, 48, 0xFFD32F2F),
+        CropDef("pear_seed", "pear", "Pir Hijau", 540L, 2, 3, 50, 0xFFAED581),
+        CropDef("melon_seed", "melon", "Melon Madu", 600L, 1, 2, 54, 0xFF9CCC65),
+        CropDef("cherry_seed", "cherry", "Ceri Delima", 660L, 2, 4, 56, 0xFFC2185B),
+        // Tier 4 Premium (~2.5x dari Tier 3 = 938-1500 dtk)
+        CropDef("watermelon_seed", "watermelon", "Semangka Raksasa", 938L, 1, 2, 58, 0xFF388E3C),
+        CropDef("mango_seed", "mango", "Mangga Harum", 1020L, 2, 3, 60, 0xFFFF7043),
+        CropDef("peach_seed", "peach", "Persik Lembut", 1110L, 2, 3, 62, 0xFFFF8A80),
+        CropDef("pineapple_seed", "pineapple", "Nanas Emas", 1200L, 1, 2, 64, 0xFFFFB300),
+        CropDef("blueberry_seed", "blueberry", "Bluberi Mistis", 1320L, 2, 4, 68, 0xFF3949AB),
+        CropDef("grape_seed", "grape", "Anggur Ungu", 1410L, 2, 3, 72, 0xFF7B1FA2),
+        CropDef("coconut_seed", "coconut", "Kelapa Tropis", 1500L, 1, 2, 78, 0xFF8D6E63),
+        // Tier 5 Legendaris (~2.5x dari Tier 4 = 2345 dtk / ~39 mnt)
+        CropDef("starfruit_seed", "starfruit", "Buah Bintang Emas", 2345L, 1, 2, 180, 0xFFFFD54F)
     )
 
     val cropBySeedId: Map<String, CropDef> = crops.associateBy { it.seedId }
@@ -325,20 +364,53 @@ object GameCatalog {
     )
 
     val craftRecipes: List<CraftRecipe> = listOf(
-        CraftRecipe("craft_bread", "bread", 2, mapOf("wheat" to 2), 14),
-        CraftRecipe("craft_potion", "health_potion", 2, mapOf("slime_gel" to 2, "carrot" to 1), 22),
-        CraftRecipe("craft_elixir", "hero_elixir", 1, mapOf("golem_core" to 1, "milk" to 1, "slime_gel" to 2), 45),
-        CraftRecipe("craft_feast", "royal_feast", 1, mapOf("pumpkin" to 1, "milk" to 1, "tilapia" to 1), 35),
-        CraftRecipe("craft_pumpkin_soup", "pumpkin_soup", 1, mapOf("pumpkin" to 2, "milk" to 1), 36),
-        CraftRecipe("craft_chili_skewer", "chili_skewer", 1, mapOf("chili" to 2, "onion" to 1, "egg" to 1), 38),
-        CraftRecipe("craft_watermelon_juice", "watermelon_juice", 1, mapOf("watermelon" to 1, "lemon" to 1), 40),
-        CraftRecipe("craft_salad_bowl", "salad_bowl", 1, mapOf("lettuce" to 2, "tomato" to 2, "cucumber" to 1), 34),
-        CraftRecipe("craft_strawberry_cake", "strawberry_cake", 1, mapOf("strawberry" to 2, "wheat" to 2, "egg" to 1), 48),
-        CraftRecipe("craft_mushroom_stew", "mushroom_stew", 1, mapOf("mushroom" to 2, "potato" to 2, "garlic" to 1), 50),
-        CraftRecipe("craft_tropical_smoothie", "tropical_smoothie", 1, mapOf("mango" to 1, "pineapple" to 1, "coconut" to 1), 65),
-        CraftRecipe("craft_grape_wine", "grape_wine", 1, mapOf("grape" to 2, "cherry" to 1), 70),
-        CraftRecipe("craft_starfruit_elixir", "starfruit_elixir", 1, mapOf("starfruit" to 1, "blueberry" to 1, "crystal" to 1), 120),
-        CraftRecipe("craft_hardwood", "hardwood", 1, mapOf("wood" to 5), 10)
+        CraftRecipe("craft_bread", "bread", 2, mapOf("wheat" to 2), 14, cookSeconds = 120),
+        CraftRecipe("craft_potion", "health_potion", 2, mapOf("slime_gel" to 2, "carrot" to 1), 22, cookSeconds = 120),
+        CraftRecipe("craft_salad_bowl", "salad_bowl", 1, mapOf("lettuce" to 2, "tomato" to 2, "cucumber" to 1), 34, cookSeconds = 120),
+        CraftRecipe("craft_pumpkin_soup", "pumpkin_soup", 1, mapOf("pumpkin" to 2, "milk" to 1), 36, cookSeconds = 150),
+        CraftRecipe("craft_chili_skewer", "chili_skewer", 1, mapOf("chili" to 2, "onion" to 1, "egg" to 1), 38, cookSeconds = 150),
+        CraftRecipe("craft_watermelon_juice", "watermelon_juice", 1, mapOf("watermelon" to 1, "lemon" to 1), 40, cookSeconds = 180),
+        CraftRecipe("craft_strawberry_cake", "strawberry_cake", 1, mapOf("strawberry" to 2, "wheat" to 2, "egg" to 1), 48, cookSeconds = 210),
+        CraftRecipe("craft_mushroom_stew", "mushroom_stew", 1, mapOf("mushroom" to 2, "potato" to 2, "garlic" to 1), 50, cookSeconds = 240),
+        CraftRecipe("craft_feast", "royal_feast", 1, mapOf("pumpkin" to 1, "milk" to 1, "tilapia" to 1), 35, cookSeconds = 240),
+        CraftRecipe("craft_elixir", "hero_elixir", 1, mapOf("golem_core" to 1, "milk" to 1, "slime_gel" to 2), 45, cookSeconds = 270),
+        CraftRecipe("craft_tropical_smoothie", "tropical_smoothie", 1, mapOf("mango" to 1, "pineapple" to 1, "coconut" to 1), 65, cookSeconds = 300),
+        CraftRecipe("craft_grape_wine", "grape_wine", 1, mapOf("grape" to 2, "cherry" to 1), 70, cookSeconds = 330),
+        CraftRecipe("craft_starfruit_elixir", "starfruit_elixir", 1, mapOf("starfruit" to 1, "blueberry" to 1, "crystal" to 1), 120, cookSeconds = 480),
+        CraftRecipe("craft_hardwood", "hardwood", 1, mapOf("wood" to 5), 10, cookSeconds = 120)
+    )
+
+    val weaponEffectById: Map<String, WeaponEffectDef> = mapOf(
+        "sword_01" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.CRIT_EDGE, critBonus = 0.04f, summary = "+4% Crit"),
+        "sword_02" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.CRIT_EDGE, critBonus = 0.06f, summary = "+6% Crit"),
+        "sword_03" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.FIRE_BURN, bonusDamagePercent = 5, summary = "+5% DMG Api"),
+        "sword_04" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.CRIT_EDGE, critBonus = 0.08f, summary = "+8% Crit"),
+        "sword_05" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.WIND_SWIFT, critBonus = 0.06f, bonusDamagePercent = 6, summary = "+6% DMG • +6% Crit"),
+        "sword_06" to WeaponEffectDef(WeaponQuality.LANGKA, WeaponEffectType.CRIT_EDGE, critBonus = 0.10f, bonusDamagePercent = 6, summary = "+6% DMG • +10% Crit"),
+        "sword_07" to WeaponEffectDef(WeaponQuality.LANGKA, WeaponEffectType.WIND_SWIFT, critBonus = 0.10f, bonusDamagePercent = 10, summary = "+10% DMG • +10% Crit"),
+        "sword_08" to WeaponEffectDef(WeaponQuality.LANGKA, WeaponEffectType.FROST_CHILL, bonusDamagePercent = 12, summary = "+12% DMG Es"),
+        "sword_09" to WeaponEffectDef(WeaponQuality.LANGKA, WeaponEffectType.VENOM_BITE, bonusDamagePercent = 12, summary = "+12% DMG Racun"),
+        "sword_10" to WeaponEffectDef(WeaponQuality.LANGKA, WeaponEffectType.AETHER_SLAYER, bossBonusPercent = 15, summary = "+15% DMG Bos"),
+        "sword_11" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.VENOM_BITE, critBonus = 0.06f, bonusDamagePercent = 16, summary = "+16% Racun • +6% Crit"),
+        "sword_12" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.FROST_CHILL, critBonus = 0.08f, bonusDamagePercent = 18, summary = "+18% Es • +8% Crit"),
+        "sword_13" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.FIRE_BURN, bonusDamagePercent = 20, summary = "+20% DMG Api"),
+        "sword_14" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.FROST_CHILL, critBonus = 0.08f, bonusDamagePercent = 22, summary = "+22% Es • +8% Crit"),
+        "sword_15" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.LIGHTNING_STRIKE, critBonus = 0.10f, bonusDamagePercent = 22, summary = "+22% Petir • +10% Crit"),
+        "sword_16" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 16, bossBonusPercent = 22, summary = "+16% DMG • +22% Bos"),
+        "sword_17" to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.CRIT_EDGE, critBonus = 0.18f, bonusDamagePercent = 15, summary = "+15% DMG • +18% Crit"),
+        "sword_18" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.VENOM_BITE, critBonus = 0.10f, bonusDamagePercent = 26, summary = "+26% Racun • +10% Crit"),
+        "sword_19" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.WIND_SWIFT, critBonus = 0.18f, bonusDamagePercent = 22, summary = "+22% DMG • +18% Crit"),
+        "sword_20" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.FIRE_BURN, critBonus = 0.12f, bonusDamagePercent = 28, summary = "+28% Api • +12% Crit"),
+        "sword_21" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 24, bossBonusPercent = 30, summary = "+24% DMG • +30% Bos"),
+        "sword_22" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.FIRE_BURN, critBonus = 0.14f, bonusDamagePercent = 32, summary = "+32% Api • +14% Crit"),
+        "sword_23" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 28, bossBonusPercent = 35, summary = "+28% DMG • +35% Bos"),
+        "sword_24" to WeaponEffectDef(WeaponQuality.LEGENDARIS, WeaponEffectType.LIGHTNING_STRIKE, critBonus = 0.18f, bonusDamagePercent = 32, summary = "+32% Petir • +18% Crit"),
+        "sword_25" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.LIGHTNING_STRIKE, critBonus = 0.20f, bonusDamagePercent = 38, summary = "+38% Petir • +20% Crit"),
+        "sword_26" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.FIRE_BURN, critBonus = 0.20f, bonusDamagePercent = 40, summary = "+40% Surya • +20% Crit"),
+        "sword_27" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 40, bossBonusPercent = 45, summary = "+40% DMG • +45% Bos"),
+        "sword_28" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.FIRE_BURN, critBonus = 0.24f, bonusDamagePercent = 45, summary = "+45% Api • +24% Crit"),
+        "sword_29" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 48, bossBonusPercent = 55, summary = "+48% DMG • +55% Bos"),
+        "sword_30" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, critBonus = 0.30f, bonusDamagePercent = 55, bossBonusPercent = 65, summary = "+55% DMG • +30% Crit • +65% Bos")
     )
 
     val foodBuffById: Map<String, FoodBuffDef> = mapOf(
@@ -354,21 +426,37 @@ object GameCatalog {
     )
 
     val quests: List<QuestDef> = listOf(
-        QuestDef("q_chop_1", "Penebang Pertama", "Tebang pohon sebanyak 5 kali di Hutan Rimba.", "trees_chopped", 5, 80, 40, 40, "wheat_seed" to 3),
-        QuestDef("q_mine_1", "Gali Tambang", "Tambang batu atau bijih sebanyak 5 kali di Tebing Kristal.", "ores_mined", 5, 100, 50, 50, "wood" to 6),
-        QuestDef("q_hunt_1", "Pemburu Rimba", "Kalahkan 5 monster di Rimba Goblin atau Reruntuhan Golem.", "monsters_slain", 5, 180, 95, 120, "health_potion" to 3),
-        QuestDef("q_farm_1", "Panen Perdana", "Panen hasil pertanian sebanyak 3 kali di Lahan Barat.", "crops_harvested", 3, 110, 55, 60, "carrot_seed" to 3),
-        QuestDef("q_animal_1", "Peternak Ramah", "Kumpulkan hasil ternak sebanyak 3 kali di Padang Ternak.", "animals_collected", 3, 120, 60, 70, "bread" to 2),
-        QuestDef("q_fish_1", "Pemancing Danau", "Tangkap 3 ikan dari Dermaga Danau Kristal.", "fish_caught", 3, 140, 70, 80, "pumpkin_seed" to 2),
-        QuestDef("q_social_1", "Warga Bersahabat", "Sapa warga desa atau kirim pesan sosial sebanyak 3 kali.", "npc_chats", 3, 95, 45, 60, "bread" to 2),
-        QuestDef("q_house_2", "Bangun Pondok Kayu", "Tingkatkan rumahmu ke Level 2 (Pondok Kayu).", "house_level", 2, 220, 120, 150, "iron_ore" to 4),
-        QuestDef("q_trade_1", "Pedagang Lintas Desa", "Jual atau beli barang di Pasar Trade Pemain 1 kali.", "trades_done", 1, 200, 100, 140, "gold_ore" to 2),
-        QuestDef("q_hunt_2", "Pembasmi Monster", "Kalahkan 20 monster buas di seluruh perbatasan.", "monsters_slain", 20, 460, 240, 320, "hero_elixir" to 2),
-        QuestDef("q_raid_1", "Penakluk Bos Raid", "Ikut kalahkan dan klaim hadiah 1 Bos Raid di Kawah Naga!", "bosses_raided", 1, 650, 380, 520, "crystal" to 4),
-        QuestDef("q_chop_2", "Master Rimba", "Tebang pohon sebanyak 20 kali.", "trees_chopped", 20, 260, 130, 180, "hardwood" to 6),
-        QuestDef("q_mine_2", "Penakluk Kristal", "Tambang mineral sebanyak 20 kali.", "ores_mined", 20, 320, 160, 220, "crystal" to 2),
-        QuestDef("q_house_4", "Vila Bangsawan", "Bangun rumah megah hingga Level 4.", "house_level", 4, 650, 350, 500, "crystal" to 4),
-        QuestDef("q_house_6", "Penguasa Istana Agung", "Selesaikan pembangunan Istana Agung Level 6!", "house_level", 6, 1500, 900, 1200, null)
+        // === MISI HARIAN (14 Misi — Reset Setiap Hari) ===
+        QuestDef("qd_chop_1", "Sumpah Penebang Fajar", "Tebang 5 pohon di wilayah hutan & pinggiran desa.", "d_trees_chopped", 5, 95, 50, 40, "wheat_seed" to 4, QuestPeriod.DAILY),
+        QuestDef("qd_mine_1", "Gema Beliung Pertama", "Tambang 5 batu atau urat mineral hari ini.", "d_ores_mined", 5, 115, 60, 50, "wood" to 8, QuestPeriod.DAILY),
+        QuestDef("qd_hunt_1", "Jejak Darah Rimba", "Kalahkan 5 monster pengganggu di perbatasan.", "d_monsters_slain", 5, 180, 100, 90, "health_potion" to 3, QuestPeriod.DAILY),
+        QuestDef("qd_farm_1", "Tunas Harapan Lembah", "Panen 3 hasil pertanian di Lahan Barat.", "d_crops_harvested", 3, 125, 65, 55, "carrot_seed" to 3, QuestPeriod.DAILY),
+        QuestDef("qd_animal_1", "Kasih Penggembala Padang", "Kumpulkan 3 hasil ternak di Padang Peternakan.", "d_animals_collected", 3, 130, 70, 60, "bread" to 3, QuestPeriod.DAILY),
+        QuestDef("qd_fish_1", "Kail Sunyi Danau Kristal", "Tangkap 3 ikan segar dari Dermaga Danau.", "d_fish_caught", 3, 150, 80, 70, "pumpkin_seed" to 2, QuestPeriod.DAILY),
+        QuestDef("qd_cook_1", "Aroma Dapur Istana", "Selesaikan memasak 2 hidangan di Dapur Kerajaan.", "d_dishes_cooked", 2, 160, 90, 75, "milk" to 2, QuestPeriod.DAILY),
+        QuestDef("qd_social_1", "Sapaan Hangat Alun-Alun", "Berbincang atau beri hadiah ke warga desa 3 kali.", "d_npc_chats", 3, 105, 55, 50, "bread" to 2, QuestPeriod.DAILY),
+        QuestDef("qd_trade_1", "Langkah Pedagang Fajar", "Lakukan 1 transaksi di Pasar Trade Pemain.", "d_trades_done", 1, 190, 105, 100, "gold_ore" to 2, QuestPeriod.DAILY),
+        QuestDef("qd_hunt_2", "Tebasan Penjaga Perbatasan", "Tumbangkan 12 monster buas dalam sehari.", "d_monsters_slain", 12, 340, 190, 160, "health_potion" to 5, QuestPeriod.DAILY),
+        QuestDef("qd_chop_2", "Penjaga Hutan Pinus", "Tebang 12 pohon di seluruh penjuru Lembah Agung.", "d_trees_chopped", 12, 220, 120, 110, "hardwood" to 4, QuestPeriod.DAILY),
+        QuestDef("qd_mine_2", "Pemecah Batu Tebing", "Tambang 12 mineral berharga hari ini.", "d_ores_mined", 12, 250, 140, 125, "iron_ore" to 5, QuestPeriod.DAILY),
+        QuestDef("qd_farm_2", "Panen Emas Tengah Hari", "Panen 8 tanaman segar dari ladangmu.", "d_crops_harvested", 8, 240, 135, 115, "strawberry_seed" to 3, QuestPeriod.DAILY),
+        QuestDef("qd_fish_2", "Pemburu Kilat Danau", "Tangkap 6 ekor ikan dari Danau Lembah.", "d_fish_caught", 6, 260, 145, 130, "hero_elixir" to 1, QuestPeriod.DAILY),
+
+        // === MISI MINGGUAN (14 Misi — Reset Setiap Pekan / Pencapaian Besar) ===
+        QuestDef("qw_chop_1", "Legenda Penebang Rimba", "Tebang total 40 pohon sepanjang pekan ini.", "w_trees_chopped", 40, 620, 340, 280, "hardwood" to 12, QuestPeriod.WEEKLY),
+        QuestDef("qw_mine_1", "Penguasa Tambang Aether", "Tambang total 40 batu & bijih pekan ini.", "w_ores_mined", 40, 740, 410, 340, "crystal" to 5, QuestPeriod.WEEKLY),
+        QuestDef("qw_hunt_1", "Pembantai Pasukan Kegelapan", "Kalahkan 35 monster di seluruh zona buruan.", "w_monsters_slain", 35, 880, 520, 420, "hero_elixir" to 3, QuestPeriod.WEEKLY),
+        QuestDef("qw_raid_1", "Sumpah Penakluk Bos Raid", "Ikut kalahkan & klaim 1 Bos Raid Kawah Naga.", "w_bosses_raided", 1, 950, 600, 550, "crystal" to 6, QuestPeriod.WEEKLY),
+        QuestDef("qw_raid_2", "Maharaja Kawah Naga", "Kalahkan 3 Bos Raid legendaris pekan ini!", "w_bosses_raided", 3, 2200, 1400, 1100, "boss_relic" to 2, QuestPeriod.WEEKLY),
+        QuestDef("qw_farm_1", "Tuan Tanah Panen Raya", "Panen 25 hasil pertanian pekan ini.", "w_crops_harvested", 25, 680, 380, 310, "starfruit_seed" to 2, QuestPeriod.WEEKLY),
+        QuestDef("qw_animal_1", "Juragan Padang Ternak", "Kumpulkan 18 hasil ternak pekan ini.", "w_animals_collected", 18, 640, 350, 290, "royal_feast" to 2, QuestPeriod.WEEKLY),
+        QuestDef("qw_fish_1", "Master Nelayan Nusantara", "Tangkap 20 ekor ikan pekan ini.", "w_fish_caught", 20, 720, 400, 330, "aether_carp" to 2, QuestPeriod.WEEKLY),
+        QuestDef("qw_cook_1", "Koki Agung Kerajaan", "Masak 10 hidangan lezat di Dapur Kerajaan.", "w_dishes_cooked", 10, 780, 440, 360, "starfruit_elixir" to 1, QuestPeriod.WEEKLY),
+        QuestDef("qw_trade_1", "Saudagar Lintas Kerajaan", "Selesaikan 5 transaksi di Pasar Trade Pemain.", "w_trades_done", 5, 820, 460, 380, "gold_ore" to 8, QuestPeriod.WEEKLY),
+        QuestDef("qw_social_1", "Sahabat Sejati Lembah", "Sapa atau beri hadiah warga desa 15 kali.", "w_npc_chats", 15, 540, 300, 260, "strawberry_cake" to 2, QuestPeriod.WEEKLY),
+        QuestDef("qw_house_2", "Arsitek Pondok & Vila", "Tingkatkan rumahmu minimal ke Level 2.", "house_level", 2, 320, 180, 200, "iron_ore" to 6, QuestPeriod.WEEKLY),
+        QuestDef("qw_house_4", "Benteng Kemegahan Adipati", "Bangun rumah megah hingga Level 4.", "house_level", 4, 850, 480, 560, "crystal" to 5, QuestPeriod.WEEKLY),
+        QuestDef("qw_house_6", "Takhta Istana Agung", "Selesaikan pembangunan Istana Agung Level 6!", "house_level", 6, 2000, 1200, 1500, "starfruit_elixir" to 2, QuestPeriod.WEEKLY)
     )
 
     val npcs: List<NpcDef> = listOf(

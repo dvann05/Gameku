@@ -123,6 +123,7 @@ fun ShopItemGridContent(
                 val isSelected = item.id == selected?.id
                 val owned = save.countOf(item.id)
                 val iconRes = itemIconRes(item.id)
+                val wFx = GameCatalog.weaponEffectById[item.id]
 
                 Surface(
                     onClick = { selectedId = item.id },
@@ -130,7 +131,7 @@ fun ShopItemGridContent(
                     color = if (isSelected) DeepForestBg else Color(0xFFF6E9CC),
                     border = BorderStroke(
                         width = if (isSelected) 2.2.dp else 1.2.dp,
-                        color = if (isSelected) SovereignGold else ForestBorder
+                        color = if (isSelected) SovereignGold else if (wFx != null) Color(wFx.quality.colorHex) else ForestBorder
                     ),
                     shadowElevation = if (isSelected) 4.dp else 1.dp
                 ) {
@@ -152,6 +153,23 @@ fun ShopItemGridContent(
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.size(44.dp)
                                 )
+                            }
+                            if (wFx != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = Color(wFx.quality.colorHex),
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(2.dp)
+                                ) {
+                                    Text(
+                                        text = wFx.quality.label.take(3).uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                             Text(
                                 text = "∞",
@@ -231,18 +249,21 @@ fun ShopItemGridContent(
                             )
                         }
                     }
+                    val selWfx = GameCatalog.weaponEffectById[selected.id]
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${selected.name}  •  Di Tas: $owned",
+                            text = if (selWfx != null) "${selected.name} [${selWfx.quality.label}] • Tas: $owned" else "${selected.name}  •  Di Tas: $owned",
                             style = MaterialTheme.typography.titleSmall,
                             color = ParchmentText,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = selected.description,
+                            text = if (selWfx != null) "Efek ${selWfx.effectType.label}: ${selWfx.summary} • +${selected.powerValue / 4} ATK" else selected.description,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedSageText,
+                            color = if (selWfx != null) Color(selWfx.quality.colorHex) else MutedSageText,
+                            fontWeight = if (selWfx != null) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
