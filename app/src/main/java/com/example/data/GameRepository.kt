@@ -64,73 +64,75 @@ class GameRepository(
             return Result.success(loaded)
         }
         val path = "users/$userId/game_saves/primary"
+        val localBackup = loadLocalSaveOrNull(userId)
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sesi pengguna tidak cocok." }
             val snapshot = saveDocRef(userId).get().await()
             if (snapshot.exists()) {
-                Result.success(parsePlayerSave(snapshot, userId))
+                val cloudSave = parsePlayerSave(snapshot, userId)
+                val chosen = if (localBackup != null && isLocalMoreProgressed(localBackup, cloudSave)) {
+                    runCatching {
+                        saveDocRef(userId).update(buildSaveUpdateMap(localBackup)).await()
+                        syncRealmProfile(localBackup)
+                    }
+                    localBackup
+                } else {
+                    cloudSave
+                }
+                offlineSaveCache = chosen
+                persistLocalSave(chosen)
+                Result.success(chosen)
             } else {
                 val cleanName = sanitizeName(defaultName)
-                val initial = PlayerSave(
+                val initial = (localBackup ?: PlayerSave(
                     userId = userId,
                     displayName = cleanName
-                ).let { it.copy(powerScore = it.computePowerScore()) }
-                val payload = buildSaveCreateMap(initial)
-                saveDocRef(userId).set(payload).await()
-                // Also initialize public leaderboard profile immediately
-                syncRealmProfile(initial)
-                val refreshed = saveDocRef(userId).get().await()
-                if (refreshed.exists()) {
-                    Result.success(parsePlayerSave(refreshed, userId))
-                } else {
-                    Result.success(initial)
+                )).let { it.copy(powerScore = it.computePowerScore()) }
+                offlineSaveCache = initial
+                persistLocalSave(initial)
+                runCatching {
+                    val payload = buildSaveCreateMap(initial)
+                    saveDocRef(userId).set(payload).await()
+                    syncRealmProfile(initial)
                 }
+                Result.success(initial)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.GET, path)
-            Result.failure(e)
+            val fallback = localBackup ?: loadLocalSave(userId, defaultName)
+            offlineSaveCache = fallback
+            persistLocalSave(fallback)
+            Result.success(fallback)
         }
     }
 
     suspend fun savePlayerProgress(save: PlayerSave): Result<Unit> {
+        val normalized = save.copy(
+            displayName = sanitizeName(save.displayName),
+            gold = save.gold.coerceIn(0L, 99999999L),
+            xp = save.xp.coerceIn(0L, 99999999L),
+            level = save.level.coerceIn(1L, 999L),
+            energy = save.energy.coerceIn(0L, 100L),
+            houseLevel = save.houseLevel.coerceIn(1L, 12L),
+            axeLevel = save.axeLevel.coerceIn(1L, 5L),
+            pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
+            rodLevel = save.rodLevel.coerceIn(1L, 5L),
+            swordLevel = save.swordLevel.coerceIn(1L, 5L),
+            powerScore = save.computePowerScore()
+        )
+        // Always persist locally first so progress is never lost on network/rules failure
+        offlineSaveCache = normalized
+        persistLocalSave(normalized)
         if (db == null) {
-            val normalized = save.copy(
-                displayName = sanitizeName(save.displayName),
-                gold = save.gold.coerceIn(0L, 99999999L),
-                xp = save.xp.coerceIn(0L, 99999999L),
-                level = save.level.coerceIn(1L, 999L),
-                energy = save.energy.coerceIn(0L, 100L),
-                houseLevel = save.houseLevel.coerceIn(1L, 12L),
-                axeLevel = save.axeLevel.coerceIn(1L, 5L),
-                pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
-                rodLevel = save.rodLevel.coerceIn(1L, 5L),
-                swordLevel = save.swordLevel.coerceIn(1L, 5L),
-                powerScore = save.computePowerScore()
-            )
-            offlineSaveCache = normalized
-            persistLocalSave(normalized)
             return Result.success(Unit)
         }
         val path = "users/${save.userId}/game_saves/primary"
         return try {
             val uid = requireUserId()
             check(uid == save.userId) { "Sesi pengguna tidak cocok." }
-            val normalized = save.copy(
-                displayName = sanitizeName(save.displayName),
-                gold = save.gold.coerceIn(0L, 99999999L),
-                xp = save.xp.coerceIn(0L, 99999999L),
-                level = save.level.coerceIn(1L, 999L),
-                energy = save.energy.coerceIn(0L, 100L),
-                houseLevel = save.houseLevel.coerceIn(1L, 12L),
-                axeLevel = save.axeLevel.coerceIn(1L, 5L),
-                pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
-                rodLevel = save.rodLevel.coerceIn(1L, 5L),
-                swordLevel = save.swordLevel.coerceIn(1L, 5L),
-                powerScore = save.computePowerScore()
-            )
             val docRef = saveDocRef(uid)
             val existing = docRef.get().await()
             if (existing.exists()) {
@@ -1029,18 +1031,33 @@ class GameRepository(
         )
     }
 
-    private fun loadLocalSave(userId: String, defaultName: String): PlayerSave {
-        offlineSaveCache?.let { return it }
-        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE)
-        val raw = prefs?.getString("save_$userId", null)
+    private fun loadLocalSaveOrNull(userId: String): PlayerSave? {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return null
+        val raw = prefs.getString("save_$userId", null)
         if (!raw.isNullOrBlank()) {
             try {
                 val map = jsonObjectToMap(JSONObject(raw))
                 return parsePlayerSaveFromMap(map, userId)
             } catch (_: Exception) {
-                // Fall back to fresh save if corrupted
+                // Fall back if corrupted
             }
         }
+        return null
+    }
+
+    private fun isLocalMoreProgressed(local: PlayerSave, cloud: PlayerSave): Boolean {
+        if (local.level != cloud.level) return local.level > cloud.level
+        if (local.xp != cloud.xp) return local.xp > cloud.xp
+        if (local.houseLevel != cloud.houseLevel) return local.houseLevel > cloud.houseLevel
+        if (local.gold != cloud.gold) return local.gold > cloud.gold
+        if (local.farmPlots.size != cloud.farmPlots.size) return local.farmPlots.size > cloud.farmPlots.size
+        if (local.animals.size != cloud.animals.size) return local.animals.size > cloud.animals.size
+        return local.inventory.values.sum() > cloud.inventory.values.sum()
+    }
+
+    private fun loadLocalSave(userId: String, defaultName: String): PlayerSave {
+        offlineSaveCache?.takeIf { it.userId == userId }?.let { return it }
+        loadLocalSaveOrNull(userId)?.let { return it }
         return PlayerSave(
             userId = userId,
             displayName = sanitizeName(defaultName)
