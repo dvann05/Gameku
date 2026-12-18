@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.lembahagung.xkrvtm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 4
-    versionName = "1.3"
+    versionCode = 16
+    versionName = "1.15.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

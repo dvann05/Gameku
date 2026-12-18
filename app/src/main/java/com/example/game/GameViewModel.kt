@@ -2369,11 +2369,16 @@ class GameViewModel(
     fun saveImmediately() {
         val cur = _uiState.value
         if (cur.loading || cur.save.userId.isBlank()) return
+        // Synchronous disk write first so progress survives instant app kill
+        repository.persistLocalSave(cur.save)
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingCloud = true) }
-            repository.savePlayerProgress(_uiState.value.save)
+            val res = repository.savePlayerProgress(_uiState.value.save)
             _uiState.update { it.copy(savingCloud = false) }
+            res.onFailure { err ->
+                showBanner("Tersimpan lokal (Cloud: ${err.message?.take(45) ?: "gagal"})")
+            }
         }
     }
 
