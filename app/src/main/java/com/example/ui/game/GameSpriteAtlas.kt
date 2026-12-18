@@ -42,8 +42,12 @@ class GameSpriteAtlas(private val resources: Resources) {
     // Nature & Resource Nodes
     val treePine: ImageBitmap = load(R.drawable.spr_tree_pine)
     val treeOak: ImageBitmap = load(R.drawable.spr_tree_oak)
+    val treeBanyan: ImageBitmap = load(R.drawable.spr_tree_banyan)
+    val rockStone: ImageBitmap = load(R.drawable.spr_rock_stone)
     val rockOre: ImageBitmap = load(R.drawable.spr_rock_ore)
+    val rockGold: ImageBitmap = load(R.drawable.spr_rock_gold)
     val rockCrystal: ImageBitmap = load(R.drawable.spr_rock_crystal)
+    val rockCrystalCyan: ImageBitmap = load(R.drawable.spr_rock_crystal_cyan)
 
     // Player Houses (Tiers 1-6)
     val houseTent: ImageBitmap = load(R.drawable.spr_house_tent)
@@ -51,11 +55,28 @@ class GameSpriteAtlas(private val resources: Resources) {
     val houseVilla: ImageBitmap = load(R.drawable.spr_house_villa)
     val housePalace: ImageBitmap = load(R.drawable.spr_house_palace)
 
-    // Estate Structures
+    // Estate & Village Structures
     val structWindmill: ImageBitmap = load(R.drawable.spr_struct_windmill)
     val structForge: ImageBitmap = load(R.drawable.spr_struct_forge)
     val structWatchtower: ImageBitmap = load(R.drawable.spr_struct_watchtower)
     val structMonument: ImageBitmap = load(R.drawable.spr_struct_monument)
+    val structMarket: ImageBitmap = load(R.drawable.spr_struct_market)
+    val candiAltar: ImageBitmap = load(R.drawable.spr_candi_altar)
+
+    // Lake, Quarry & Village Atmospheric Props
+    val lakeDock: ImageBitmap = load(R.drawable.spr_lake_dock)
+    val lakeBoat: ImageBitmap = load(R.drawable.spr_lake_boat)
+    val lakeLily: ImageBitmap = load(R.drawable.spr_lake_lily)
+    val mineEntrance: ImageBitmap = load(R.drawable.spr_mine_entrance)
+    val mineCrate: ImageBitmap = load(R.drawable.spr_mine_crate)
+    val propWell: ImageBitmap = load(R.drawable.spr_prop_well)
+    val propLantern: ImageBitmap = load(R.drawable.spr_prop_lantern)
+    val propSignpost: ImageBitmap = load(R.drawable.spr_prop_signpost)
+    val propBerryBush: ImageBitmap = load(R.drawable.spr_prop_berry_bush)
+    val propChest: ImageBitmap = load(R.drawable.spr_prop_chest)
+    val propChestOpen: ImageBitmap = load(R.drawable.spr_prop_chest_open)
+    val propBarrels: ImageBitmap = load(R.drawable.spr_prop_barrels)
+    val propTrough: ImageBitmap = load(R.drawable.spr_prop_trough)
 
     // Livestock
     val animalChicken: ImageBitmap = load(R.drawable.spr_animal_chicken)
@@ -63,38 +84,169 @@ class GameSpriteAtlas(private val resources: Resources) {
     val animalCow: ImageBitmap = load(R.drawable.spr_animal_cow)
     val animalStag: ImageBitmap = load(R.drawable.spr_animal_stag)
 
-    // Crops & Barn
+    // Farming Soil, Crops & Barn
+    val soilDry: ImageBitmap = load(R.drawable.spr_soil_dry)
+    val soilWet: ImageBitmap = load(R.drawable.spr_soil_wet)
     val cropWheat: ImageBitmap = load(R.drawable.spr_crop_wheat)
     val cropCarrot: ImageBitmap = load(R.drawable.spr_crop_carrot)
     val cropPumpkin: ImageBitmap = load(R.drawable.spr_crop_pumpkin)
+    val cropTomato: ImageBitmap = load(R.drawable.spr_crop_tomato)
     val farmBarn: ImageBitmap = load(R.drawable.spr_farm_barn)
 
-    // Hero & NPCs (with real 4-frame Walk & 4-frame Chop/Slash animations!)
-    val hero: ImageBitmap = load(R.drawable.spr_hero_idle)
-    val heroWalkFrames: List<ImageBitmap> = listOf(
-        load(R.drawable.spr_hero_walk_0),
-        load(R.drawable.spr_hero_walk_1),
-        load(R.drawable.spr_hero_walk_2),
-        load(R.drawable.spr_hero_walk_3)
+    // Warrior Hero — Full 4-Directional Walk + Combat + Life Skills
+    val hero: ImageBitmap = load(R.drawable.spr_hero_down_0)
+    val heroDownFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_down_0),
+        load(R.drawable.spr_hero_down_1),
+        load(R.drawable.spr_hero_down_2),
+        load(R.drawable.spr_hero_down_3)
     )
-    val heroActFrames: List<ImageBitmap> = listOf(
-        load(R.drawable.spr_hero_act_0),
-        load(R.drawable.spr_hero_act_1),
-        load(R.drawable.spr_hero_act_2),
-        load(R.drawable.spr_hero_act_3)
+    val heroUpFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_up_0),
+        load(R.drawable.spr_hero_up_1),
+        load(R.drawable.spr_hero_up_2),
+        load(R.drawable.spr_hero_up_3)
     )
+    val heroLeftFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_left_0),
+        load(R.drawable.spr_hero_left_1),
+        load(R.drawable.spr_hero_left_2),
+        load(R.drawable.spr_hero_left_3)
+    )
+    val heroRightFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_right_0),
+        load(R.drawable.spr_hero_right_1),
+        load(R.drawable.spr_hero_right_2),
+        load(R.drawable.spr_hero_right_3)
+    )
+    val heroSlashDown: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_slash_d_0),
+        load(R.drawable.spr_hero_slash_d_1),
+        load(R.drawable.spr_hero_slash_d_2),
+        load(R.drawable.spr_hero_slash_d_3)
+    )
+    val heroSlashRight: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_slash_r_0),
+        load(R.drawable.spr_hero_slash_r_1),
+        load(R.drawable.spr_hero_slash_r_2),
+        load(R.drawable.spr_hero_slash_r_3)
+    )
+    val heroSlashLeft: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_slash_l_0),
+        load(R.drawable.spr_hero_slash_l_1),
+        load(R.drawable.spr_hero_slash_l_2),
+        load(R.drawable.spr_hero_slash_l_3)
+    )
+    val heroSpin: ImageBitmap = load(R.drawable.spr_hero_spin)
+    val heroHurt: ImageBitmap = load(R.drawable.spr_hero_hurt)
+    val heroVictory: ImageBitmap = load(R.drawable.spr_hero_victory)
+
+    val heroMineFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_mine_0),
+        load(R.drawable.spr_hero_mine_1),
+        load(R.drawable.spr_hero_mine_2),
+        load(R.drawable.spr_hero_mine_3)
+    )
+    val heroFishFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_fish_0),
+        load(R.drawable.spr_hero_fish_1),
+        load(R.drawable.spr_hero_fish_2),
+        load(R.drawable.spr_hero_fish_3)
+    )
+    val heroHoeFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_hoe_0),
+        load(R.drawable.spr_hero_hoe_1)
+    )
+    val heroWaterFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_water_0),
+        load(R.drawable.spr_hero_water_1)
+    )
+    val heroChopFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_chop_0),
+        load(R.drawable.spr_hero_chop_1)
+    )
+
+    // Mage Hero — Full 4-Directional Walk + Arcane Combat
+    val mageDownFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_down_0),
+        load(R.drawable.spr_mage_down_1),
+        load(R.drawable.spr_mage_down_2),
+        load(R.drawable.spr_mage_down_3)
+    )
+    val mageUpFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_up_0),
+        load(R.drawable.spr_mage_up_1),
+        load(R.drawable.spr_mage_up_2),
+        load(R.drawable.spr_mage_up_3)
+    )
+    val mageLeftFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_left_0),
+        load(R.drawable.spr_mage_left_1),
+        load(R.drawable.spr_mage_left_2),
+        load(R.drawable.spr_mage_left_3)
+    )
+    val mageRightFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_right_0),
+        load(R.drawable.spr_mage_right_1),
+        load(R.drawable.spr_mage_right_2),
+        load(R.drawable.spr_mage_right_3)
+    )
+    val mageCastDown: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_cast_d_0),
+        load(R.drawable.spr_mage_cast_d_1),
+        load(R.drawable.spr_mage_cast_d_2),
+        load(R.drawable.spr_mage_cast_d_3)
+    )
+    val mageCastRight: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_cast_r_0),
+        load(R.drawable.spr_mage_cast_r_1),
+        load(R.drawable.spr_mage_cast_r_2),
+        load(R.drawable.spr_mage_cast_r_3)
+    )
+    val mageCastLeft: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mage_cast_l_0),
+        load(R.drawable.spr_mage_cast_l_1),
+        load(R.drawable.spr_mage_cast_l_2),
+        load(R.drawable.spr_mage_cast_l_3)
+    )
+    val mageUlt: ImageBitmap = load(R.drawable.spr_mage_ult)
+    val mageShield: ImageBitmap = load(R.drawable.spr_mage_shield)
+    val mageHurt: ImageBitmap = load(R.drawable.spr_mage_hurt)
+    val mageVictory: ImageBitmap = load(R.drawable.spr_mage_victory)
+
+    // NPCs
     val npcElder: ImageBitmap = load(R.drawable.spr_npc_elder)
     val npcSmith: ImageBitmap = load(R.drawable.spr_npc_smith)
     val npcMerchant: ImageBitmap = load(R.drawable.spr_npc_merchant)
 
-    // Monsters & Raid Bosses
-    val monSlime: ImageBitmap = load(R.drawable.spr_mon_slime)
-    val monGoblin: ImageBitmap = load(R.drawable.spr_mon_goblin)
+    // Animated Monsters & Raid Bosses (Idle, Move, Attack, KO)
+    val slimeFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mon_slime),
+        load(R.drawable.spr_mon_slime_1),
+        load(R.drawable.spr_mon_slime_atk),
+        load(R.drawable.spr_mon_slime_ko)
+    )
+    val goblinFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mon_goblin),
+        load(R.drawable.spr_mon_goblin_1),
+        load(R.drawable.spr_mon_goblin_atk),
+        load(R.drawable.spr_mon_goblin_ko)
+    )
+    val golemFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_mon_golem),
+        load(R.drawable.spr_mon_golem_1),
+        load(R.drawable.spr_mon_golem_atk),
+        load(R.drawable.spr_mon_golem_ko)
+    )
+    val bossTitanFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_boss_titan),
+        load(R.drawable.spr_boss_titan_1),
+        load(R.drawable.spr_boss_titan_atk),
+        load(R.drawable.spr_boss_titan_ko)
+    )
     val monWolf: ImageBitmap = load(R.drawable.spr_mon_wolf)
     val monSkeleton: ImageBitmap = load(R.drawable.spr_mon_skeleton)
-    val monGolem: ImageBitmap = load(R.drawable.spr_mon_golem)
     val monWyvern: ImageBitmap = load(R.drawable.spr_mon_wyvern)
-    val bossTitan: ImageBitmap = load(R.drawable.spr_boss_titan)
     val bossDragon: ImageBitmap = load(R.drawable.spr_boss_dragon)
 }
 
@@ -132,12 +284,11 @@ fun DrawScope.drawBuildingFoundation(
     width: Float,
     height: Float
 ) {
-    // Soft earthy grass-to-soil courtyard pad so 3/4 buildings sit firmly planted on the ground
     drawOval(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF6E573B).copy(alpha = 0.52f),
-                Color(0xFF5A4831).copy(alpha = 0.28f),
+                Color(0xFF6E573B).copy(alpha = 0.50f),
+                Color(0xFF5A4831).copy(alpha = 0.25f),
                 Color.Transparent
             ),
             center = Offset(cx, footY),
@@ -146,8 +297,7 @@ fun DrawScope.drawBuildingFoundation(
         topLeft = Offset(cx - width * 0.56f, footY - height * 0.55f),
         size = Size(width * 1.12f, height * 1.10f)
     )
-    // Tight dark contact ambient occlusion shadow tucked directly under the building base
-    drawGroundedShadow(cx, footY, width * 0.88f, height * 0.78f, alpha = 0.46f)
+    drawGroundedShadow(cx, footY, width * 0.88f, height * 0.78f, alpha = 0.44f)
 }
 
 fun DrawScope.drawSprite(

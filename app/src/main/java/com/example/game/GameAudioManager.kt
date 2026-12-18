@@ -15,24 +15,40 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.random.Random
 
 enum class SfxType {
     STEP,
     CHOP,
     MINE,
     SWORD,
+    MAGIC,
+    SKILL,
     HIT,
+    HURT,
+    DEFEAT,
     COIN,
     WATER,
+    FISH_CAST,
+    FISH_CATCH,
     BUILD,
-    LEVELUP
+    LEVELUP,
+    UI_CLICK
 }
+
+data class SfxEvent(
+    val type: SfxType,
+    val volume: Float = 0.80f,
+    val pitchJitter: Float = 0.06f
+)
 
 class GameAudioManager(context: Context) {
     private val appContext = context.applicationContext
     private var mediaPlayer: MediaPlayer? = null
     private val soundPool: SoundPool
     private val soundIds = mutableMapOf<SfxType, Int>()
+    private val loadedIds = ConcurrentHashMap.newKeySet<Int>()
 
     var muted by mutableStateOf(false)
         private set
@@ -43,19 +59,32 @@ class GameAudioManager(context: Context) {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         soundPool = SoundPool.Builder()
-            .setMaxStreams(6)
+            .setMaxStreams(10)
             .setAudioAttributes(attrs)
             .build()
+
+        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0) {
+                loadedIds.add(sampleId)
+            }
+        }
 
         soundIds[SfxType.STEP] = soundPool.load(appContext, R.raw.sfx_step, 1)
         soundIds[SfxType.CHOP] = soundPool.load(appContext, R.raw.sfx_chop, 1)
         soundIds[SfxType.MINE] = soundPool.load(appContext, R.raw.sfx_mine, 1)
         soundIds[SfxType.SWORD] = soundPool.load(appContext, R.raw.sfx_sword, 1)
+        soundIds[SfxType.MAGIC] = soundPool.load(appContext, R.raw.sfx_magic, 1)
+        soundIds[SfxType.SKILL] = soundPool.load(appContext, R.raw.sfx_skill, 1)
         soundIds[SfxType.HIT] = soundPool.load(appContext, R.raw.sfx_hit, 1)
+        soundIds[SfxType.HURT] = soundPool.load(appContext, R.raw.sfx_hurt, 1)
+        soundIds[SfxType.DEFEAT] = soundPool.load(appContext, R.raw.sfx_defeat, 1)
         soundIds[SfxType.COIN] = soundPool.load(appContext, R.raw.sfx_coin, 1)
         soundIds[SfxType.WATER] = soundPool.load(appContext, R.raw.sfx_water, 1)
+        soundIds[SfxType.FISH_CAST] = soundPool.load(appContext, R.raw.sfx_fish_cast, 1)
+        soundIds[SfxType.FISH_CATCH] = soundPool.load(appContext, R.raw.sfx_fish_catch, 1)
         soundIds[SfxType.BUILD] = soundPool.load(appContext, R.raw.sfx_build, 1)
         soundIds[SfxType.LEVELUP] = soundPool.load(appContext, R.raw.sfx_levelup, 1)
+        soundIds[SfxType.UI_CLICK] = soundPool.load(appContext, R.raw.sfx_ui_click, 1)
     }
 
     fun startBgm() {
@@ -64,7 +93,7 @@ class GameAudioManager(context: Context) {
             if (mediaPlayer == null) {
                 mediaPlayer = MediaPlayer.create(appContext, R.raw.bgm_valley)?.apply {
                     isLooping = true
-                    setVolume(0.36f, 0.36f)
+                    setVolume(0.30f, 0.30f)
                 }
             }
             if (mediaPlayer?.isPlaying == false) {
@@ -93,11 +122,20 @@ class GameAudioManager(context: Context) {
         }
     }
 
-    fun playSfx(type: SfxType, volume: Float = 0.72f, rate: Float = 1.0f) {
+    fun playSfx(type: SfxType, volume: Float = 0.80f, rate: Float = 1.0f, pitchJitter: Float = 0.05f) {
         if (muted) return
         val id = soundIds[type] ?: return
+        if (!loadedIds.contains(id)) return
+        val jitter = if (pitchJitter > 0f) (Random.nextFloat() * 2f - 1f) * pitchJitter else 0f
+        val finalRate = (rate + jitter).coerceIn(0.65f, 1.55f)
+        val clampedVol = volume.coerceIn(0f, 1f)
+        val priority = when (type) {
+            SfxType.LEVELUP, SfxType.SKILL, SfxType.BUILD, SfxType.DEFEAT -> 3
+            SfxType.STEP -> 0
+            else -> 1
+        }
         try {
-            soundPool.play(id, volume, volume, 1, 0, rate)
+            soundPool.play(id, clampedVol, clampedVol, priority, 0, finalRate)
         } catch (_: Exception) {
         }
     }
@@ -113,6 +151,7 @@ class GameAudioManager(context: Context) {
             soundPool.release()
         } catch (_: Exception) {
         }
+        loadedIds.clear()
     }
 }
 

@@ -111,34 +111,32 @@ fun GameScreen(
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
     val audio = rememberGameAudioManager()
 
-    // Footstep sound loop while walking/sprinting
+    // Footstep sound loop while walking/sprinting (with organic pitch variation)
     LaunchedEffect(state.moving, state.sprinting, state.loading) {
         if (!state.loading && state.moving) {
             while (true) {
-                val rate = if (state.sprinting) 1.18f else 0.96f
-                audio.playSfx(SfxType.STEP, volume = 0.34f, rate = rate)
-                delay(if (state.sprinting) 210L else 310L)
+                val rate = if (state.sprinting) 1.15f else 0.96f
+                audio.playSfx(SfxType.STEP, volume = 0.42f, rate = rate, pitchJitter = 0.08f)
+                delay(if (state.sprinting) 215L else 320L)
             }
         }
     }
 
-    // Swing / Chop / Mine / Attack sound trigger
-    var lastSwingActive by remember { mutableIntStateOf(0) }
-    LaunchedEffect(state.swingTimer) {
-        val nowActive = if (state.swingTimer > 0.18f) 1 else 0
-        if (nowActive == 1 && lastSwingActive == 0) {
-            when (state.nearbyTarget) {
-                is NearbyTarget.TreeNode -> audio.playSfx(SfxType.CHOP, volume = 0.80f)
-                is NearbyTarget.MineNode -> audio.playSfx(SfxType.MINE, volume = 0.78f)
-                is NearbyTarget.Monster, is NearbyTarget.RaidBoss -> {
-                    audio.playSfx(SfxType.SWORD, volume = 0.76f)
-                    audio.playSfx(SfxType.HIT, volume = 0.70f)
-                }
-                is NearbyTarget.FarmPlot, is NearbyTarget.FishingPier -> audio.playSfx(SfxType.WATER, volume = 0.70f)
-                else -> audio.playSfx(SfxType.SWORD, volume = 0.65f)
-            }
+    // Direct Event-Driven RPG SFX Collector (zero missed rapid taps, zero 60fps thrashing)
+    LaunchedEffect(viewModel, audio) {
+        viewModel.sfxEvents.collect { ev ->
+            audio.playSfx(ev.type, volume = ev.volume, pitchJitter = ev.pitchJitter)
         }
-        lastSwingActive = nowActive
+    }
+
+    // Player Hurt sound trigger when struck by monster or boss
+    var wasHurt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.playerHitFlash > 0.12f) {
+        val nowHurt = if (state.playerHitFlash > 0.12f) 1 else 0
+        if (nowHurt == 1 && wasHurt == 0) {
+            audio.playSfx(SfxType.HURT, volume = 0.80f, pitchJitter = 0.05f)
+        }
+        wasHurt = nowHurt
     }
 
     // Coin, Level Up & Building Completed chimes
@@ -149,12 +147,12 @@ fun GameScreen(
         if (state.loading) return@LaunchedEffect
         val buildTotal = state.save.houseLevel.toInt() + state.save.structures.size
         if (prevGold >= 0L && state.save.gold > prevGold) {
-            audio.playSfx(SfxType.COIN, volume = 0.70f)
+            audio.playSfx(SfxType.COIN, volume = 0.72f, pitchJitter = 0.04f)
         }
         if (prevLevel >= 0L && state.save.level > prevLevel) {
-            audio.playSfx(SfxType.LEVELUP, volume = 0.85f)
+            audio.playSfx(SfxType.LEVELUP, volume = 0.88f, pitchJitter = 0.0f)
         } else if (prevBuildCount >= 0 && buildTotal > prevBuildCount) {
-            audio.playSfx(SfxType.BUILD, volume = 0.80f)
+            audio.playSfx(SfxType.BUILD, volume = 0.84f, pitchJitter = 0.02f)
         }
         prevGold = state.save.gold
         prevLevel = state.save.level
@@ -386,7 +384,10 @@ fun GameScreen(
 
                         // Sound & BGM Toggle Pill
                         Surface(
-                            onClick = { audio.toggleMute() },
+                            onClick = {
+                                audio.toggleMute()
+                                if (!audio.muted) audio.playSfx(SfxType.UI_CLICK, volume = 0.7f)
+                            },
                             shape = RoundedCornerShape(12.dp),
                             color = DeepForestBg.copy(alpha = 0.82f),
                             border = BorderStroke(1.dp, if (audio.muted) CrimsonAlert.copy(alpha = 0.7f) else SovereignGold.copy(alpha = 0.7f)),
@@ -401,6 +402,37 @@ fun GameScreen(
                                     contentDescription = if (audio.muted) "Aktifkan Suara" else "Matikan Suara",
                                     tint = if (audio.muted) MutedSageText else SovereignGold,
                                     modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+
+                        // Hero Class Visual Toggle Pill (Ksatria / Penyihir)
+                        Surface(
+                            onClick = { viewModel.toggleHeroClass() },
+                            shape = RoundedCornerShape(12.dp),
+                            color = DeepForestBg.copy(alpha = 0.82f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (state.useMageClass) LakeTurquoise.copy(alpha = 0.85f) else MeadowEmerald.copy(alpha = 0.85f)
+                            ),
+                            modifier = Modifier.testTag("hud_class_toggle")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (state.useMageClass) Icons.Filled.Bolt else Icons.Filled.Shield,
+                                    contentDescription = "Ganti Gaya Hero",
+                                    tint = if (state.useMageClass) LakeTurquoise else MeadowEmerald,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (state.useMageClass) "Penyihir" else "Ksatria",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (state.useMageClass) LakeTurquoise else MeadowEmerald,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }

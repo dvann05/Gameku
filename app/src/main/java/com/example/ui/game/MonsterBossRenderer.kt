@@ -118,13 +118,13 @@ fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint, atlas: Gam
         style = Stroke(width = 3.5f)
     )
 
-    // Summoning Altar of Raid Bosses (West rim of arena)
+    // Summoning Altar of Raid Bosses — Ancient Nusantara Candi Sanctuary (West rim of arena)
     val alx = WorldBounds.RAID_ALTAR_X
     val aly = WorldBounds.RAID_ALTAR_Y
-    drawCircle(Color(0xFF473742), 38f, Offset(alx, aly + 8f))
-    drawCircle(Color(0xFF7D4B9E), 26f, Offset(alx, aly + 4f))
-    drawCircle(Color(0xFFFFB74D).copy(alpha = 0.65f + 0.35f * sin(t * 4f)), 14f, Offset(alx, aly - 14f))
-    drawContext.canvas.nativeCanvas.drawText("Altar Raid Bos", alx, aly + 56f, labelPaint)
+    drawBuildingFoundation(alx, aly + 18f, width = 128f, height = 44f)
+    drawSprite(atlas.candiAltar, cx = alx, bottomY = aly + 28f, targetHeight = 136f)
+    drawCircle(Color(0xFFFFB74D).copy(alpha = 0.35f + 0.25f * sin(t * 4f)), 24f, Offset(alx, aly - 22f))
+    drawContext.canvas.nativeCanvas.drawText("Altar Raid Bos", alx, aly + 52f, labelPaint)
 
     // Connecting Frontier Roads (so players never lose their way!)
     // East Gate Road: Alun-Alun Desa -> Rimba Goblin
@@ -175,13 +175,19 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
     } * (1f - bounce * 0.015f)
     drawGroundedShadow(m.x, m.y + 18f, shadowW, 20f, alpha = 0.46f)
 
+    val walkFrame = if (((t * 3.8f + m.homeX * 0.01f).toInt() % 2) == 0) 0 else 1
+    val animIdx = when {
+        m.hitFlashTimer > 0.06f -> 3
+        m.windupTimer > 0f -> 2
+        else -> walkFrame
+    }
     val (sprite, targetHeight) = when (m.species) {
-        MonsterSpecies.FOREST_SLIME -> atlas.monSlime to 62f
-        MonsterSpecies.GOBLIN_RAIDER -> atlas.monGoblin to 76f
-        MonsterSpecies.SHADOW_WOLF -> atlas.monWolf to 72f
-        MonsterSpecies.ANCIENT_SKELETON -> atlas.monSkeleton to 80f
-        MonsterSpecies.STONE_GOLEM -> atlas.monGolem to 96f
-        MonsterSpecies.FLAME_WYVERN -> atlas.monWyvern to 98f
+        MonsterSpecies.FOREST_SLIME -> atlas.slimeFrames[animIdx] to 72f
+        MonsterSpecies.GOBLIN_RAIDER -> atlas.goblinFrames[animIdx] to 86f
+        MonsterSpecies.SHADOW_WOLF -> atlas.monWolf to 74f
+        MonsterSpecies.ANCIENT_SKELETON -> atlas.monSkeleton to 82f
+        MonsterSpecies.STONE_GOLEM -> atlas.golemFrames[animIdx] to 108f
+        MonsterSpecies.FLAME_WYVERN -> atlas.monWyvern to 102f
     }
 
     drawSprite(
@@ -252,9 +258,16 @@ fun DrawScope.drawRaidBossEntity(
     drawGroundedShadow(bx, WorldBounds.RAID_ARENA_Y + 66f, 190f, 52f, alpha = 0.62f)
     drawCircle(glow.copy(alpha = 0.22f + 0.14f * sin(t * 4f)), 112f, Offset(bx, by - 16f))
 
+    val bossFrameIdx = when {
+        bossHitFlash > 0.10f -> 3
+        telegraphProgress > 0.45f -> 2
+        telegraphProgress > 0.05f -> 1
+        ((t * 1.8f).toInt() % 2) == 1 -> 1
+        else -> 0
+    }
     val (bossSprite, bossTint) = when (raid.bossId) {
-        "golem_titan" -> atlas.bossTitan to null
-        "abyssal_kronos" -> atlas.bossTitan to Color(0xFF7B3FF2).copy(alpha = 0.28f)
+        "golem_titan" -> atlas.bossTitanFrames[bossFrameIdx] to null
+        "abyssal_kronos" -> atlas.bossTitanFrames[bossFrameIdx] to Color(0xFF7B3FF2).copy(alpha = 0.24f)
         else -> atlas.bossDragon to null
     }
     val bossBreathe = 1f + sin(t * 2.6f) * 0.03f

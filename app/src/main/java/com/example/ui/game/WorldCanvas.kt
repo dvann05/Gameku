@@ -25,6 +25,7 @@ import com.example.data.NpcDef
 import com.example.data.PartyMemberInfo
 import com.example.game.AnimalWorldPos
 import com.example.game.GameWorldUiState
+import com.example.game.HeroActionKind
 import com.example.game.NearbyTarget
 import com.example.game.ResourceNode
 import com.example.game.ResourceNodeKind
@@ -131,8 +132,11 @@ fun WorldCanvas(
             }
 
             // Village Square Landmarks
-            depthQueue.add((WorldBounds.TRADE_BOARD_Y + 32f) to { drawTradeStall(labelPaint) })
+            depthQueue.add((WorldBounds.TRADE_BOARD_Y + 32f) to { drawTradeStall(labelPaint, atlas) })
             depthQueue.add((WorldBounds.RANK_MONUMENT_Y + 32f) to { drawSovereignMonument(t, labelPaint, atlas) })
+
+            // Atmospheric Village, Quarry & Pasture Decor Props (Y-depth sorted!)
+            addWorldDecorProps(depthQueue, t, atlas)
 
             // Resource Nodes (Trees & Crystal Quarry Rocks)
             for (node in state.nodes) {
@@ -325,23 +329,18 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     val fishY = 1120f + sin(t * 1.4f) * 40f
     drawOval(Color(0xFF104960).copy(alpha = 0.55f), Offset(fishX - 16f, fishY - 7f), Size(32f, 14f))
 
-    // Wooden Fishing Pier extending onto the water
-    drawRoundRect(
-        color = Color(0xFF5D3A1F),
-        topLeft = Offset(1555f, 950f),
-        size = Size(205f, 74f),
-        cornerRadius = CornerRadius(10f, 10f)
-    )
-    for (i in 0..8) {
-        val plankX = 1562f + i * 22f
-        drawRect(Color(0xFF8C5A32), Offset(plankX, 956f), Size(18f, 62f))
-    }
-    // Pier posts
-    val posts = listOf(Offset(1568f, 954f), Offset(1568f, 1018f), Offset(1748f, 954f), Offset(1748f, 1018f))
-    for (p in posts) {
-        drawCircle(Color(0xFF472A14), 8f, p)
-        drawCircle(Color(0xFFB37A48), 5f, p)
-    }
+    // Floating Lily Pads & Cattails on the lake
+    val lilyBob = sin(t * 1.8f) * 2.5f
+    drawSprite(atlas.lakeLily, cx = 2040f, bottomY = 1040f + lilyBob, targetHeight = 82f)
+    drawSprite(atlas.lakeLily, cx = 1790f, bottomY = 1235f - lilyBob, targetHeight = 74f, flipX = true)
+
+    // Gently bobbing Wooden Rowboat on the turquoise lake
+    val boatBob = sin(t * 2.1f) * 3.5f
+    val boatTilt = sin(t * 1.6f) * 2.4f
+    drawSprite(atlas.lakeBoat, cx = 1955f, bottomY = 1175f + boatBob, targetHeight = 86f, rotationDegrees = boatTilt)
+
+    // Hand-Painted Wooden Fishing Dock extending onto the water
+    drawSprite(atlas.lakeDock, cx = 1665f, bottomY = 1048f, targetHeight = 148f)
 }
 
 private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: GameSpriteAtlas) {
@@ -356,27 +355,8 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: 
 
     for (coord in WorldLayout.farmPlotCoords) {
         val plot = plots.firstOrNull { it.plotIndex == coord.plotIndex }
-        val soilColor = if (plot?.watered == true) Color(0xFF4E311E) else Color(0xFF7B5032)
-        drawRoundRect(
-            color = Color(0xFF4A2E1A),
-            topLeft = Offset(coord.x - 42f, coord.y - 38f),
-            size = Size(84f, 76f),
-            cornerRadius = CornerRadius(12f, 12f)
-        )
-        drawRoundRect(
-            color = soilColor,
-            topLeft = Offset(coord.x - 37f, coord.y - 33f),
-            size = Size(74f, 66f),
-            cornerRadius = CornerRadius(9f, 9f)
-        )
-        for (row in -1..1) {
-            drawLine(
-                color = Color(0xFF3A2313).copy(alpha = 0.45f),
-                start = Offset(coord.x - 28f, coord.y + row * 16f),
-                end = Offset(coord.x + 28f, coord.y + row * 16f),
-                strokeWidth = 3f
-            )
-        }
+        val soilSprite = if (plot?.watered == true) atlas.soilWet else atlas.soilDry
+        drawSprite(soilSprite, cx = coord.x, bottomY = coord.y + 38f, targetHeight = 76f)
 
         if (plot != null && plot.stage > 0) {
             val sway = sin(t * 3f + coord.plotIndex) * 2.5f
@@ -387,15 +367,16 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: 
             }
             when (plot.stage) {
                 1 -> {
-                    for (dx in listOf(-16f, 0f, 16f)) {
-                        drawCircle(Color(0xFF5AD47A), 6f, Offset(coord.x + dx, coord.y))
+                    for (dx in listOf(-14f, 0f, 14f)) {
+                        drawCircle(Color(0xFF43A047), 6f, Offset(coord.x + dx, coord.y + 4f))
+                        drawCircle(Color(0xFF76FF9A), 4f, Offset(coord.x + dx, coord.y + 1f))
                     }
                 }
                 2 -> {
-                    drawSprite(cropSprite, coord.x + sway * 0.5f, coord.y + 18f, targetHeight = 42f, alpha = 0.88f)
+                    drawSprite(cropSprite, coord.x + sway * 0.5f, coord.y + 22f, targetHeight = 46f, alpha = 0.92f)
                 }
                 3 -> {
-                    drawSprite(cropSprite, coord.x + sway, coord.y + 22f, targetHeight = 64f)
+                    drawSprite(cropSprite, coord.x + sway, coord.y + 24f, targetHeight = 68f)
                     val pulse = 0.55f + 0.45f * sin(t * 5f + coord.plotIndex)
                     drawCircle(Color(0xFFFFF3B0).copy(alpha = pulse), 5.5f, Offset(coord.x + 22f, coord.y - 26f))
                 }
@@ -482,16 +463,90 @@ private fun DrawScope.drawEstateStructureSingle(
     drawContext.canvas.nativeCanvas.drawText(name, x, bottomY + 22f, labelPaint)
 }
 
-private fun DrawScope.drawTradeStall(labelPaint: Paint) {
+private fun DrawScope.drawTradeStall(labelPaint: Paint, atlas: GameSpriteAtlas) {
     val tx = WorldBounds.TRADE_BOARD_X
     val ty = WorldBounds.TRADE_BOARD_Y
-    drawBuildingFoundation(tx, ty + 20f, width = 96f, height = 30f)
-    drawRoundRect(Color(0xFF7D4B28), Offset(tx - 42f, ty - 8f), Size(84f, 40f), CornerRadius(6f, 6f))
-    for (i in 0..4) {
-        val c = if (i % 2 == 0) Color(0xFFE05D44) else Color(0xFFF7F2E4)
-        drawRect(c, Offset(tx - 46f + i * 18.4f, ty - 34f), Size(18.4f, 26f))
+    val bottomY = ty + 38f
+    drawBuildingFoundation(tx, bottomY - 18f, width = 128f, height = 42f)
+    drawSprite(atlas.structMarket, cx = tx, bottomY = bottomY, targetHeight = 132f)
+    drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, bottomY + 22f, labelPaint)
+}
+
+private fun addWorldDecorProps(
+    depthQueue: MutableList<Pair<Float, DrawScope.() -> Unit>>,
+    t: Float,
+    atlas: GameSpriteAtlas
+) {
+    // 1. Crystal Quarry Mine Entrance & Tool Crate (North-East)
+    depthQueue.add(185f to {
+        drawBuildingFoundation(1760f, 170f, width = 148f, height = 48f)
+        drawSprite(atlas.mineEntrance, cx = 1760f, bottomY = 185f, targetHeight = 148f)
+    })
+    depthQueue.add(228f to {
+        drawGroundedShadow(1655f, 224f, 54f, 18f, alpha = 0.38f)
+        drawSprite(atlas.mineCrate, cx = 1655f, bottomY = 228f, targetHeight = 64f)
+    })
+
+    // 2. Village Plaza Stone Well & Barrels
+    depthQueue.add(682f to {
+        drawGroundedShadow(1180f, 676f, 68f, 24f, alpha = 0.42f)
+        drawSprite(atlas.propWell, cx = 1180f, bottomY = 682f, targetHeight = 86f)
+    })
+    depthQueue.add(858f to {
+        drawGroundedShadow(1455f, 852f, 64f, 22f, alpha = 0.40f)
+        drawSprite(atlas.propBarrels, cx = 1455f, bottomY = 858f, targetHeight = 62f)
+    })
+
+    // 3. Pasture Water Trough
+    depthQueue.add(980f to {
+        drawGroundedShadow(495f, 976f, 68f, 22f, alpha = 0.36f)
+        drawSprite(atlas.propTrough, cx = 495f, bottomY = 980f, targetHeight = 52f)
+    })
+
+    // 4. Crossroads Wooden Signposts
+    val signposts = listOf(Offset(945f, 755f), Offset(1590f, 745f), Offset(1110f, 1140f))
+    for (p in signposts) {
+        depthQueue.add(p.y to {
+            drawGroundedShadow(p.x, p.y - 4f, 34f, 12f, alpha = 0.36f)
+            drawSprite(atlas.propSignpost, cx = p.x, bottomY = p.y, targetHeight = 76f)
+        })
     }
-    drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, ty + 56f, labelPaint)
+
+    // 5. Warm Glowing Street Lanterns along Village Avenue & Plaza
+    val lanterns = listOf(
+        Offset(956f, 565f), Offset(1084f, 565f),
+        Offset(1055f, 868f), Offset(1305f, 868f),
+        Offset(1525f, 855f)
+    )
+    val glowPulse = 0.22f + 0.10f * sin(t * 3.4f)
+    for (p in lanterns) {
+        depthQueue.add(p.y to {
+            drawGroundedShadow(p.x, p.y - 4f, 36f, 12f, alpha = 0.36f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFD56B).copy(alpha = glowPulse), Color.Transparent),
+                    center = Offset(p.x + 8f, p.y - 48f),
+                    radius = 52f
+                ),
+                radius = 52f,
+                center = Offset(p.x + 8f, p.y - 48f)
+            )
+            drawSprite(atlas.propLantern, cx = p.x, bottomY = p.y, targetHeight = 82f)
+        })
+    }
+
+    // 6. Decorative Berry Bushes & Village Treasure Chest
+    val bushes = listOf(Offset(825f, 455f), Offset(1220f, 460f), Offset(745f, 870f), Offset(1495f, 675f))
+    for (p in bushes) {
+        depthQueue.add(p.y to {
+            drawGroundedShadow(p.x, p.y - 4f, 58f, 18f, alpha = 0.34f)
+            drawSprite(atlas.propBerryBush, cx = p.x, bottomY = p.y, targetHeight = 56f)
+        })
+    }
+    depthQueue.add(445f to {
+        drawGroundedShadow(1152f, 442f, 46f, 16f, alpha = 0.40f)
+        drawSprite(atlas.propChestOpen, cx = 1152f, bottomY = 445f, targetHeight = 52f)
+    })
 }
 
 private fun DrawScope.drawSovereignMonument(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
@@ -515,18 +570,17 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
     if (node.isTree) {
         val sway = sin(t * 1.8f + node.x * 0.01f) * 2.2f
         drawGroundedShadow(node.x, y + 20f, 68f, 24f, alpha = 0.42f)
-        val (treeSprite, tint) = when (node.kind) {
-            ResourceNodeKind.PINE_TREE -> atlas.treePine to null
-            ResourceNodeKind.OAK_TREE -> atlas.treeOak to null
-            else -> atlas.treeOak to Color(0xFFD98A32).copy(alpha = 0.24f)
+        val (treeSprite, treeH) = when (node.kind) {
+            ResourceNodeKind.PINE_TREE -> atlas.treePine to 126f
+            ResourceNodeKind.OAK_TREE -> atlas.treeOak to 124f
+            else -> atlas.treeBanyan to 136f
         }
         drawSprite(
             bitmap = treeSprite,
             cx = x,
             bottomY = y + 26f,
-            targetHeight = 118f,
+            targetHeight = treeH,
             hitFlash = hitActive && node.shakeTimer > 0.14f,
-            tintOverlay = tint,
             rotationDegrees = sway + hitTilt,
             scaleX = if (hitActive) 1.05f else 1f,
             scaleY = if (hitActive) 0.94f else 1f
@@ -547,18 +601,18 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
         }
     } else {
         drawGroundedShadow(node.x, y + 18f, 64f, 22f, alpha = 0.44f)
-        val (rockSprite, tint) = when (node.kind) {
-            ResourceNodeKind.CRYSTAL_VEIN -> atlas.rockCrystal to null
-            ResourceNodeKind.GOLD_VEIN -> atlas.rockOre to Color(0xFFF2C14E).copy(alpha = 0.26f)
-            else -> atlas.rockOre to null
+        val rockSprite = when (node.kind) {
+            ResourceNodeKind.STONE_ROCK -> atlas.rockStone
+            ResourceNodeKind.GOLD_VEIN -> atlas.rockGold
+            ResourceNodeKind.CRYSTAL_VEIN -> if ((node.x.toInt() % 2) == 0) atlas.rockCrystal else atlas.rockCrystalCyan
+            else -> atlas.rockOre
         }
         drawSprite(
             bitmap = rockSprite,
             cx = x,
             bottomY = y + 22f,
-            targetHeight = 76f,
+            targetHeight = 78f,
             hitFlash = hitActive && node.shakeTimer > 0.14f,
-            tintOverlay = tint,
             rotationDegrees = hitTilt * 0.6f,
             scaleX = if (hitActive) 1.06f else 1f,
             scaleY = if (hitActive) 0.93f else 1f
@@ -680,26 +734,111 @@ private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
 private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: Paint, atlas: GameSpriteAtlas) {
     val baseX = state.playerX
     val baseY = state.playerY
+    val absX = kotlin.math.abs(state.facingX)
+    val absY = kotlin.math.abs(state.facingY)
     val facingLeft = state.facingX < -0.15f
-    val dir = if (facingLeft) -1f else 1f
+    val facingUp = absY > absX && state.facingY < -0.15f
+    val facingDown = absY >= absX && state.facingY >= -0.15f
+    val isMage = state.useMageClass
 
-    // Real 4-frame Chop/Slash Action vs Real 4-frame Walk Cycle vs Idle
     val swingActive = state.swingTimer > 0f
-    val swingProgress = if (swingActive) (1f - (state.swingTimer / 0.30f).coerceIn(0f, 1f)) else 0f
+    val maxSwing = when (state.heroAction) {
+        HeroActionKind.SKILL -> 0.44f
+        HeroActionKind.FISH_CATCH -> 0.52f
+        else -> 0.32f
+    }
+    val swingProgress = if (swingActive) (1f - (state.swingTimer / maxSwing).coerceIn(0f, 1f)) else 0f
     val swingPeak = if (swingActive) sin(swingProgress * PI.toFloat()) else 0f
-    val lungeX = state.facingX * 10f * swingPeak
-    val lungeY = state.facingY * 6f * swingPeak
+    val lungeX = if (state.heroAction == HeroActionKind.SWORD) state.facingX * 9f * swingPeak else 0f
+    val lungeY = if (state.heroAction == HeroActionKind.SWORD) state.facingY * 5f * swingPeak else 0f
+
+    val walkIdx = (kotlin.math.abs((state.walkPhase * 1.45f).toInt())) % 4
+    var flipSprite = false
 
     val currentHeroSprite = when {
+        state.playerHitFlash > 0.08f -> {
+            if (isMage) atlas.mageHurt else atlas.heroHurt
+        }
+        state.fishing.active -> {
+            val fishFrame = ((state.worldTime * 2.5f).toInt() % 2) + 1 // subtle bobbing cast/pull
+            atlas.heroFishFrames[fishFrame]
+        }
         swingActive -> {
-            val actIdx = (swingProgress * 4f).toInt().coerceIn(0, atlas.heroActFrames.lastIndex)
-            atlas.heroActFrames[actIdx]
+            when (state.heroAction) {
+                HeroActionKind.SKILL -> if (isMage) atlas.mageUlt else atlas.heroSpin
+                HeroActionKind.MINE -> {
+                    flipSprite = facingLeft
+                    val idx = (swingProgress * 4f).toInt().coerceIn(0, 3)
+                    atlas.heroMineFrames[idx]
+                }
+                HeroActionKind.CHOP -> {
+                    flipSprite = facingLeft
+                    val idx = if (swingProgress < 0.42f) 0 else 1
+                    atlas.heroChopFrames[idx]
+                }
+                HeroActionKind.FARM_HOE -> {
+                    flipSprite = facingLeft
+                    val idx = if (swingProgress < 0.42f) 0 else 1
+                    atlas.heroHoeFrames[idx]
+                }
+                HeroActionKind.FARM_WATER -> {
+                    flipSprite = facingLeft
+                    val idx = if (swingProgress < 0.50f) 0 else 1
+                    atlas.heroWaterFrames[idx]
+                }
+                HeroActionKind.FISH_CATCH -> atlas.heroFishFrames[3]
+                else -> {
+                    val idx = (swingProgress * 4f).toInt().coerceIn(0, 3)
+                    if (isMage) {
+                        when {
+                            facingDown -> atlas.mageCastDown[idx]
+                            facingLeft -> atlas.mageCastLeft[idx]
+                            else -> atlas.mageCastRight[idx]
+                        }
+                    } else {
+                        when {
+                            facingDown -> atlas.heroSlashDown[idx]
+                            facingLeft -> atlas.heroSlashLeft[idx]
+                            else -> atlas.heroSlashRight[idx]
+                        }
+                    }
+                }
+            }
         }
         state.moving -> {
-            val walkIdx = (kotlin.math.abs((state.walkPhase * 1.45f).toInt())) % atlas.heroWalkFrames.size
-            atlas.heroWalkFrames[walkIdx]
+            if (isMage) {
+                when {
+                    facingUp -> atlas.mageUpFrames[walkIdx]
+                    facingDown -> atlas.mageDownFrames[walkIdx]
+                    facingLeft -> atlas.mageLeftFrames[walkIdx]
+                    else -> atlas.mageRightFrames[walkIdx]
+                }
+            } else {
+                when {
+                    facingUp -> atlas.heroUpFrames[walkIdx]
+                    facingDown -> atlas.heroDownFrames[walkIdx]
+                    facingLeft -> atlas.heroLeftFrames[walkIdx]
+                    else -> atlas.heroRightFrames[walkIdx]
+                }
+            }
         }
-        else -> atlas.hero
+        else -> {
+            if (isMage) {
+                when {
+                    facingUp -> atlas.mageUpFrames[0]
+                    facingDown -> atlas.mageDownFrames[0]
+                    facingLeft -> atlas.mageLeftFrames[0]
+                    else -> atlas.mageRightFrames[0]
+                }
+            } else {
+                when {
+                    facingUp -> atlas.heroUpFrames[0]
+                    facingDown -> atlas.heroDownFrames[0]
+                    facingLeft -> atlas.heroLeftFrames[0]
+                    else -> atlas.heroRightFrames[0]
+                }
+            }
+        }
     }
 
     val idleBreathe = sin(state.worldTime * 3.0f)
@@ -724,7 +863,7 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     }
 
     // Grounded contact shadow right under feet
-    drawGroundedShadow(cx, cy + 20f, 50f, 16f, alpha = 0.48f)
+    drawGroundedShadow(cx, cy + 20f, 52f, 16f, alpha = 0.46f)
 
     // Cosmetic Aura Ring underneath hero
     when (state.save.appearance.auraId) {
@@ -733,43 +872,18 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.5f))
     }
 
-    // Real Frame-by-Frame Animated Hero Sprite (uniform 256x256 foot-aligned canvas!)
+    // True 4-Directional & Context-Action Animated Hero Sprite
+    val targetH = if (swingActive && state.heroAction == HeroActionKind.SKILL) 114f else 104f
     drawSprite(
         bitmap = currentHeroSprite,
         cx = cx,
         bottomY = cy + 26f,
-        targetHeight = 104f,
-        flipX = facingLeft,
+        targetHeight = targetH,
+        flipX = flipSprite,
         hitFlash = state.playerHitFlash > 0f,
         scaleX = scaleX,
         scaleY = scaleY
     )
-
-    // Crescent Slash Trail synced to mid-swing/impact frames (Frames 1 & 2)
-    if (swingActive && swingProgress in 0.20f..0.82f) {
-        val slashAlpha = (1f - kotlin.math.abs(swingProgress - 0.50f) / 0.32f).coerceIn(0f, 1f)
-        val arcTopLeft = Offset(cx - 56f + dir * 24f, cy - 62f)
-        val arcSize = Size(112f, 96f)
-        val startAngle = if (dir > 0f) -75f + swingProgress * 30f else 105f - swingProgress * 30f
-        drawArc(
-            color = Color(0xFFFFC845).copy(alpha = slashAlpha * 0.52f),
-            startAngle = startAngle,
-            sweepAngle = 135f,
-            useCenter = false,
-            topLeft = arcTopLeft,
-            size = arcSize,
-            style = Stroke(width = 14f * slashAlpha + 3f, cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = Color(0xFFFFFBE0).copy(alpha = slashAlpha * 0.92f),
-            startAngle = startAngle + 8f,
-            sweepAngle = 120f,
-            useCenter = false,
-            topLeft = arcTopLeft,
-            size = arcSize,
-            style = Stroke(width = 5f * slashAlpha + 2f, cap = StrokeCap.Round)
-        )
-    }
 
     drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)
 }

@@ -22,9 +22,12 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -36,6 +39,17 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
+
+enum class HeroActionKind {
+    NONE,
+    SWORD,
+    SKILL,
+    CHOP,
+    MINE,
+    FARM_HOE,
+    FARM_WATER,
+    FISH_CATCH
+}
 
 enum class ActivePanel {
     NONE,
@@ -65,6 +79,8 @@ data class GameWorldUiState(
     val moving: Boolean = false,
     val sprinting: Boolean = false,
     val swingTimer: Float = 0f,
+    val heroAction: HeroActionKind = HeroActionKind.NONE,
+    val useMageClass: Boolean = false,
     val skillFlashTimer: Float = 0f,
     val skillCooldown: Float = 0f,
     val playerHp: Int = 116,
@@ -97,6 +113,20 @@ class GameViewModel(
 
     private val _uiState = MutableStateFlow(GameWorldUiState())
     val uiState: StateFlow<GameWorldUiState> = _uiState.asStateFlow()
+
+    private val _sfxEvents = MutableSharedFlow<SfxEvent>(extraBufferCapacity = 32)
+    val sfxEvents: SharedFlow<SfxEvent> = _sfxEvents.asSharedFlow()
+
+    private fun emitSfx(type: SfxType, volume: Float = 0.80f, pitchJitter: Float = 0.06f) {
+        _sfxEvents.tryEmit(SfxEvent(type, volume, pitchJitter))
+    }
+
+    fun toggleHeroClass() {
+        _uiState.update { it.copy(useMageClass = !it.useMageClass) }
+        val isMage = _uiState.value.useMageClass
+        emitSfx(if (isMage) SfxType.MAGIC else SfxType.SWORD, volume = 0.72f)
+        showBanner(if (isMage) "Gaya Hero: Penyihir Aether!" else "Gaya Hero: Ksatria Lembah!")
+    }
 
     // Live Cloud Streams (Two-Tier CancellationException -> FirebaseFirestoreException Unwrapping)
     val leaderboardState: StateFlow<UiState<List<RealmProfile>>> = repository.observeRealmLeaderboard()
@@ -671,7 +701,8 @@ class GameViewModel(
 
         val target = state.nearbyTarget
         if (target == null) {
-            _uiState.update { it.copy(swingTimer = 0.25f) }
+            emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.65f)
+            _uiState.update { it.copy(swingTimer = 0.28f, heroAction = HeroActionKind.SWORD) }
             showBanner("Dekati monster, pohon, tambang, lahan, ternak, dermaga, atau warga!")
             return
         }
@@ -712,13 +743,20 @@ class GameViewModel(
         val activeRaid = currentActiveRaid()
         val nearRaid = activeRaid != null && WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y) <= 250f
 
+        emitSfx(SfxType.SKILL, volume = 0.88f, pitchJitter = 0.03f)
         _uiState.update {
             it.copy(
                 save = it.save.copy(energy = (it.save.energy - 8L).coerceAtLeast(0L)),
-                swingTimer = 0.36f,
+                swingTimer = 0.44f,
+                heroAction = HeroActionKind.SKILL,
                 skillFlashTimer = 0.55f,
                 skillCooldown = 4.5f,
-                popups = it.popups + createPopup("TEBASAN AETHER!", px, py - 58f, 0xFFB888FF)
+                popups = it.popups + createPopup(
+                    if (it.useMageClass) "LINGKARAN AETHER!" else "TEBASAN AETHER!",
+                    px,
+                    py - 58f,
+                    0xFFB888FF
+                )
             )
         }
 
@@ -792,11 +830,20 @@ class GameViewModel(
             } else it
         }
 
+        if (!isSkill) {
+            emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
+        }
+        emitSfx(SfxType.HIT, volume = if (isCrit) 0.88f else 0.72f)
+        if (killed) {
+            emitSfx(SfxType.DEFEAT, volume = 0.84f, pitchJitter = 0.04f)
+        }
+
         _uiState.update {
             it.copy(
                 save = updatedSave,
                 monsters = updatedMonsters,
-                swingTimer = 0.28f,
+                swingTimer = if (isSkill) it.swingTimer else 0.30f,
+                heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
                 popups = it.popups + newPopups
             )
         }
@@ -812,9 +859,14 @@ class GameViewModel(
         val (dmg, isCrit) = computeCombatDamage(state.save, isSkill)
         val bx = WorldBounds.RAID_ARENA_X
         val by = WorldBounds.RAID_ARENA_Y
+        if (!isSkill) {
+            emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
+        }
+        emitSfx(SfxType.HIT, volume = if (isCrit) 0.90f else 0.76f)
         _uiState.update {
             it.copy(
-                swingTimer = 0.30f,
+                swingTimer = if (isSkill) it.swingTimer else 0.32f,
+                heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
                 bossHitFlash = 0.26f,
                 popups = it.popups + createPopup(
                     if (isCrit) "RAID KRIT -$dmg!" else "RAID -$dmg",
@@ -892,11 +944,16 @@ class GameViewModel(
             if (it.id == nodeId) it.copy(hp = newHp, respawnAtMs = respawnMs, shakeTimer = 0.25f) else it
         }
 
+        emitSfx(if (node.isTree) SfxType.CHOP else SfxType.MINE, volume = 0.84f)
+        if (destroyed) {
+            emitSfx(SfxType.COIN, volume = 0.65f, pitchJitter = 0.04f)
+        }
         _uiState.update {
             it.copy(
                 save = updatedSave.withRecomputedPower(),
                 nodes = updatedNodes,
-                swingTimer = 0.28f,
+                swingTimer = 0.32f,
+                heroAction = if (node.isTree) HeroActionKind.CHOP else HeroActionKind.MINE,
                 popups = it.popups + newPopups
             )
         }
@@ -935,11 +992,13 @@ class GameViewModel(
                     .copy(farmPlots = newPlots, energy = (state.save.energy - 3L).coerceAtLeast(0L))
                     .withRecomputedPower()
                 val cropName = GameCatalog.cropBySeedId[seedId]?.name ?: "Tanaman"
+                emitSfx(SfxType.CHOP, volume = 0.52f, pitchJitter = 0.08f)
                 _uiState.update {
                     it.copy(
                         save = updated,
                         selectedSeedId = seedId,
-                        swingTimer = 0.24f,
+                        swingTimer = 0.30f,
+                        heroAction = HeroActionKind.FARM_HOE,
                         popups = it.popups + createPopup("Tanam $cropName", coord.x, coord.y - 26f, 0xFF3CCB7F)
                     )
                 }
@@ -954,10 +1013,12 @@ class GameViewModel(
                     if (it.plotIndex == plotIndex) it.copy(watered = true) else it
                 }
                 val updated = state.save.copy(farmPlots = newPlots).addXp(4L).withRecomputedPower()
+                emitSfx(SfxType.WATER, volume = 0.78f)
                 _uiState.update {
                     it.copy(
                         save = updated,
-                        swingTimer = 0.24f,
+                        swingTimer = 0.32f,
+                        heroAction = HeroActionKind.FARM_WATER,
                         popups = it.popups + createPopup("Disiram! 1.75x", coord.x, coord.y - 28f, 0xFF3BB8D8)
                     )
                 }
@@ -975,10 +1036,12 @@ class GameViewModel(
                     .incrementQuest("crops_harvested", 1)
                     .addXp(cropDef.xpReward.toLong())
                     .withRecomputedPower()
+                emitSfx(SfxType.COIN, volume = 0.76f)
                 _uiState.update {
                     it.copy(
                         save = updated,
-                        swingTimer = 0.28f,
+                        swingTimer = 0.30f,
+                        heroAction = HeroActionKind.FARM_HOE,
                         popups = it.popups + createPopup("+$qty ${cropDef.name}", coord.x, coord.y - 30f, cropDef.colorHex)
                     )
                 }
@@ -1006,10 +1069,12 @@ class GameViewModel(
                 .incrementQuest("animals_collected", 1)
                 .addXp(def.xpReward.toLong())
                 .withRecomputedPower()
+            emitSfx(SfxType.COIN, volume = 0.74f)
             _uiState.update {
                 it.copy(
                     save = updated,
-                    swingTimer = 0.22f,
+                    swingTimer = 0.24f,
+                    heroAction = HeroActionKind.NONE,
                     popups = it.popups + createPopup("+1 $prodName", pos.x, pos.y - 34f, def.colorHex)
                 )
             }
@@ -1046,6 +1111,7 @@ class GameViewModel(
             "golden_koi" -> 1.15f
             else -> 0.95f
         }
+        emitSfx(SfxType.FISH_CAST, volume = 0.80f)
         _uiState.update {
             it.copy(
                 fishing = FishingMinigameState(
@@ -1083,16 +1149,19 @@ class GameViewModel(
                 .incrementQuest("fish_caught", 1)
                 .addXp(xp)
                 .withRecomputedPower()
+            emitSfx(SfxType.FISH_CATCH, volume = 0.86f, pitchJitter = 0.03f)
             _uiState.update {
                 it.copy(
                     save = updated,
                     fishing = FishingMinigameState(),
-                    swingTimer = 0.30f,
+                    swingTimer = 0.52f,
+                    heroAction = HeroActionKind.FISH_CATCH,
                     popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", WorldBounds.PIER_X + 35f, WorldBounds.PIER_Y - 35f, fishDef?.accentHex ?: 0xFF3BB8D8)
                 )
             }
             scheduleCloudSave()
         } else {
+            emitSfx(SfxType.WATER, volume = 0.65f)
             val updated = state.save.copy(energy = (state.save.energy - 3L).coerceAtLeast(0L))
             _uiState.update {
                 it.copy(
