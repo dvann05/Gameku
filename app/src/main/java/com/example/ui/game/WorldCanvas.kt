@@ -99,62 +99,89 @@ fun WorldCanvas(
             // 4. Farm Terraces (8 Interactive Plots)
             drawFarmZone(state.save.farmPlots, t, atlas)
 
-            // 5. Fenced Pasture & Wooden Barn
-            drawPastureZone(atlas)
+            // 5. Fenced Pasture Ground & Fence (Barn is Y-sorted below)
+            drawPastureZone()
 
-            // 6. Player House (6 Architectural Tiers) & Built Estate Structures
-            drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
-            drawEstateStructures(state.save.structures, t, labelPaint, atlas)
+            // 6. Active Target Highlight Ring (on ground under entities)
+            state.nearbyTarget?.let { target ->
+                drawTargetRing(target, t)
+            }
 
-            // 7. Village Square Landmarks (Trade Board & Sovereign Monument)
-            drawVillageLandmarks(t, labelPaint, atlas)
+            // 6b. Special Aether Skill Shockwave (on ground)
+            drawSpecialSkillWave(state.playerX, state.playerY, state.skillFlashTimer)
 
-            // 8. Resource Nodes (Forest Trees & Crystal Quarry Rocks)
+            // 7. Y-Depth Sorted World Entities (Buildings, Trees, Rocks, Livestock, NPCs, Monsters, Boss, Player)
+            val depthQueue = ArrayList<Pair<Float, DrawScope.() -> Unit>>(64)
+
+            // Red Barn inside Pasture
+            depthQueue.add(1042f to { drawPastureBarn(atlas) })
+
+            // Player House (6 Architectural Tiers)
+            depthQueue.add((WorldBounds.HOUSE_Y + 62f) to {
+                drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
+            })
+
+            // Built Estate Structures
+            for (struct in GameCatalog.structures) {
+                if (state.save.structures.contains(struct.id)) {
+                    depthQueue.add((struct.worldY + 34f) to {
+                        drawEstateStructureSingle(struct.id, struct.name, struct.worldX, struct.worldY, t, labelPaint, atlas)
+                    })
+                }
+            }
+
+            // Village Square Landmarks
+            depthQueue.add((WorldBounds.TRADE_BOARD_Y + 32f) to { drawTradeStall(labelPaint) })
+            depthQueue.add((WorldBounds.RANK_MONUMENT_Y + 32f) to { drawSovereignMonument(t, labelPaint, atlas) })
+
+            // Resource Nodes (Trees & Crystal Quarry Rocks)
             for (node in state.nodes) {
                 if (!node.isDepleted) {
-                    drawResourceNode(node, t, atlas)
+                    depthQueue.add((node.y + 24f) to { drawResourceNode(node, t, atlas) })
                 } else {
                     drawDepletedStump(node)
                 }
             }
 
-            // 9. Animated Livestock inside Pasture
+            // Animated Livestock inside Pasture
             for (anim in state.animalPositions) {
                 val animState = state.save.animals.firstOrNull { it.animalId == anim.animalId }
                 val ready = animState != null && nowMs >= animState.readyAtMs
-                drawLivestock(anim, ready, t, atlas)
+                depthQueue.add((anim.y + 20f) to { drawLivestock(anim, ready, t, atlas) })
             }
 
-            // 10. Villager NPCs
+            // Villager NPCs
             for (npc in GameCatalog.npcs) {
-                drawVillagerNpc(npc, t, labelPaint, subPaint, atlas)
+                depthQueue.add((npc.worldY + 24f) to { drawVillagerNpc(npc, t, labelPaint, subPaint, atlas) })
             }
 
-            // 10b. Patrolling Frontier Monsters (Rimba Goblin, Reruntuhan Golem, Kawah Naga)
+            // Patrolling Frontier Monsters
             for (mon in state.monsters) {
-                drawWorldMonster(mon, t, labelPaint, atlas)
+                if (mon.isAlive) {
+                    depthQueue.add((mon.y + 20f) to { drawWorldMonster(mon, t, labelPaint, atlas) })
+                }
             }
 
-            // 10c. Active Multiplayer Raid Boss inside Kawah Naga
+            // Active Multiplayer Raid Boss inside Kawah Naga
             if (activeRaid != null) {
-                drawRaidBossEntity(activeRaid, state.bossHitFlash, state.bossTelegraphProgress, t, labelPaint, atlas)
+                depthQueue.add((WorldBounds.RAID_ARENA_Y + 76f) to {
+                    drawRaidBossEntity(activeRaid, state.bossHitFlash, state.bossTelegraphProgress, t, labelPaint, atlas)
+                })
             }
 
-            // 10d. Online Party Teammates
+            // Online Party Teammates
             for (mate in partyTeammates) {
-                drawPartyTeammate(mate, t, labelPaint, atlas)
+                depthQueue.add((mate.posY + 24f) to { drawPartyTeammate(mate, t, labelPaint, atlas) })
             }
 
-            // 11. Active Target Highlight Ring
-            state.nearbyTarget?.let { target ->
-                drawTargetRing(target, t)
+            // Player Character + Walk Dust + Chop/Sword Swing Arc
+            depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, atlas) })
+
+            // Sort back-to-front by footY so player naturally walks behind/in front of buildings & trees!
+            depthQueue.sortBy { it.first }
+            for ((_, drawEntity) in depthQueue) {
+                drawEntity()
             }
-
-            // 11b. Special Aether Skill Shockwave
-            drawSpecialSkillWave(state.playerX, state.playerY, state.skillFlashTimer)
-
-            // 12. Player Character + Tool/Weapon Swing Arc
-            drawPlayerCharacter(state, labelPaint, atlas)
 
             // 12b. Waypoint Directional Guide Arrow
             state.waypoint?.let { wp ->
@@ -377,7 +404,7 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: 
     }
 }
 
-private fun DrawScope.drawPastureZone(atlas: GameSpriteAtlas) {
+private fun DrawScope.drawPastureZone() {
     // Lush clover pasture highlight
     drawRoundRect(
         color = Color(0xFF8BD86A).copy(alpha = 0.16f),
@@ -393,10 +420,13 @@ private fun DrawScope.drawPastureZone(atlas: GameSpriteAtlas) {
         cornerRadius = CornerRadius(24f, 24f),
         style = Stroke(width = 10f)
     )
-    // HD Hand-Painted Red Barn on left edge of pasture
+}
+
+private fun DrawScope.drawPastureBarn(atlas: GameSpriteAtlas) {
+    // Grounded Red Barn on left edge of pasture
     val bx = 310f
     val by = 1042f
-    drawOval(Color(0xFF132617).copy(alpha = 0.42f), Offset(bx - 64f, by - 22f), Size(128f, 36f))
+    drawBuildingFoundation(bx, by - 22f, width = 128f, height = 46f)
     drawSprite(atlas.farmBarn, cx = bx, bottomY = by, targetHeight = 132f)
 }
 
@@ -413,13 +443,10 @@ private fun DrawScope.drawPlayerHouse(level: Int, t: Float, labelPaint: Paint, a
         else -> atlas.housePalace to 275f
     }
 
-    val footprintW = height * 0.95f
-    drawOval(
-        color = Color(0xFF102616).copy(alpha = 0.44f),
-        topLeft = Offset(cx - footprintW / 2f, cy + 28f),
-        size = Size(footprintW, 54f)
-    )
-    drawSprite(sprite, cx = cx, bottomY = cy + 64f, targetHeight = height)
+    // Grounded earthen courtyard + tight contact shadow tucked directly under building base
+    val bottomY = cy + 62f
+    drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.94f, height = height * 0.34f)
+    drawSprite(sprite, cx = cx, bottomY = bottomY, targetHeight = height)
 
     if (level >= 6) {
         val glow = 0.45f + 0.45f * sin(t * 3.5f)
@@ -427,73 +454,128 @@ private fun DrawScope.drawPlayerHouse(level: Int, t: Float, labelPaint: Paint, a
     }
 
     val tierName = GameCatalog.houseTiers.firstOrNull { it.level == level }?.name ?: "Rumah Lv.$level"
-    drawContext.canvas.nativeCanvas.drawText("$tierName (Lv.$level)", cx, cy + 92f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText("$tierName (Lv.$level)", cx, bottomY + 28f, labelPaint)
 }
 
-private fun DrawScope.drawEstateStructures(builtIds: List<String>, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
-    for (struct in GameCatalog.structures) {
-        if (!builtIds.contains(struct.id)) continue
-        val x = struct.worldX
-        val y = struct.worldY
-        drawOval(Color(0xFF14291A).copy(alpha = 0.42f), Offset(x - 44f, y + 14f), Size(88f, 28f))
-        val sprite = when (struct.id) {
-            "windmill" -> atlas.structWindmill
-            "forge" -> atlas.structForge
-            "watchtower" -> atlas.structWatchtower
-            else -> atlas.structMonument
-        }
-        drawSprite(sprite, cx = x, bottomY = y + 32f, targetHeight = 126f)
-        if (struct.id == "monument") {
-            drawCircle(Color(0xFFE0C8FF).copy(alpha = 0.30f + 0.25f * sin(t * 4f)), 32f, Offset(x, y - 34f))
-        }
-        drawContext.canvas.nativeCanvas.drawText(struct.name, x, y + 54f, labelPaint)
+private fun DrawScope.drawEstateStructureSingle(
+    id: String,
+    name: String,
+    x: Float,
+    y: Float,
+    t: Float,
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas
+) {
+    val bottomY = y + 34f
+    drawBuildingFoundation(x, bottomY - 18f, width = 94f, height = 34f)
+    val sprite = when (id) {
+        "windmill" -> atlas.structWindmill
+        "forge" -> atlas.structForge
+        "watchtower" -> atlas.structWatchtower
+        else -> atlas.structMonument
     }
+    val sway = if (id == "windmill") sin(t * 1.4f) * 1.2f else 0f
+    drawSprite(sprite, cx = x, bottomY = bottomY, targetHeight = 126f, rotationDegrees = sway)
+    if (id == "monument") {
+        drawCircle(Color(0xFFE0C8FF).copy(alpha = 0.30f + 0.25f * sin(t * 4f)), 32f, Offset(x, y - 34f))
+    }
+    drawContext.canvas.nativeCanvas.drawText(name, x, bottomY + 22f, labelPaint)
 }
 
-private fun DrawScope.drawVillageLandmarks(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
-    // Player Trade Plaza Stall
+private fun DrawScope.drawTradeStall(labelPaint: Paint) {
     val tx = WorldBounds.TRADE_BOARD_X
     val ty = WorldBounds.TRADE_BOARD_Y
-    drawOval(Color(0xFF223526).copy(alpha = 0.4f), Offset(tx - 46f, ty + 20f), Size(92f, 26f))
+    drawBuildingFoundation(tx, ty + 20f, width = 96f, height = 30f)
     drawRoundRect(Color(0xFF7D4B28), Offset(tx - 42f, ty - 8f), Size(84f, 40f), CornerRadius(6f, 6f))
     for (i in 0..4) {
         val c = if (i % 2 == 0) Color(0xFFE05D44) else Color(0xFFF7F2E4)
         drawRect(c, Offset(tx - 46f + i * 18.4f, ty - 34f), Size(18.4f, 26f))
     }
     drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, ty + 56f, labelPaint)
+}
 
-    // Sovereign Leaderboard Monument (HD Obelisk)
+private fun DrawScope.drawSovereignMonument(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     val rx = WorldBounds.RANK_MONUMENT_X
     val ry = WorldBounds.RANK_MONUMENT_Y
-    drawOval(Color(0xFF182A1E).copy(alpha = 0.44f), Offset(rx - 38f, ry + 14f), Size(76f, 24f))
-    drawSprite(atlas.structMonument, cx = rx, bottomY = ry + 32f, targetHeight = 112f)
+    val bottomY = ry + 32f
+    drawBuildingFoundation(rx, bottomY - 14f, width = 80f, height = 28f)
+    drawSprite(atlas.structMonument, cx = rx, bottomY = bottomY, targetHeight = 112f)
     val pulse = 0.25f + 0.2f * sin(t * 3f)
     drawCircle(Color(0xFFF2C14E).copy(alpha = pulse), 26f, Offset(rx, ry - 32f))
-    drawContext.canvas.nativeCanvas.drawText("Tugu Penguasa", rx, ry + 54f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText("Tugu Penguasa", rx, bottomY + 24f, labelPaint)
 }
 
 private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: GameSpriteAtlas) {
-    val shake = if (node.shakeTimer > 0f) sin(node.shakeTimer * 55f) * 6f else 0f
+    val hitActive = node.shakeTimer > 0f
+    val shake = if (hitActive) sin(node.shakeTimer * 58f) * 7f else 0f
+    val hitTilt = if (hitActive) sin(node.shakeTimer * 52f) * 9f else 0f
     val x = node.x + shake
     val y = node.y
 
     if (node.isTree) {
-        val sway = sin(t * 1.8f + node.x * 0.01f) * 2.5f
-        drawOval(Color(0xFF112617).copy(alpha = 0.44f), Offset(x - 36f, y + 12f), Size(72f, 26f))
+        val sway = sin(t * 1.8f + node.x * 0.01f) * 2.2f
+        drawGroundedShadow(node.x, y + 20f, 68f, 24f, alpha = 0.42f)
         val (treeSprite, tint) = when (node.kind) {
             ResourceNodeKind.PINE_TREE -> atlas.treePine to null
             ResourceNodeKind.OAK_TREE -> atlas.treeOak to null
             else -> atlas.treeOak to Color(0xFFD98A32).copy(alpha = 0.24f)
         }
-        drawSprite(treeSprite, cx = x + sway, bottomY = y + 28f, targetHeight = 118f, tintOverlay = tint)
+        drawSprite(
+            bitmap = treeSprite,
+            cx = x,
+            bottomY = y + 26f,
+            targetHeight = 118f,
+            hitFlash = hitActive && node.shakeTimer > 0.14f,
+            tintOverlay = tint,
+            rotationDegrees = sway + hitTilt,
+            scaleX = if (hitActive) 1.05f else 1f,
+            scaleY = if (hitActive) 0.94f else 1f
+        )
+        // Flying leaf & wood chip particles when chopped!
+        if (hitActive) {
+            val p = (1f - node.shakeTimer / 0.28f).coerceIn(0f, 1f)
+            for (i in 0..5) {
+                val ang = -PI.toFloat() * 0.85f + i * 0.42f
+                val dist = 16f + p * 44f
+                val chipColor = if (i % 2 == 0) Color(0xFF63D471) else Color(0xFFD9A066)
+                drawCircle(
+                    color = chipColor.copy(alpha = (1f - p) * 0.92f),
+                    radius = 5.5f * (1f - p) + 1.5f,
+                    center = Offset(node.x + cos(ang) * dist, y - 22f + sin(ang) * dist + p * p * 26f)
+                )
+            }
+        }
     } else {
-        drawOval(Color(0xFF141B22).copy(alpha = 0.46f), Offset(x - 34f, y + 12f), Size(68f, 24f))
+        drawGroundedShadow(node.x, y + 18f, 64f, 22f, alpha = 0.44f)
         val (rockSprite, tint) = when (node.kind) {
             ResourceNodeKind.CRYSTAL_VEIN -> atlas.rockCrystal to null
             ResourceNodeKind.GOLD_VEIN -> atlas.rockOre to Color(0xFFF2C14E).copy(alpha = 0.26f)
             else -> atlas.rockOre to null
         }
-        drawSprite(rockSprite, cx = x, bottomY = y + 24f, targetHeight = 76f, tintOverlay = tint)
+        drawSprite(
+            bitmap = rockSprite,
+            cx = x,
+            bottomY = y + 22f,
+            targetHeight = 76f,
+            hitFlash = hitActive && node.shakeTimer > 0.14f,
+            tintOverlay = tint,
+            rotationDegrees = hitTilt * 0.6f,
+            scaleX = if (hitActive) 1.06f else 1f,
+            scaleY = if (hitActive) 0.93f else 1f
+        )
+        if (hitActive) {
+            val p = (1f - node.shakeTimer / 0.28f).coerceIn(0f, 1f)
+            for (i in 0..5) {
+                val ang = i * (PI.toFloat() / 3f) + 0.25f
+                val dist = 14f + p * 38f
+                val sparkCol = if (node.kind == ResourceNodeKind.CRYSTAL_VEIN) Color(0xFF80F2FF) else Color(0xFFFFE082)
+                drawCircle(
+                    color = sparkCol.copy(alpha = (1f - p) * 0.95f),
+                    radius = 4.5f * (1f - p) + 1.5f,
+                    center = Offset(node.x + cos(ang) * dist, y - 14f + sin(ang) * dist)
+                )
+            }
+        }
         if (node.kind == ResourceNodeKind.CRYSTAL_VEIN || node.kind == ResourceNodeKind.GOLD_VEIN) {
             val shimmer = 0.35f + 0.55f * sin(t * 4.5f + node.x)
             drawCircle(Color.White.copy(alpha = shimmer), 4f, Offset(x + 12f, y - 22f))
@@ -518,11 +600,13 @@ private fun DrawScope.drawDepletedStump(node: ResourceNode) {
 }
 
 private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Float, atlas: GameSpriteAtlas) {
-    val hop = kotlin.math.abs(sin(t * 5f + anim.x * 0.05f)) * 4f
+    val phase = t * 5.2f + anim.x * 0.05f
+    val hop = kotlin.math.abs(sin(phase)) * 4.5f
+    val tilt = sin(phase) * 5f
     val x = anim.x
     val y = anim.y - hop
 
-    drawOval(Color(0xFF142B19).copy(alpha = 0.38f), Offset(anim.x - 20f, anim.y + 10f), Size(40f, 14f))
+    drawGroundedShadow(anim.x, anim.y + 16f, 38f, 13f, alpha = 0.38f)
 
     val (sprite, h) = when (anim.animalType) {
         "chicken" -> atlas.animalChicken to 44f
@@ -530,7 +614,15 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
         "cow" -> atlas.animalCow to 62f
         else -> atlas.animalStag to 72f
     }
-    drawSprite(sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = !anim.facingRight)
+    drawSprite(
+        bitmap = sprite,
+        cx = x,
+        bottomY = y + 20f,
+        targetHeight = h,
+        flipX = !anim.facingRight,
+        rotationDegrees = tilt,
+        scaleY = 1f + sin(phase * 2f) * 0.04f
+    )
 
     if (ready) {
         val bob = sin(t * 6f) * 3f
@@ -540,11 +632,11 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
 }
 
 private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, subPaint: Paint, atlas: GameSpriteAtlas) {
-    val bob = sin(t * 2.6f + npc.worldX * 0.02f) * 2.2f
+    val breathe = sin(t * 2.6f + npc.worldX * 0.02f)
     val x = npc.worldX
-    val y = npc.worldY + bob
+    val y = npc.worldY
 
-    drawOval(Color(0xFF132619).copy(alpha = 0.44f), Offset(x - 22f, npc.worldY + 12f), Size(44f, 16f))
+    drawGroundedShadow(x, npc.worldY + 18f, 44f, 15f, alpha = 0.42f)
     val (sprite, tint) = when (npc.id) {
         "elder_arya" -> atlas.npcElder to null
         "smith_raka" -> atlas.npcSmith to null
@@ -552,7 +644,15 @@ private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, 
         "angler_laras" -> atlas.npcMerchant to Color(0xFF3BB8D8).copy(alpha = 0.18f)
         else -> atlas.npcSmith to Color(0xFFD84339).copy(alpha = 0.16f)
     }
-    drawSprite(sprite, cx = x, bottomY = y + 24f, targetHeight = 82f, tintOverlay = tint)
+    drawSprite(
+        bitmap = sprite,
+        cx = x,
+        bottomY = y + 24f,
+        targetHeight = 82f,
+        tintOverlay = tint,
+        scaleX = 1f - breathe * 0.02f,
+        scaleY = 1f + breathe * 0.028f
+    )
 
     drawContext.canvas.nativeCanvas.drawText(npc.name, x, npc.worldY + 46f, labelPaint)
     drawContext.canvas.nativeCanvas.drawText(npc.role, x, npc.worldY - 62f, subPaint)
@@ -578,46 +678,103 @@ private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
 }
 
 private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: Paint, atlas: GameSpriteAtlas) {
-    val cx = state.playerX
-    val cy = state.playerY
-    val bob = if (state.moving) kotlin.math.abs(sin(state.walkPhase)) * 5f else sin(state.worldTime * 3f) * 1.6f
+    val baseX = state.playerX
+    val baseY = state.playerY
+    val facingLeft = state.facingX < -0.15f
+    val dir = if (facingLeft) -1f else 1f
 
-    // Ground shadow
-    drawOval(Color(0xFF0E2014).copy(alpha = 0.48f), Offset(cx - 24f, cy + 12f), Size(48f, 16f))
+    // Swing lunge & lean physics when chopping, mining, or attacking
+    val swingActive = state.swingTimer > 0f
+    val swingProgress = if (swingActive) (1f - (state.swingTimer / 0.26f).coerceIn(0f, 1f)) else 0f
+    val swingPeak = if (swingActive) sin(swingProgress * PI.toFloat()) else 0f
+    val lungeX = state.facingX * 15f * swingPeak
+    val lungeY = state.facingY * 10f * swingPeak
+
+    // Dynamic walk bounce, rock tilt, and squash-stretch (eliminates flat paper feel!)
+    val walkBounce = if (state.moving) kotlin.math.abs(sin(state.walkPhase)) * (if (state.sprinting) 9f else 6.5f) else 0f
+    val walkTilt = if (state.moving) sin(state.walkPhase) * (if (state.sprinting) 8.5f else 6f) else 0f
+    val swingTilt = dir * 18f * swingPeak
+    val idleBreathe = sin(state.worldTime * 3.0f)
+
+    val scaleY = when {
+        swingActive -> 1f - 0.08f * swingPeak
+        state.moving -> 1f + sin(state.walkPhase * 2f) * 0.06f
+        else -> 1f + idleBreathe * 0.028f
+    }
+    val scaleX = when {
+        swingActive -> 1f + 0.09f * swingPeak
+        state.moving -> 1f - sin(state.walkPhase * 2f) * 0.045f
+        else -> 1f - idleBreathe * 0.02f
+    }
+
+    val cx = baseX + lungeX
+    val cy = baseY + lungeY
+
+    // Animated Footstep Dust Puffs behind feet while moving
+    if (state.moving) {
+        val dustScale = if (state.sprinting) 1.35f else 1.0f
+        for (i in 0..2) {
+            val puffPhase = ((state.walkPhase * 0.45f + i * 0.33f) % 1f)
+            val trailDist = 14f + puffPhase * 26f * dustScale
+            val px = baseX - state.facingX * trailDist + sin(state.worldTime * 9f + i * 2f) * 4f
+            val py = baseY + 18f - state.facingY * trailDist - puffPhase * 7f
+            val alpha = (1f - puffPhase) * 0.48f
+            val radius = (4f + puffPhase * 6.5f) * dustScale
+            drawCircle(Color(0xFFE8DFC8).copy(alpha = alpha), radius, Offset(px, py))
+        }
+    }
+
+    // Grounded contact shadow (scales subtly with jump/bounce height)
+    val shadowScale = (1f - walkBounce * 0.022f).coerceIn(0.75f, 1.05f)
+    drawGroundedShadow(cx, cy + 18f, 48f * shadowScale, 16f * shadowScale, alpha = 0.48f)
 
     // Cosmetic Aura Ring underneath hero
     when (state.save.appearance.auraId) {
-        "aura_leaf" -> drawOval(Color(0xFF3CCB7F).copy(alpha = 0.30f), Offset(cx - 34f, cy + 4f), Size(68f, 24f))
-        "aura_gold" -> drawOval(Color(0xFFF2C14E).copy(alpha = 0.45f), Offset(cx - 36f, cy + 3f), Size(72f, 26f), style = Stroke(3.5f))
-        "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 2f), Size(76f, 28f), style = Stroke(3.5f))
+        "aura_leaf" -> drawOval(Color(0xFF3CCB7F).copy(alpha = 0.30f), Offset(cx - 34f, cy + 6f), Size(68f, 24f))
+        "aura_gold" -> drawOval(Color(0xFFF2C14E).copy(alpha = 0.45f), Offset(cx - 36f, cy + 5f), Size(72f, 26f), style = Stroke(3.5f))
+        "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.5f))
     }
 
-    // HD Hand-Painted Hero Sprite
+    // HD Hand-Painted Hero Sprite with lively motion
     drawSprite(
         bitmap = atlas.hero,
         cx = cx,
-        bottomY = cy + 24f - bob,
+        bottomY = cy + 24f - walkBounce,
         targetHeight = 86f,
-        flipX = state.facingX < -0.15f,
-        hitFlash = state.playerHitFlash > 0f
+        flipX = facingLeft,
+        hitFlash = state.playerHitFlash > 0f,
+        rotationDegrees = walkTilt + swingTilt,
+        scaleX = scaleX,
+        scaleY = scaleY
     )
 
-    // Golden Sword Swing Slash Arc
-    if (state.swingTimer > 0f) {
-        val dir = if (state.facingX < -0.15f) -1f else 1f
+    // Vibrant Double-Layered Chop / Sword Swing Arc + Impact Spark
+    if (swingActive) {
         val slashAlpha = (state.swingTimer / 0.26f).coerceIn(0f, 1f)
+        val arcTopLeft = Offset(cx - 56f + dir * 20f, cy - 62f)
+        val arcSize = Size(112f, 96f)
+        val startAngle = if (dir > 0f) -75f + swingProgress * 28f else 105f - swingProgress * 28f
         drawArc(
-            color = Color(0xFFFFE588).copy(alpha = slashAlpha * 0.9f),
-            startAngle = if (dir > 0f) -65f else 115f,
-            sweepAngle = 130f,
+            color = Color(0xFFFFC845).copy(alpha = slashAlpha * 0.55f),
+            startAngle = startAngle,
+            sweepAngle = 140f,
             useCenter = false,
-            topLeft = Offset(cx - 52f + dir * 16f, cy - 58f),
-            size = Size(104f, 92f),
-            style = Stroke(width = 8f * slashAlpha + 2f, cap = StrokeCap.Round)
+            topLeft = arcTopLeft,
+            size = arcSize,
+            style = Stroke(width = 16f * slashAlpha + 4f, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color(0xFFFFFBE0).copy(alpha = slashAlpha * 0.95f),
+            startAngle = startAngle + 8f,
+            sweepAngle = 124f,
+            useCenter = false,
+            topLeft = arcTopLeft,
+            size = arcSize,
+            style = Stroke(width = 6f * slashAlpha + 2f, cap = StrokeCap.Round)
         )
     }
 
-    drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, cy + 46f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)
 }
 
 private fun DrawScope.drawAmbientAtmosphere(t: Float) {

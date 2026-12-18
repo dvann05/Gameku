@@ -5,7 +5,9 @@ import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
@@ -90,6 +92,52 @@ fun rememberGameSpriteAtlas(): GameSpriteAtlas {
     return remember(context) { GameSpriteAtlas(context.resources) }
 }
 
+fun DrawScope.drawGroundedShadow(
+    cx: Float,
+    footY: Float,
+    width: Float,
+    height: Float,
+    alpha: Float = 0.42f
+) {
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF0A170E).copy(alpha = alpha),
+                Color(0xFF0A170E).copy(alpha = alpha * 0.45f),
+                Color.Transparent
+            ),
+            center = Offset(cx, footY),
+            radius = (width * 0.55f).coerceAtLeast(10f)
+        ),
+        topLeft = Offset(cx - width / 2f, footY - height / 2f),
+        size = Size(width, height)
+    )
+}
+
+fun DrawScope.drawBuildingFoundation(
+    cx: Float,
+    footY: Float,
+    width: Float,
+    height: Float
+) {
+    // Soft earthy grass-to-soil courtyard pad so 3/4 buildings sit firmly planted on the ground
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF6E573B).copy(alpha = 0.52f),
+                Color(0xFF5A4831).copy(alpha = 0.28f),
+                Color.Transparent
+            ),
+            center = Offset(cx, footY),
+            radius = (width * 0.56f).coerceAtLeast(16f)
+        ),
+        topLeft = Offset(cx - width * 0.56f, footY - height * 0.55f),
+        size = Size(width * 1.12f, height * 1.10f)
+    )
+    // Tight dark contact ambient occlusion shadow tucked directly under the building base
+    drawGroundedShadow(cx, footY, width * 0.88f, height * 0.78f, alpha = 0.46f)
+}
+
 fun DrawScope.drawSprite(
     bitmap: ImageBitmap,
     cx: Float,
@@ -98,7 +146,10 @@ fun DrawScope.drawSprite(
     flipX: Boolean = false,
     alpha: Float = 1f,
     hitFlash: Boolean = false,
-    tintOverlay: Color? = null
+    tintOverlay: Color? = null,
+    rotationDegrees: Float = 0f,
+    scaleX: Float = 1f,
+    scaleY: Float = 1f
 ) {
     val aspect = bitmap.width.toFloat() / bitmap.height.toFloat().coerceAtLeast(1f)
     val drawH = targetHeight.roundToInt().coerceAtLeast(1)
@@ -109,9 +160,13 @@ fun DrawScope.drawSprite(
         else -> null
     }
 
-    if (flipX) {
+    val effectiveScaleX = if (flipX) -scaleX else scaleX
+    val needsTransform = flipX || rotationDegrees != 0f || scaleX != 1f || scaleY != 1f
+
+    if (needsTransform) {
         withTransform({
-            scale(scaleX = -1f, scaleY = 1f, pivot = Offset(cx, bottomY))
+            rotate(degrees = rotationDegrees, pivot = Offset(cx, bottomY))
+            scale(scaleX = effectiveScaleX, scaleY = scaleY, pivot = Offset(cx, bottomY))
         }) {
             drawImage(
                 image = bitmap,

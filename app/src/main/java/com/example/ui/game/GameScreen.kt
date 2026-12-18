@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Checkroom
@@ -48,7 +50,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,6 +70,10 @@ import com.example.data.GameCatalog
 import com.example.data.UiState
 import com.example.game.ActivePanel
 import com.example.game.GameViewModel
+import com.example.game.NearbyTarget
+import com.example.game.SfxType
+import com.example.game.rememberGameAudioManager
+import kotlinx.coroutines.delay
 import com.example.ui.panels.BossRaidPanel
 import com.example.ui.panels.BuildPanel
 import com.example.ui.panels.InventoryPanel
@@ -98,6 +109,57 @@ fun GameScreen(
     val openPartiesState by viewModel.openPartiesState.collectAsStateWithLifecycle()
     val myPartiesState by viewModel.myPartiesState.collectAsStateWithLifecycle()
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
+    val audio = rememberGameAudioManager()
+
+    // Footstep sound loop while walking/sprinting
+    LaunchedEffect(state.moving, state.sprinting, state.loading) {
+        if (!state.loading && state.moving) {
+            while (true) {
+                val rate = if (state.sprinting) 1.18f else 0.96f
+                audio.playSfx(SfxType.STEP, volume = 0.34f, rate = rate)
+                delay(if (state.sprinting) 210L else 310L)
+            }
+        }
+    }
+
+    // Swing / Chop / Mine / Attack sound trigger
+    var lastSwingActive by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.swingTimer) {
+        val nowActive = if (state.swingTimer > 0.18f) 1 else 0
+        if (nowActive == 1 && lastSwingActive == 0) {
+            when (state.nearbyTarget) {
+                is NearbyTarget.TreeNode -> audio.playSfx(SfxType.CHOP, volume = 0.80f)
+                is NearbyTarget.MineNode -> audio.playSfx(SfxType.MINE, volume = 0.78f)
+                is NearbyTarget.Monster, is NearbyTarget.RaidBoss -> {
+                    audio.playSfx(SfxType.SWORD, volume = 0.76f)
+                    audio.playSfx(SfxType.HIT, volume = 0.70f)
+                }
+                is NearbyTarget.FarmPlot, is NearbyTarget.FishingPier -> audio.playSfx(SfxType.WATER, volume = 0.70f)
+                else -> audio.playSfx(SfxType.SWORD, volume = 0.65f)
+            }
+        }
+        lastSwingActive = nowActive
+    }
+
+    // Coin, Level Up & Building Completed chimes
+    var prevGold by remember { mutableLongStateOf(-1L) }
+    var prevLevel by remember { mutableLongStateOf(-1L) }
+    var prevBuildCount by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.save.gold, state.save.level, state.save.houseLevel, state.save.structures.size, state.loading) {
+        if (state.loading) return@LaunchedEffect
+        val buildTotal = state.save.houseLevel.toInt() + state.save.structures.size
+        if (prevGold >= 0L && state.save.gold > prevGold) {
+            audio.playSfx(SfxType.COIN, volume = 0.70f)
+        }
+        if (prevLevel >= 0L && state.save.level > prevLevel) {
+            audio.playSfx(SfxType.LEVELUP, volume = 0.85f)
+        } else if (prevBuildCount >= 0 && buildTotal > prevBuildCount) {
+            audio.playSfx(SfxType.BUILD, volume = 0.80f)
+        }
+        prevGold = state.save.gold
+        prevLevel = state.save.level
+        prevBuildCount = buildTotal
+    }
 
     if (state.loading) {
         Box(
@@ -318,6 +380,27 @@ fun GameScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = ParchmentText,
                                     maxLines = 1
+                                )
+                            }
+                        }
+
+                        // Sound & BGM Toggle Pill
+                        Surface(
+                            onClick = { audio.toggleMute() },
+                            shape = RoundedCornerShape(12.dp),
+                            color = DeepForestBg.copy(alpha = 0.82f),
+                            border = BorderStroke(1.dp, if (audio.muted) CrimsonAlert.copy(alpha = 0.7f) else SovereignGold.copy(alpha = 0.7f)),
+                            modifier = Modifier.testTag("hud_audio_toggle")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (audio.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = if (audio.muted) "Aktifkan Suara" else "Matikan Suara",
+                                    tint = if (audio.muted) MutedSageText else SovereignGold,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }

@@ -151,8 +151,12 @@ fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint, atlas: Gam
 fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     if (!m.isAlive) return
     val x = m.x
-    val bounce = kotlin.math.abs(sin(t * 4.5f + m.homeX * 0.02f)) * 5f
+    val phase = t * 5.2f + m.homeX * 0.02f
+    val bounce = kotlin.math.abs(sin(phase)) * 6f
     val y = m.y - bounce
+    val tilt = sin(phase) * 4.5f
+    val stretchY = 1f + sin(phase * 2f) * 0.045f
+    val stretchX = 1f - sin(phase * 2f) * 0.03f
 
     // Attack windup warning ring
     if (m.windupTimer > 0f) {
@@ -164,16 +168,12 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
         )
     }
 
-    // Ground shadow
+    // Grounded contact shadow (scales subtly with bounce)
     val shadowW = when (m.species) {
-        MonsterSpecies.STONE_GOLEM, MonsterSpecies.FLAME_WYVERN -> 74f
+        MonsterSpecies.STONE_GOLEM, MonsterSpecies.FLAME_WYVERN -> 76f
         else -> 54f
-    }
-    drawOval(
-        color = Color(0xFF0A140D).copy(alpha = 0.48f),
-        topLeft = Offset(m.x - shadowW / 2f, m.y + 12f),
-        size = Size(shadowW, 20f)
-    )
+    } * (1f - bounce * 0.015f)
+    drawGroundedShadow(m.x, m.y + 18f, shadowW, 20f, alpha = 0.46f)
 
     val (sprite, targetHeight) = when (m.species) {
         MonsterSpecies.FOREST_SLIME -> atlas.monSlime to 62f
@@ -187,15 +187,32 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
     drawSprite(
         bitmap = sprite,
         cx = x,
-        bottomY = y + 24f,
+        bottomY = y + 20f,
         targetHeight = targetHeight,
         flipX = !m.facingRight,
-        hitFlash = m.hitFlashTimer > 0f
+        hitFlash = m.hitFlashTimer > 0f,
+        rotationDegrees = tilt,
+        scaleX = stretchX,
+        scaleY = stretchY
     )
+
+    // Impact burst sparks when struck
+    if (m.hitFlashTimer > 0f) {
+        val p = 1f - (m.hitFlashTimer / 0.22f).coerceIn(0f, 1f)
+        for (i in 0..5) {
+            val ang = i * (PI.toFloat() / 3f) + 0.4f
+            val r = 14f + p * 34f
+            drawCircle(
+                color = Color(0xFFFFE082).copy(alpha = (1f - p) * 0.9f),
+                radius = 5f * (1f - p) + 1.5f,
+                center = Offset(x + cos(ang) * r, y - 16f + sin(ang) * r)
+            )
+        }
+    }
 
     // Monster HP Bar & Level Label
     val ratio = (m.hp.toFloat() / m.maxHp.toFloat()).coerceIn(0f, 1f)
-    val barY = y - targetHeight + 12f
+    val barY = y - targetHeight + 10f
     drawRoundRect(Color(0xFF14181C), Offset(x - 30f, barY), Size(60f, 9f), CornerRadius(4f, 4f))
     drawRoundRect(Color(0xFFE85D5D), Offset(x - 29f, barY + 1f), Size(58f * ratio, 7f), CornerRadius(3f, 3f))
     drawContext.canvas.nativeCanvas.drawText("Lv.${m.species.level} ${m.species.displayName}", x, barY - 6f, labelPaint)
@@ -231,8 +248,8 @@ fun DrawScope.drawRaidBossEntity(
         )
     }
 
-    // Colossal Ground Shadow & Aura
-    drawOval(Color(0xFF0A060A).copy(alpha = 0.65f), Offset(bx - 92f, WorldBounds.RAID_ARENA_Y + 54f), Size(184f, 50f))
+    // Colossal Grounded Shadow & Aura
+    drawGroundedShadow(bx, WorldBounds.RAID_ARENA_Y + 66f, 190f, 52f, alpha = 0.62f)
     drawCircle(glow.copy(alpha = 0.22f + 0.14f * sin(t * 4f)), 112f, Offset(bx, by - 16f))
 
     val (bossSprite, bossTint) = when (raid.bossId) {
@@ -240,14 +257,16 @@ fun DrawScope.drawRaidBossEntity(
         "abyssal_kronos" -> atlas.bossTitan to Color(0xFF7B3FF2).copy(alpha = 0.28f)
         else -> atlas.bossDragon to null
     }
-
+    val bossBreathe = 1f + sin(t * 2.6f) * 0.03f
     drawSprite(
         bitmap = bossSprite,
         cx = bx,
         bottomY = by + 76f,
         targetHeight = 215f,
         hitFlash = bossHitFlash > 0f,
-        tintOverlay = bossTint
+        tintOverlay = bossTint,
+        scaleX = 2f - bossBreathe,
+        scaleY = bossBreathe
     )
 
     // World Boss Nameplate & HP Bar
