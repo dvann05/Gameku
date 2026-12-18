@@ -70,7 +70,8 @@ object EstateBounds {
     const val SPAWN_Y = 1350f
     const val PEN_HALF_W = 200f
     const val PEN_HALF_H = 135f
-    const val PLOT_HALF_SIZE = 44f
+    const val PLOT_HALF_SIZE = 40f
+    const val FARM_GRID_SIZE = 80f
 }
 
 enum class ResourceNodeKind {
@@ -602,7 +603,7 @@ object WorldLayout {
         if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 130f) return false
         // Prevent overlap with existing farm plots
         for (p in plots) {
-            if (kotlin.math.abs(tx - p.x) < 76f && kotlin.math.abs(ty - p.y) < 76f) return false
+            if (kotlin.math.abs(tx - p.x) < 72f && kotlin.math.abs(ty - p.y) < 72f) return false
         }
         // Prevent overlap with existing pasture pens
         for (pen in pens) {

@@ -2581,9 +2581,17 @@ class GameViewModel(
             val len = hypot(fx, fy).coerceAtLeast(0.01f)
             val dirX = fx / len
             val dirY = fy / len
-            val offsetDist = if (heldItemId == "pasture_pen_item") 155f else 92f
-            val tx = (px + dirX * offsetDist).coerceIn(120f, EstateBounds.WIDTH - 120f)
-            val ty = (py + dirY * offsetDist).coerceIn(140f, EstateBounds.HEIGHT - 190f)
+            val offsetDist = if (heldItemId == "pasture_pen_item") 155f else 84f
+            val rawX = (px + dirX * offsetDist).coerceIn(120f, EstateBounds.WIDTH - 120f)
+            val rawY = (py + dirY * offsetDist).coerceIn(140f, EstateBounds.HEIGHT - 190f)
+            val tx = if (heldItemId == "farm_plot_item") {
+                (kotlin.math.round(rawX / EstateBounds.FARM_GRID_SIZE) * EstateBounds.FARM_GRID_SIZE)
+                    .coerceIn(160f, EstateBounds.WIDTH - 160f)
+            } else rawX
+            val ty = if (heldItemId == "farm_plot_item") {
+                (kotlin.math.round(rawY / EstateBounds.FARM_GRID_SIZE) * EstateBounds.FARM_GRID_SIZE)
+                    .coerceIn(160f, EstateBounds.HEIGHT - 240f)
+            } else rawY
             val ok = if (heldItemId == "pasture_pen_item") {
                 WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens)
             } else {

@@ -630,17 +630,43 @@ private fun DrawScope.drawEstatePlacementGhost(
             tx, top - 14f, labelPaint
         )
     } else {
+        // Neat snap-to-grid overlay ("kotak-kotak") around the target cell when holding Tanah Pertanian
+        val cell = EstateBounds.FARM_GRID_SIZE
+        val half = cell / 2f
+        for (gx in -3..3) {
+            for (gy in -2..2) {
+                if (gx == 0 && gy == 0) continue
+                val cx = tx + gx * cell
+                val cy = ty + gy * cell
+                if (cx < 120f || cx > EstateBounds.WIDTH - 120f || cy < 140f || cy > EstateBounds.HEIGHT - 190f) continue
+                val distFade = (1f - (kotlin.math.abs(gx) * 0.16f + kotlin.math.abs(gy) * 0.18f)).coerceIn(0.22f, 0.78f)
+                drawRoundRect(
+                    color = Color(0xFFFFF8DC).copy(alpha = 0.14f * distFade),
+                    topLeft = Offset(cx - half + 2f, cy - half + 2f),
+                    size = Size(cell - 4f, cell - 4f),
+                    cornerRadius = CornerRadius(8f, 8f)
+                )
+                drawRoundRect(
+                    color = Color(0xFFFFF8DC).copy(alpha = 0.55f * distFade),
+                    topLeft = Offset(cx - half + 2f, cy - half + 2f),
+                    size = Size(cell - 4f, cell - 4f),
+                    cornerRadius = CornerRadius(8f, 8f),
+                    style = Stroke(width = 2.2f)
+                )
+            }
+        }
+        // Highlighted active snap cell
         drawRoundRect(
-            color = tint.copy(alpha = 0.28f),
-            topLeft = Offset(tx - 44f, ty - 40f),
-            size = Size(88f, 80f),
-            cornerRadius = CornerRadius(14f, 14f)
+            color = tint.copy(alpha = 0.30f),
+            topLeft = Offset(tx - half + 1f, ty - half + 1f),
+            size = Size(cell - 2f, cell - 2f),
+            cornerRadius = CornerRadius(10f, 10f)
         )
         drawRoundRect(
-            color = tint.copy(alpha = 0.90f),
-            topLeft = Offset(tx - 44f, ty - 40f),
-            size = Size(88f, 80f),
-            cornerRadius = CornerRadius(14f, 14f),
+            color = tint.copy(alpha = 0.95f),
+            topLeft = Offset(tx - half + 1f, ty - half + 1f),
+            size = Size(cell - 2f, cell - 2f),
+            cornerRadius = CornerRadius(10f, 10f),
             style = Stroke(width = 5f)
         )
         drawSprite(atlas.soilDry, cx = tx, bottomY = ty + 38f, targetHeight = 76f, alpha = pulse + 0.2f)
