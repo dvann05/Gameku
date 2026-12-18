@@ -828,7 +828,8 @@ class GameViewModel(
             val sp = mon.species
             val partyLootMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 200f)
             val goldGain = (Random.nextInt(sp.goldMin, sp.goldMax + 1) * partyLootMult).toLong()
-            val xpGain = (sp.xpReward * partyLootMult).toLong()
+            val scaledBaseXp = CombatCatalog.scaledMonsterXp(sp.xpReward, sp.level, updatedSave.level)
+            val xpGain = (scaledBaseXp * partyLootMult).toLong()
             updatedSave = updatedSave
                 .copy(gold = updatedSave.gold + goldGain)
                 .addItem(sp.primaryDropId, 1)
@@ -836,7 +837,7 @@ class GameViewModel(
                 .addXp(xpGain)
 
             val dropName = GameCatalog.itemById[sp.primaryDropId]?.name ?: sp.primaryDropId
-            newPopups += createPopup("+$goldGain Emas • +1 $dropName", mon.x, mon.y - 62f, sp.accentHex)
+            newPopups += createPopup("+$goldGain Emas • +$xpGain XP • +1 $dropName", mon.x, mon.y - 62f, sp.accentHex)
             if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
                 updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
             }

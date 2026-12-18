@@ -23,13 +23,13 @@ enum class MonsterSpecies(
         id = "forest_slime",
         displayName = "Slime Rimba",
         level = 1,
-        maxHp = 80,
-        attack = 7,
+        maxHp = 240,
+        attack = 14,
         speed = 58f,
         aggroRange = 175f,
         goldMin = 14,
         goldMax = 24,
-        xpReward = 22L,
+        xpReward = 18L,
         primaryDropId = "slime_gel",
         bonusDropId = null,
         bodyHex = 0xFF4BE08A,
@@ -40,13 +40,13 @@ enum class MonsterSpecies(
         id = "goblin_raider",
         displayName = "Goblin Penjarah",
         level = 3,
-        maxHp = 145,
-        attack = 12,
+        maxHp = 520,
+        attack = 26,
         speed = 82f,
         aggroRange = 215f,
-        goldMin = 28,
-        goldMax = 44,
-        xpReward = 38L,
+        goldMin = 30,
+        goldMax = 48,
+        xpReward = 58L,
         primaryDropId = "goblin_fang",
         bonusDropId = "wood",
         bodyHex = 0xFF6B9E3E,
@@ -57,13 +57,13 @@ enum class MonsterSpecies(
         id = "shadow_wolf",
         displayName = "Serigala Bayangan",
         level = 5,
-        maxHp = 220,
-        attack = 17,
+        maxHp = 980,
+        attack = 42,
         speed = 112f,
         aggroRange = 250f,
-        goldMin = 42,
-        goldMax = 65,
-        xpReward = 56L,
+        goldMin = 50,
+        goldMax = 78,
+        xpReward = 115L,
         primaryDropId = "shadow_pelt",
         bonusDropId = "hardwood",
         bodyHex = 0xFF3E4459,
@@ -74,13 +74,13 @@ enum class MonsterSpecies(
         id = "ancient_skeleton",
         displayName = "Tengkorak Penjaga",
         level = 6,
-        maxHp = 270,
-        attack = 21,
+        maxHp = 1350,
+        attack = 54,
         speed = 86f,
         aggroRange = 230f,
-        goldMin = 52,
-        goldMax = 78,
-        xpReward = 70L,
+        goldMin = 68,
+        goldMax = 102,
+        xpReward = 155L,
         primaryDropId = "ancient_bone",
         bonusDropId = "iron_ore",
         bodyHex = 0xFFE5DFD0,
@@ -91,13 +91,13 @@ enum class MonsterSpecies(
         id = "stone_golem",
         displayName = "Golem Batu Kuno",
         level = 8,
-        maxHp = 400,
-        attack = 28,
+        maxHp = 2350,
+        attack = 76,
         speed = 56f,
         aggroRange = 220f,
-        goldMin = 85,
-        goldMax = 125,
-        xpReward = 105L,
+        goldMin = 110,
+        goldMax = 165,
+        xpReward = 260L,
         primaryDropId = "golem_core",
         bonusDropId = "gold_ore",
         bodyHex = 0xFF7B8591,
@@ -108,13 +108,13 @@ enum class MonsterSpecies(
         id = "flame_wyvern",
         displayName = "Wyvern Api",
         level = 10,
-        maxHp = 540,
-        attack = 34,
+        maxHp = 3800,
+        attack = 105,
         speed = 104f,
         aggroRange = 260f,
-        goldMin = 120,
-        goldMax = 175,
-        xpReward = 150L,
+        goldMin = 165,
+        goldMax = 240,
+        xpReward = 420L,
         primaryDropId = "dragon_scale",
         bonusDropId = "crystal",
         bodyHex = 0xFFC93B2B,
@@ -159,12 +159,12 @@ object CombatCatalog {
             name = "Titan Kristal Aether",
             subtitle = "Penjaga Gerbang Kuno • Tier I",
             tier = 1,
-            recommendedLevel = 3,
-            maxHp = 2600L,
-            attackDamage = 24,
-            rewardGold = 450L,
-            rewardXp = 220L,
-            rewardItems = mapOf("golem_core" to 3, "crystal" to 2, "health_potion" to 2),
+            recommendedLevel = 5,
+            maxHp = 9500L,
+            attackDamage = 65,
+            rewardGold = 650L,
+            rewardXp = 650L,
+            rewardItems = mapOf("golem_core" to 3, "crystal" to 2, "health_potion" to 3),
             primaryHex = 0xFF6B85A8,
             glowHex = 0xFF64E3FF
         ),
@@ -173,12 +173,12 @@ object CombatCatalog {
             name = "Raja Naga Ignis",
             subtitle = "Penguasa Kawah Magma • Tier II",
             tier = 2,
-            recommendedLevel = 6,
-            maxHp = 5500L,
-            attackDamage = 36,
-            rewardGold = 950L,
-            rewardXp = 440L,
-            rewardItems = mapOf("dragon_scale" to 4, "crystal" to 4, "boss_relic" to 1),
+            recommendedLevel = 8,
+            maxHp = 22000L,
+            attackDamage = 110,
+            rewardGold = 1400L,
+            rewardXp = 1450L,
+            rewardItems = mapOf("dragon_scale" to 4, "crystal" to 4, "boss_relic" to 1, "hero_elixir" to 2),
             primaryHex = 0xFFD83C2E,
             glowHex = 0xFFFFB74D
         ),
@@ -187,12 +187,12 @@ object CombatCatalog {
             name = "Maharaja Abyssal Kronos",
             subtitle = "Dewa Bayangan Legendaris • Tier III",
             tier = 3,
-            recommendedLevel = 10,
-            maxHp = 10000L,
-            attackDamage = 48,
-            rewardGold = 1850L,
-            rewardXp = 850L,
-            rewardItems = mapOf("dragon_scale" to 6, "crystal" to 6, "boss_relic" to 2, "royal_feast" to 2),
+            recommendedLevel = 12,
+            maxHp = 48000L,
+            attackDamage = 165,
+            rewardGold = 2800L,
+            rewardXp = 3200L,
+            rewardItems = mapOf("dragon_scale" to 6, "crystal" to 6, "boss_relic" to 2, "royal_feast" to 3),
             primaryHex = 0xFF5D2D96,
             glowHex = 0xFFFF5CA8
         )
@@ -210,18 +210,38 @@ object CombatCatalog {
 
     fun basePlayerAttack(level: Long, swordLevel: Long, powerScore: Long): Int {
         val swordBonus = swordLevel.toInt() * 14
-        val levelBonus = level.toInt() * 4
-        val prestigeBonus = (powerScore / 600L).toInt().coerceAtMost(28)
-        return 16 + swordBonus + levelBonus + prestigeBonus
+        val levelBonus = level.toInt() * 5
+        val prestigeBonus = (powerScore / 650L).toInt().coerceAtMost(35)
+        return 14 + swordBonus + levelBonus + prestigeBonus
     }
 
     fun maxPlayerHp(level: Long, swordLevel: Long): Int {
-        return 100 + level.toInt() * 16 + (swordLevel.toInt() - 1) * 18
+        return 120 + level.toInt() * 22 + (swordLevel.toInt() - 1) * 24
+    }
+
+    /**
+     * Scales monster XP fairly based on level difference between Monster and Player:
+     * - Fighting higher-level monsters grants up to +35% bonus XP.
+     * - Farming much weaker monsters tapers down to 25% XP so leveling requires progressing to stronger zones!
+     */
+    fun scaledMonsterXp(baseXp: Long, monsterLevel: Int, playerLevel: Long): Long {
+        val diff = monsterLevel - playerLevel.toInt()
+        val mult = when {
+            diff >= 3 -> 1.35f
+            diff == 2 -> 1.22f
+            diff == 1 -> 1.10f
+            diff == 0 -> 1.00f
+            diff == -1 -> 0.85f
+            diff == -2 -> 0.65f
+            diff == -3 -> 0.45f
+            else -> 0.25f
+        }
+        return (baseXp * mult).toLong().coerceAtLeast(4L)
     }
 
     val landmarks: List<MapLandmarkDef> = listOf(
         MapLandmarkDef("house", "Kawasan Rumahmu", "Upgrade rumah & bangunan", 1020f, 445f, 0xFFF2C14E, "SAFE"),
-        MapLandmarkDef("plaza", "Alun-Alun Desa", "NPC, Pasar Trade & Tugu", 1180f, 785f, 0xFF3CCB7F, "SAFE"),
+        MapLandmarkDef("plaza", "Alun-Alun Desa", "Kios Senjata, Benih, Ramuan & Trade", 1240f, 825f, 0xFF3CCB7F, "SAFE"),
         MapLandmarkDef("farm", "Lahan Pertanian", "8 petak kebun & benih", 470f, 620f, 0xFF8FD95B, "RESOURCE"),
         MapLandmarkDef("pasture", "Padang Peternakan", "Kandang ayam, domba & rusa", 480f, 1080f, 0xFFE8A45C, "RESOURCE"),
         MapLandmarkDef("forest", "Hutan Rimba", "Tebang Pinus, Ek & Jati", 400f, 260f, 0xFF2D8A52, "RESOURCE"),

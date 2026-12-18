@@ -358,5 +358,6 @@ object GameCatalog {
         else -> "Perintis Lembah"
     }
 
-    fun xpForNextLevel(level: Long): Long = 60L + (level * 45L)
+    // Steeper RPG XP curve so leveling up feels meaningful & rewarding!
+    fun xpForNextLevel(level: Long): Long = 180L + (level * 120L) + (level * level * 45L)
 }
