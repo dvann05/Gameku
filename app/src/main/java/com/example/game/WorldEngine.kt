@@ -146,6 +146,8 @@ data class FarmPlotCoord(
     val y: Float
 )
 
+enum class AnimalFacing { UP, DOWN, LEFT, RIGHT }
+
 data class AnimalWorldPos(
     val animalId: String,
     val animalType: String,
@@ -155,7 +157,7 @@ data class AnimalWorldPos(
     val targetX: Float,
     val targetY: Float,
     val facingRight: Boolean = true,
-    val facingDir: FacingDir = FacingDir.RIGHT,
+    val facingDir: AnimalFacing = AnimalFacing.RIGHT,
     val isMoving: Boolean = false
 )
 

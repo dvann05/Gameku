@@ -612,7 +612,7 @@ class GameViewModel(
             .copy(farmPlots = state.save.farmPlots.filterNot { it.plotIndex == plot.plotIndex })
             .addItem("farm_plot_item", 1)
             .withRecomputedPower()
-        emitSfx(SfxType.FARM, volume = 0.75f)
+        emitSfx(SfxType.BUILD, volume = 0.75f)
         _uiState.update {
             it.copy(
                 save = updated,
@@ -945,9 +945,9 @@ class GameViewModel(
                                     val dx = tx - pos.x
                                     val dy = ty - pos.y
                                     val dir = when {
-                                        kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) FacingDir.RIGHT else FacingDir.LEFT
-                                        dy >= 0f -> FacingDir.DOWN
-                                        else -> FacingDir.UP
+                                        kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                        dy >= 0f -> AnimalFacing.DOWN
+                                        else -> AnimalFacing.UP
                                     }
                                     pos.copy(targetX = tx, targetY = ty, facingRight = dx >= 0f, facingDir = dir, isMoving = true)
                                 } else {
@@ -960,9 +960,9 @@ class GameViewModel(
                                 val nx = pos.x + (dx / dist) * step
                                 val ny = pos.y + (dy / dist) * step
                                 val dir = when {
-                                    kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) FacingDir.RIGHT else FacingDir.LEFT
-                                    dy >= 0f -> FacingDir.DOWN
-                                    else -> FacingDir.UP
+                                    kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                    dy >= 0f -> AnimalFacing.DOWN
+                                    else -> AnimalFacing.UP
                                 }
                                 pos.copy(x = nx, y = ny, facingRight = dx >= 0f, facingDir = dir, isMoving = true)
                             }
@@ -2414,7 +2414,7 @@ class GameViewModel(
                     targetX = tx,
                     targetY = ty,
                     facingRight = tx >= x,
-                    facingDir = if (tx >= x) FacingDir.RIGHT else FacingDir.LEFT,
+                    facingDir = if (tx >= x) AnimalFacing.RIGHT else AnimalFacing.LEFT,
                     isMoving = true
                 )
             }

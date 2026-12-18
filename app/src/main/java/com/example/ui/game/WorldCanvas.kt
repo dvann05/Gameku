@@ -24,6 +24,7 @@ import com.example.data.GameCatalog
 import com.example.data.NpcDef
 import com.example.data.PartyMemberInfo
 import com.example.data.PlacedPasturePen
+import com.example.game.AnimalFacing
 import com.example.game.AnimalWorldPos
 import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
@@ -977,10 +978,10 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
         val frameIdx = ((t * 7.5f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 4
         val (sprite, flipX) = if (anim.isMoving) {
             when (anim.facingDir) {
-                FacingDir.DOWN -> atlas.chickenDownFrames[frameIdx] to false
-                FacingDir.UP -> atlas.chickenUpFrames[frameIdx] to false
-                FacingDir.RIGHT -> atlas.chickenRightFrames[frameIdx] to false
-                FacingDir.LEFT -> atlas.chickenRightFrames[frameIdx] to true
+                AnimalFacing.DOWN -> atlas.chickenDownFrames[frameIdx] to false
+                AnimalFacing.UP -> atlas.chickenUpFrames[frameIdx] to false
+                AnimalFacing.RIGHT -> atlas.chickenRightFrames[frameIdx] to false
+                AnimalFacing.LEFT -> atlas.chickenRightFrames[frameIdx] to true
             }
         } else {
             val peckIdx = ((t * 3.2f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 2
