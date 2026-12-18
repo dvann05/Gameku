@@ -270,7 +270,7 @@ fun InventoryPanel(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             PanelTabRow(
-                tabs = listOf("Isi Tas (Grid)", "Kerajinan", "Toko & Ternak"),
+                tabs = listOf("Isi Tas (Grid)", "Dapur & Masak", "Toko & Ternak"),
                 selectedIndex = tab,
                 onSelect = { tab = it }
             )
@@ -478,47 +478,81 @@ fun InventoryPanel(
                     }
                 }
                 1 -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
+                    ) {
                         items(GameCatalog.craftRecipes, key = { it.id }) { recipe ->
                             val outItem = GameCatalog.itemById[recipe.outputItemId]
+                            val buffDef = GameCatalog.foodBuffById[recipe.outputItemId]
+                            val iconRes = itemIconRes(recipe.outputItemId)
                             val canCraft = recipe.ingredients.all { (id, req) -> save.countOf(id) >= req }
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = ForestCardSurface,
-                                border = BorderStroke(1.dp, if (canCraft) MeadowEmerald.copy(alpha = 0.6f) else ForestBorder)
+                                color = if (canCraft) DeepForestBg else ForestCardSurface,
+                                border = BorderStroke(
+                                    if (canCraft) 1.6.dp else 1.dp,
+                                    if (canCraft) MeadowEmerald else ForestBorder
+                                )
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
+                                        .padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .background((outItem?.color ?: SovereignGold).copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (iconRes != null) {
+                                            Image(
+                                                painter = painterResource(id = iconRes),
+                                                contentDescription = outItem?.name,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.size(40.dp)
+                                            )
+                                        }
+                                    }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "${recipe.outputQty}x ${outItem?.name ?: recipe.outputItemId}",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = ParchmentText
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = ParchmentText,
+                                            fontWeight = FontWeight.Bold
                                         )
-                                        Text(
-                                            text = outItem?.description ?: "",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MutedSageText
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        if (buffDef != null) {
+                                            Text(
+                                                text = "Buff ${buffDef.label} (${buffDef.durationSec / 60} mnt)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MeadowEmerald,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        } else {
+                                            Text(
+                                                text = outItem?.description ?: "",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MutedSageText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         val reqText = recipe.ingredients.entries.joinToString(" • ") { (id, req) ->
                                             val name = GameCatalog.itemById[id]?.name ?: id
                                             "$name ${save.countOf(id)}/$req"
                                         }
-                                        Text(reqText, style = MaterialTheme.typography.labelMedium, color = SovereignGold)
+                                        Text(reqText, style = MaterialTheme.typography.labelSmall, color = SovereignGold)
                                     }
                                     Button(
                                         onClick = { onCraftRecipe(recipe.id) },
                                         enabled = canCraft,
                                         colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
-                                        modifier = Modifier.height(48.dp)
+                                        modifier = Modifier.height(44.dp)
                                     ) {
-                                        Text("Buat")
+                                        Text("Masak")
                                     }
                                 }
                             }

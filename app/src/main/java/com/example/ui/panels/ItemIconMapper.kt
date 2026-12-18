@@ -17,6 +17,15 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "royal_feast" -> R.drawable.ico_royal_feast
     "health_potion" -> R.drawable.ico_health_potion
     "hero_elixir" -> R.drawable.ico_hero_elixir
+    "pumpkin_soup" -> R.drawable.ico_crop_pumpkin
+    "chili_skewer" -> R.drawable.ico_crop_chili
+    "watermelon_juice" -> R.drawable.ico_crop_watermelon
+    "salad_bowl" -> R.drawable.ico_crop_lettuce
+    "strawberry_cake" -> R.drawable.ico_crop_strawberry
+    "mushroom_stew" -> R.drawable.ico_crop_mushroom
+    "tropical_smoothie" -> R.drawable.ico_crop_pineapple
+    "grape_wine" -> R.drawable.ico_crop_grape
+    "starfruit_elixir" -> R.drawable.ico_crop_starfruit
     "boss_relic" -> R.drawable.ico_quest_scroll
 
     // 32 Seeds

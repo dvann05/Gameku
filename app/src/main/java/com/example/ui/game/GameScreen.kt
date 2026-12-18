@@ -428,6 +428,33 @@ fun GameScreen(
                             }
                         }
 
+                        if (state.activeBuff.isActive) {
+                            val totalSec = state.activeBuff.remainingSec.toInt().coerceAtLeast(1)
+                            val mins = totalSec / 60
+                            val secs = totalSec % 60
+                            val timeStr = if (mins > 0) "$mins:${secs.toString().padStart(2, '0')}" else "${secs}d"
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = DeepForestBg.copy(alpha = 0.90f),
+                                border = BorderStroke(1.2.dp, SovereignGold)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Buff Aktif", tint = SovereignGold, modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = "${state.activeBuff.label} ($timeStr)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ParchmentText,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
                         if (myParty != null) {
                             Surface(
                                 onClick = { viewModel.openPanel(ActivePanel.PARTY) },

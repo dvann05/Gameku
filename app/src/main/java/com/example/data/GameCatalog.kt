@@ -78,6 +78,14 @@ data class CraftRecipe(
     val xpReward: Int
 )
 
+data class FoodBuffDef(
+    val label: String,
+    val atkBonusPercent: Int = 0,
+    val speedBonusPercent: Int = 0,
+    val defBonusPercent: Int = 0,
+    val durationSec: Int = 180
+)
+
 data class QuestDef(
     val id: String,
     val title: String,
@@ -231,6 +239,17 @@ object GameCatalog {
         GameItemDef("health_potion", "Ramuan Kesehatan", ItemCategory.CONSUMABLE, 55, 75, 25, 3, 0xFFE85D5D, "Stok ∞ • Ramuan merah pemulih +95 HP."),
         GameItemDef("hero_elixir", "Eliksir Pahlawan", ItemCategory.CONSUMABLE, 140, 195, 60, 12, 0xFFA77BFF, "Stok ∞ • Memulihkan 100% HP & +60 Energi."),
 
+        // Royal Kitchen Buff Dishes (Craftable from 32 Fruits & Veggies!)
+        GameItemDef("pumpkin_soup", "Sup Labu Hangat", ItemCategory.CONSUMABLE, 185, null, 70, 8, 0xFFF4A825, "+70 En, +65 HP • Buff +15% ATK (3 mnt)."),
+        GameItemDef("chili_skewer", "Sate Cabai Pedas", ItemCategory.CONSUMABLE, 195, null, 55, 9, 0xFFD84315, "+55 En, +55 HP • Buff +22% ATK (3 mnt)."),
+        GameItemDef("watermelon_juice", "Jus Semangka Segar", ItemCategory.CONSUMABLE, 210, null, 65, 9, 0xFF388E3C, "+65 En, +50 HP • Buff +22% Speed (3 mnt)."),
+        GameItemDef("salad_bowl", "Salad Sayur Segar", ItemCategory.CONSUMABLE, 175, null, 60, 7, 0xFF66BB6A, "+60 En, +55 HP • Buff +20% Speed (2,5 mnt)."),
+        GameItemDef("strawberry_cake", "Kue Stroberi Istana", ItemCategory.CONSUMABLE, 240, null, 85, 12, 0xFFE91E63, "+85 En, +95 HP • Buff +18% ATK & +15% Speed (3 mnt)."),
+        GameItemDef("mushroom_stew", "Semur Jamur Rimba", ItemCategory.CONSUMABLE, 255, null, 80, 13, 0xFFA1887F, "+80 En, +115 HP • Buff +25% Pertahanan (3 mnt)."),
+        GameItemDef("tropical_smoothie", "Smoothie Tropis Emas", ItemCategory.CONSUMABLE, 360, null, 95, 16, 0xFFFFB300, "+95 En, +90 HP • Buff +20% ATK & +20% Speed (3,5 mnt)."),
+        GameItemDef("grape_wine", "Sari Anggur Bangsawan", ItemCategory.CONSUMABLE, 390, null, 75, 18, 0xFF7B1FA2, "+75 En, +125 HP • Buff +25% ATK & +20% Pertahanan (3,5 mnt)."),
+        GameItemDef("starfruit_elixir", "Eliksir Buah Bintang", ItemCategory.CONSUMABLE, 680, null, 100, 35, 0xFFFFD54F, "Full HP & En • ULTIMATE +35% ATK, +25% Speed, +30% DEF (5 mnt)!"),
+
         // Monster & Raid Boss Loot
         GameItemDef("slime_gel", "Gel Slime", ItemCategory.RESOURCE, 24, null, 0, 3, 0xFF4BE08A, "Tetesan kenyal Slime Rimba untuk bahan ramuan."),
         GameItemDef("goblin_fang", "Taring Goblin", ItemCategory.RESOURCE, 42, null, 0, 5, 0xFFE86A42, "Trofi buruan dari Goblin Penjarah."),
@@ -310,7 +329,28 @@ object GameCatalog {
         CraftRecipe("craft_potion", "health_potion", 2, mapOf("slime_gel" to 2, "carrot" to 1), 22),
         CraftRecipe("craft_elixir", "hero_elixir", 1, mapOf("golem_core" to 1, "milk" to 1, "slime_gel" to 2), 45),
         CraftRecipe("craft_feast", "royal_feast", 1, mapOf("pumpkin" to 1, "milk" to 1, "tilapia" to 1), 35),
+        CraftRecipe("craft_pumpkin_soup", "pumpkin_soup", 1, mapOf("pumpkin" to 2, "milk" to 1), 36),
+        CraftRecipe("craft_chili_skewer", "chili_skewer", 1, mapOf("chili" to 2, "onion" to 1, "egg" to 1), 38),
+        CraftRecipe("craft_watermelon_juice", "watermelon_juice", 1, mapOf("watermelon" to 1, "lemon" to 1), 40),
+        CraftRecipe("craft_salad_bowl", "salad_bowl", 1, mapOf("lettuce" to 2, "tomato" to 2, "cucumber" to 1), 34),
+        CraftRecipe("craft_strawberry_cake", "strawberry_cake", 1, mapOf("strawberry" to 2, "wheat" to 2, "egg" to 1), 48),
+        CraftRecipe("craft_mushroom_stew", "mushroom_stew", 1, mapOf("mushroom" to 2, "potato" to 2, "garlic" to 1), 50),
+        CraftRecipe("craft_tropical_smoothie", "tropical_smoothie", 1, mapOf("mango" to 1, "pineapple" to 1, "coconut" to 1), 65),
+        CraftRecipe("craft_grape_wine", "grape_wine", 1, mapOf("grape" to 2, "cherry" to 1), 70),
+        CraftRecipe("craft_starfruit_elixir", "starfruit_elixir", 1, mapOf("starfruit" to 1, "blueberry" to 1, "crystal" to 1), 120),
         CraftRecipe("craft_hardwood", "hardwood", 1, mapOf("wood" to 5), 10)
+    )
+
+    val foodBuffById: Map<String, FoodBuffDef> = mapOf(
+        "pumpkin_soup" to FoodBuffDef("+15% ATK", atkBonusPercent = 15, durationSec = 180),
+        "chili_skewer" to FoodBuffDef("+22% ATK", atkBonusPercent = 22, durationSec = 180),
+        "watermelon_juice" to FoodBuffDef("+22% Speed", speedBonusPercent = 22, durationSec = 180),
+        "salad_bowl" to FoodBuffDef("+20% Speed", speedBonusPercent = 20, durationSec = 150),
+        "strawberry_cake" to FoodBuffDef("+18% ATK • +15% Speed", atkBonusPercent = 18, speedBonusPercent = 15, durationSec = 180),
+        "mushroom_stew" to FoodBuffDef("+25% DEF", defBonusPercent = 25, durationSec = 180),
+        "tropical_smoothie" to FoodBuffDef("+20% ATK • +20% Speed", atkBonusPercent = 20, speedBonusPercent = 20, durationSec = 210),
+        "grape_wine" to FoodBuffDef("+25% ATK • +20% DEF", atkBonusPercent = 25, defBonusPercent = 20, durationSec = 210),
+        "starfruit_elixir" to FoodBuffDef("+35% ATK • +25% Spd • +30% DEF", atkBonusPercent = 35, speedBonusPercent = 25, defBonusPercent = 30, durationSec = 300)
     )
 
     val quests: List<QuestDef> = listOf(

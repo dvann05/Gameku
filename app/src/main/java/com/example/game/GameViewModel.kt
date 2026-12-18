@@ -71,6 +71,16 @@ enum class ActivePanel {
     SHOP_MAGIC
 }
 
+data class ActiveBuffState(
+    val label: String = "",
+    val atkBonusPercent: Int = 0,
+    val speedBonusPercent: Int = 0,
+    val defBonusPercent: Int = 0,
+    val remainingSec: Float = 0f
+) {
+    val isActive: Boolean get() = remainingSec > 0f
+}
+
 data class GameWorldUiState(
     val loading: Boolean = true,
     val loadError: String? = null,
@@ -104,6 +114,7 @@ data class GameWorldUiState(
     val selectedSeedId: String = "wheat_seed",
     val heldItemId: String? = null,
     val equippedWeaponId: String? = null,
+    val activeBuff: ActiveBuffState = ActiveBuffState(),
     val fishing: FishingMinigameState = FishingMinigameState(),
     val activePanel: ActivePanel = ActivePanel.NONE,
     val activeNpc: NpcDef? = null,
@@ -412,8 +423,14 @@ class GameViewModel(
                     var fy = state.facingY
                     var walkPhase = state.walkPhase
 
+                    val nextBuff = if (state.activeBuff.remainingSec > 0f) {
+                        val rem = max(0f, state.activeBuff.remainingSec - dt)
+                        if (rem <= 0f) ActiveBuffState() else state.activeBuff.copy(remainingSec = rem)
+                    } else state.activeBuff
+
                     if (isMoving) {
-                        val speed = if (state.sprinting) 325f else 220f
+                        val baseSpeed = if (state.sprinting) 325f else 220f
+                        val speed = baseSpeed * (1f + nextBuff.speedBonusPercent / 100f)
                         val nextX = (px + ax * speed * dt).coerceIn(70f, WorldBounds.WIDTH - 70f)
                         val nextY = (py + ay * speed * dt).coerceIn(90f, WorldBounds.HEIGHT - 70f)
                         val builtStructs = state.save.structures
@@ -546,7 +563,8 @@ class GameViewModel(
                                         if (windup >= 0.45f) {
                                             windup = 0f
                                             atkCd = 1.65f
-                                            val dmgTaken = m.species.attack
+                                            val defMult = (1f - nextBuff.defBonusPercent / 100f).coerceIn(0.45f, 1f)
+                                            val dmgTaken = (m.species.attack * defMult).toInt().coerceAtLeast(1)
                                             curHp = (curHp - dmgTaken).coerceAtLeast(0)
                                             hitFlash = 0.35f
                                             newPopups += createPopup("-$dmgTaken HP", px, py - 48f, 0xFFFF5252)
@@ -595,7 +613,8 @@ class GameViewModel(
                                 bossPulseTimer = 0f
                                 if (distToBoss < 195f) {
                                     val bossDef = CombatCatalog.raidBossById[activeRaid.bossId]
-                                    val bossDmg = bossDef?.attackDamage ?: 28
+                                    val defMult = (1f - nextBuff.defBonusPercent / 100f).coerceIn(0.45f, 1f)
+                                    val bossDmg = ((bossDef?.attackDamage ?: 28) * defMult).toInt().coerceAtLeast(1)
                                     curHp = (curHp - bossDmg).coerceAtLeast(0)
                                     hitFlash = 0.45f
                                     newPopups += createPopup("API BOS -$bossDmg!", px, py - 54f, 0xFFFF5252)
@@ -735,6 +754,7 @@ class GameViewModel(
                         currentZone = WorldLayout.zoneNameFor(px, py),
                         inCombatZone = WorldLayout.isCombatZone(px, py),
                         waypoint = nextWaypoint,
+                        activeBuff = nextBuff,
                         fishing = nextFishing
                     )
                 }
@@ -852,12 +872,13 @@ class GameViewModel(
     private fun computeCombatDamage(save: PlayerSave, isSkill: Boolean): Pair<Int, Boolean> {
         val base = CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
         val eqWeaponBonus = (GameCatalog.itemById[_uiState.value.equippedWeaponId]?.powerValue ?: 0) / 4
+        val buffAtkMult = 1f + (_uiState.value.activeBuff.atkBonusPercent / 100f)
         val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
         val skillMult = if (isSkill) 1.85f else 1.0f
         val isCrit = Random.nextFloat() < (0.20f + save.swordLevel * 0.03f)
         val critMult = if (isCrit) 1.55f else 1.0f
         val variance = 0.90f + Random.nextFloat() * 0.22f
-        val total = ((base + eqWeaponBonus) * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
+        val total = ((base + eqWeaponBonus) * buffAtkMult * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
         return total to isCrit
     }
 
@@ -1509,18 +1530,47 @@ class GameViewModel(
         val newEnergy = (save.energy + def.energyRestore).coerceAtMost(100L)
         val hpRestore = when (itemId) {
             "health_potion" -> 95
-            "hero_elixir", "royal_feast" -> state.maxPlayerHp
+            "hero_elixir", "royal_feast", "starfruit_elixir" -> state.maxPlayerHp
+            "grape_wine" -> 125
+            "mushroom_stew" -> 115
+            "strawberry_cake" -> 95
+            "tropical_smoothie" -> 90
+            "pumpkin_soup" -> 65
+            "chili_skewer", "salad_bowl" -> 55
+            "watermelon_juice" -> 50
             "bread" -> 35
             "milk" -> 30
             else -> (def.energyRestore / 2).coerceAtLeast(15)
         }
         val nextHp = (state.playerHp + hpRestore).coerceAtMost(state.maxPlayerHp)
+        val buffDef = GameCatalog.foodBuffById[itemId]
+        val nextBuff = if (buffDef != null) {
+            emitSfx(SfxType.MAGIC, volume = 0.80f)
+            ActiveBuffState(
+                label = buffDef.label,
+                atkBonusPercent = buffDef.atkBonusPercent,
+                speedBonusPercent = buffDef.speedBonusPercent,
+                defBonusPercent = buffDef.defBonusPercent,
+                remainingSec = buffDef.durationSec.toFloat()
+            )
+        } else {
+            emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+            state.activeBuff
+        }
         val updated = save.removeItem(itemId, 1).copy(energy = newEnergy).withRecomputedPower()
+        val extraPopups = mutableListOf(
+            createPopup("+$hpRestore HP • +${def.energyRestore} En", state.playerX, state.playerY - 40f, 0xFF3CCB7F)
+        )
+        if (buffDef != null) {
+            extraPopups += createPopup("BUFF: ${buffDef.label}!", state.playerX, state.playerY - 68f, 0xFFF2C14E)
+            showBanner("Buff Aktif (${buffDef.durationSec / 60} mnt): ${buffDef.label}!")
+        }
         _uiState.update {
             it.copy(
                 save = updated,
                 playerHp = nextHp,
-                popups = it.popups + createPopup("+$hpRestore HP • +${def.energyRestore} En", it.playerX, it.playerY - 40f, 0xFF3CCB7F)
+                activeBuff = nextBuff,
+                popups = it.popups + extraPopups
             )
         }
         scheduleCloudSave()
