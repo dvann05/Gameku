@@ -696,6 +696,7 @@ fun GameScreen(
                     onCycleSeed = viewModel::cycleSelectedSeed,
                     onQuickEat = viewModel::quickEatBestFood,
                     onClearHeldItem = viewModel::clearHeldItem,
+                    onRemoveFarmPlot = viewModel::removeNearbyFarmPlot,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 6.dp, bottom = 4.dp)

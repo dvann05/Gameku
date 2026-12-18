@@ -120,8 +120,36 @@ class GameSpriteAtlas(private val resources: Resources) {
     val propBarrels: ImageBitmap = load(R.drawable.spr_prop_barrels)
     val propTrough: ImageBitmap = load(R.drawable.spr_prop_trough)
 
-    // Livestock
+    // Livestock & Chicken Coop / Fences
     val animalChicken: ImageBitmap = load(R.drawable.spr_animal_chicken)
+    val chickenDownFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_chicken_down_0),
+        load(R.drawable.spr_chicken_down_1),
+        load(R.drawable.spr_chicken_down_2),
+        load(R.drawable.spr_chicken_down_3)
+    )
+    val chickenUpFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_chicken_up_0),
+        load(R.drawable.spr_chicken_up_1),
+        load(R.drawable.spr_chicken_up_2),
+        load(R.drawable.spr_chicken_up_3)
+    )
+    val chickenRightFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_chicken_right_0),
+        load(R.drawable.spr_chicken_right_1),
+        load(R.drawable.spr_chicken_right_2),
+        load(R.drawable.spr_chicken_right_3)
+    )
+    val chickenPeckFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_chicken_peck_0),
+        load(R.drawable.spr_chicken_peck_1)
+    )
+    val chickenCoop: ImageBitmap = load(R.drawable.spr_chicken_coop)
+    val fencePost: ImageBitmap = load(R.drawable.spr_fence_post)
+    val fenceH: ImageBitmap = load(R.drawable.spr_fence_h)
+    val fenceH2: ImageBitmap = load(R.drawable.spr_fence_h2)
+    val fenceGate: ImageBitmap = load(R.drawable.spr_fence_gate)
+    val fenceLantern: ImageBitmap = load(R.drawable.spr_fence_lantern)
     val animalSheep: ImageBitmap = load(R.drawable.spr_animal_sheep)
     val animalCow: ImageBitmap = load(R.drawable.spr_animal_cow)
     val animalStag: ImageBitmap = load(R.drawable.spr_animal_stag)

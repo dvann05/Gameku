@@ -152,12 +152,12 @@ object GameCatalog {
     const val ESTATE_UNLOCK_GOLD = 10_000L
     const val MAX_FARM_PLOTS = 30
     const val MAX_PASTURE_PENS = 10
-    const val ANIMALS_PER_PEN = 4
+    const val ANIMALS_PER_PEN = 10
 
     val items: List<GameItemDef> = listOf(
         // Placeable Estate Items (Free Drop anywhere inside Wilayahku!)
         GameItemDef("farm_plot_item", "Tanah Pertanian", ItemCategory.ESTATE, 100, 250, 0, 5, 0xFF8D6E48, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 petak tanah pertanian!"),
-        GameItemDef("pasture_pen_item", "Kandang Peternakan", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 kandang (muat 4 ternak)!"),
+        GameItemDef("pasture_pen_item", "Kandang Peternakan", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 kandang luas (muat 10 ayam/ternak)!"),
 
         // Resources (Chopping & Mining)
         GameItemDef("wood", "Kayu Pinus", ItemCategory.RESOURCE, 6, null, 0, 1, 0xFFB07846, "Bahan utama membangun rumah & kandang."),
@@ -353,7 +353,6 @@ object GameCatalog {
     val animals: List<AnimalDef> = listOf(
         AnimalDef("chicken", "Ayam Kampung", 120, "egg", 90L, 45, 18, 0xFFF7E5C8),
         AnimalDef("sheep", "Domba Lembah", 240, "wool", 150L, 95, 32, 0xFFE8EEF2),
-        AnimalDef("cow", "Sapi Perah", 420, "milk", 210L, 160, 48, 0xFFD8B898),
         AnimalDef("golden_stag", "Rusa Emas", 880, "golden_horn", 360L, 380, 95, 0xFFF5C842)
     )
 

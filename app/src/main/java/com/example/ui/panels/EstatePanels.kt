@@ -205,7 +205,7 @@ fun EstateShopPanel(
     var tab by remember { mutableIntStateOf(0) }
     val seedItems = remember { GameCatalog.items.filter { it.category == ItemCategory.SEED && it.buyPrice != null } }
     val estateItems = remember { GameCatalog.items.filter { it.category == ItemCategory.ESTATE && it.buyPrice != null } }
-    val maxAnimals = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(24)
+    val maxAnimals = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(100)
 
     PanelModalFrame(
         title = "Pengurus Nara — Toko Wilayahku",

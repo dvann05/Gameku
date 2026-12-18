@@ -28,7 +28,7 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "starfruit_elixir" -> R.drawable.ico_crop_starfruit
     // Placeable Estate Items
     "farm_plot_item" -> R.drawable.spr_soil_dry
-    "pasture_pen_item" -> R.drawable.spr_farm_barn
+    "pasture_pen_item" -> R.drawable.spr_chicken_coop
 
     // Monster & Raid Boss Drop Icons
     "slime_gel" -> R.drawable.ico_drop_slime_gel

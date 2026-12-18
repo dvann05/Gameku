@@ -603,6 +603,28 @@ class GameViewModel(
         }
     }
 
+    fun removeNearbyFarmPlot() {
+        val state = _uiState.value
+        if (!state.inEstate) return
+        val target = state.nearbyTarget as? NearbyTarget.FarmPlot ?: return
+        val plot = state.save.farmPlots.firstOrNull { it.plotIndex == target.plotIndex } ?: return
+        val updated = state.save
+            .copy(farmPlots = state.save.farmPlots.filterNot { it.plotIndex == plot.plotIndex })
+            .addItem("farm_plot_item", 1)
+            .withRecomputedPower()
+        emitSfx(SfxType.FARM, volume = 0.75f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                swingTimer = 0.25f,
+                heroAction = HeroActionKind.FARM_HOE,
+                popups = it.popups + createPopup("Tanah Dihapus (+1 Tas)", plot.x, plot.y - 36f, 0xFFFF8A65)
+            )
+        }
+        showBanner("Tanah pertanian dihapus & dikembalikan ke Tas.")
+        saveImmediately()
+    }
+
     // --- 60FPS WORLD LOOP ---
 
     private fun startGameLoop() {
@@ -901,7 +923,7 @@ class GameViewModel(
                         wasDefeatedThisTick = true
                     }
 
-                    // Gentle livestock wandering inside their assigned placed Kandang Peternakan in Wilayahku
+                    // Lively livestock wandering inside their assigned placed Kandang Peternakan in Wilayahku
                     val penById = updatedSave.pasturePens.associateBy { it.penId }
                     val fallbackPen = updatedSave.pasturePens.firstOrNull()
                     val updatedAnimals = state.animalPositions.map { pos ->
@@ -912,16 +934,36 @@ class GameViewModel(
                         } else {
                             val dist = WorldLayout.distance(pos.x, pos.y, pos.targetX, pos.targetY)
                             if (dist < 10f) {
-                                if (Random.nextFloat() < dt * 0.4f) {
-                                    val tx = pen.x + (Random.nextFloat() * 170f - 85f)
-                                    val ty = pen.y + (Random.nextFloat() * 100f - 50f)
-                                    pos.copy(targetX = tx, targetY = ty, facingRight = tx >= pos.x)
-                                } else pos
+                                if (Random.nextFloat() < dt * 0.95f) {
+                                    // Pick a free spot inside the wider pen (avoiding the coop building at upper-left)
+                                    var tx = pen.x + (Random.nextFloat() * 310f - 155f)
+                                    var ty = pen.y + (Random.nextFloat() * 190f - 85f)
+                                    if (tx < pen.x - 30f && ty < pen.y + 10f) {
+                                        tx = pen.x + (Random.nextFloat() * 150f + 5f)
+                                    }
+                                    val dx = tx - pos.x
+                                    val dy = ty - pos.y
+                                    val dir = when {
+                                        kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) FacingDir.RIGHT else FacingDir.LEFT
+                                        dy >= 0f -> FacingDir.DOWN
+                                        else -> FacingDir.UP
+                                    }
+                                    pos.copy(targetX = tx, targetY = ty, facingRight = dx >= 0f, facingDir = dir, isMoving = true)
+                                } else {
+                                    pos.copy(isMoving = false)
+                                }
                             } else {
-                                val step = 34f * dt
-                                val nx = pos.x + ((pos.targetX - pos.x) / dist) * step
-                                val ny = pos.y + ((pos.targetY - pos.y) / dist) * step
-                                pos.copy(x = nx, y = ny, facingRight = pos.targetX >= pos.x)
+                                val step = 48f * dt
+                                val dx = pos.targetX - pos.x
+                                val dy = pos.targetY - pos.y
+                                val nx = pos.x + (dx / dist) * step
+                                val ny = pos.y + (dy / dist) * step
+                                val dir = when {
+                                    kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) FacingDir.RIGHT else FacingDir.LEFT
+                                    dy >= 0f -> FacingDir.DOWN
+                                    else -> FacingDir.UP
+                                }
+                                pos.copy(x = nx, y = ny, facingRight = dx >= 0f, facingDir = dir, isMoving = true)
                             }
                         }
                     }
@@ -1847,7 +1889,7 @@ class GameViewModel(
             showBanner("Beli & taruh minimal 1 Kandang Peternakan di Wilayahku dulu!")
             return
         }
-        val maxCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(24)
+        val maxCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(100)
         if (save.animals.size >= maxCap) {
             showBanner("Kandang penuh ($maxCap/$maxCap)! Taruh Kandang Peternakan baru untuk menambah kapasitas.")
             return
@@ -2345,7 +2387,7 @@ class GameViewModel(
         if (pens.isEmpty()) return emptyList()
         val penById = pens.associateBy { it.penId }
         val existingMap = _uiState.value.animalPositions.associateBy { it.animalId }
-        return animals.mapIndexed { idx, anim ->
+        return animals.filter { it.animalType != "cow" }.mapIndexed { idx, anim ->
             val pen = penById[anim.penId] ?: pens[idx % pens.size]
             val prev = existingMap[anim.animalId]
             if (prev != null && kotlin.math.abs(prev.x - pen.x) <= EstateBounds.PEN_HALF_W &&
@@ -2353,11 +2395,24 @@ class GameViewModel(
             ) {
                 prev
             } else {
-                val ox = ((idx % 2) * 80f) - 40f
-                val oy = (((idx / 2) % 2) * 52f) - 26f
-                val x = pen.x + ox
-                val y = pen.y + oy
-                AnimalWorldPos(anim.animalId, anim.animalType, anim.name, x, y, x, y, true)
+                val col = idx % 5
+                val row = (idx / 5) % 2
+                val x = pen.x - 110f + col * 62f
+                val y = pen.y + 18f + row * 56f
+                val tx = pen.x + (Random.nextFloat() * 260f - 110f)
+                val ty = pen.y + (Random.nextFloat() * 160f - 60f)
+                AnimalWorldPos(
+                    animalId = anim.animalId,
+                    animalType = anim.animalType,
+                    name = anim.name,
+                    x = x,
+                    y = y,
+                    targetX = tx,
+                    targetY = ty,
+                    facingRight = tx >= x,
+                    facingDir = if (tx >= x) FacingDir.RIGHT else FacingDir.LEFT,
+                    isMoving = true
+                )
             }
         }
     }

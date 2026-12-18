@@ -68,8 +68,8 @@ object EstateBounds {
     const val EXIT_GATE_Y = 1485f
     const val SPAWN_X = 1100f
     const val SPAWN_Y = 1350f
-    const val PEN_HALF_W = 125f
-    const val PEN_HALF_H = 88f
+    const val PEN_HALF_W = 200f
+    const val PEN_HALF_H = 135f
     const val PLOT_HALF_SIZE = 44f
 }
 
@@ -154,7 +154,9 @@ data class AnimalWorldPos(
     val y: Float,
     val targetX: Float,
     val targetY: Float,
-    val facingRight: Boolean = true
+    val facingRight: Boolean = true,
+    val facingDir: FacingDir = FacingDir.RIGHT,
+    val isMoving: Boolean = false
 )
 
 data class FloatingPopup(
@@ -586,7 +588,7 @@ object WorldLayout {
         plots: List<com.example.data.FarmPlotState>,
         pens: List<com.example.data.PlacedPasturePen>
     ): Boolean {
-        if (tx < 185f || tx > EstateBounds.WIDTH - 185f || ty < 180f || ty > EstateBounds.HEIGHT - 230f) return false
+        if (tx < 235f || tx > EstateBounds.WIDTH - 235f || ty < 210f || ty > EstateBounds.HEIGHT - 250f) return false
         // Keep clear of House courtyard, Steward NPC, and Exit Gate
         if (tx in 820f..1380f && ty in 160f..615f) return false
         if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 165f) return false

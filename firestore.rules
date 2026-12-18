@@ -63,7 +63,7 @@ service cloud.firestore {
              (!('pasturePens' in data) || (data.pasturePens is list && data.pasturePens.size() <= 12 && (data.pasturePens.size() == 0 || data.pasturePens[0] is map))) &&
              data.farmPlots is list && data.farmPlots.size() <= 32 &&
              (data.farmPlots.size() == 0 || data.farmPlots[0] is map) &&
-             data.animals is list && data.animals.size() <= 24 &&
+             data.animals is list && data.animals.size() <= 100 &&
              (data.animals.size() == 0 || data.animals[0] is map) &&
              data.questProgress is map && data.questProgress.size() <= 40 &&
              data.claimedQuests is list && data.claimedQuests.size() <= 40 &&

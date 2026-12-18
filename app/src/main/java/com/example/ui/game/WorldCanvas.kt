@@ -99,7 +99,7 @@ fun WorldCanvas(
 
                 // Placed Pasture Pens (Ground & Wooden Fences)
                 for (pen in state.save.pasturePens) {
-                    drawPlacedPasturePenGround(pen)
+                    drawPlacedPasturePenGround(pen, atlas)
                 }
 
                 // Placed Farm Plots (Free-placed anywhere in Wilayahku with live countdown timers!)
@@ -144,22 +144,27 @@ fun WorldCanvas(
                     })
                 }
 
-                // Mini Barns inside each Placed Pasture Pen
+                // Chicken Coops & Front Fence inside each Placed Pasture Pen
                 for (pen in state.save.pasturePens) {
-                    val bx = pen.x - 72f
-                    val by = pen.y - 18f
+                    val bx = pen.x - 105f
+                    val by = pen.y - 24f
                     if (inView(bx, by)) {
                         depthQueue.add(by to {
-                            drawBuildingFoundation(bx, by - 14f, width = 88f, height = 32f)
-                            drawSprite(atlas.farmBarn, cx = bx, bottomY = by, targetHeight = 88f)
+                            drawBuildingFoundation(bx, by - 14f, width = 136f, height = 44f)
+                            drawSprite(atlas.chickenCoop, cx = bx, bottomY = by, targetHeight = 152f)
                         })
                     }
-                    val tx = pen.x + 68f
-                    val ty = pen.y - 38f
-                    if (inView(tx, ty)) {
-                        depthQueue.add(ty to {
-                            drawGroundedShadow(tx, ty - 3f, 48f, 16f, alpha = 0.34f)
-                            drawSprite(atlas.propTrough, cx = tx, bottomY = ty, targetHeight = 38f)
+                    // Front wooden fence & gate along the bottom edge of the pen (depth-sorted)
+                    val bottomY = pen.y + EstateBounds.PEN_HALF_H
+                    if (inView(pen.x, bottomY)) {
+                        depthQueue.add((bottomY + 6f) to {
+                            val left = pen.x - EstateBounds.PEN_HALF_W
+                            val right = pen.x + EstateBounds.PEN_HALF_W
+                            drawSprite(atlas.fenceH, cx = left + 52f, bottomY = bottomY + 6f, targetHeight = 52f)
+                            drawSprite(atlas.fenceH, cx = left + 128f, bottomY = bottomY + 6f, targetHeight = 52f)
+                            drawSprite(atlas.fenceGate, cx = pen.x + 2f, bottomY = bottomY + 8f, targetHeight = 56f)
+                            drawSprite(atlas.fenceH2, cx = right - 128f, bottomY = bottomY + 6f, targetHeight = 52f)
+                            drawSprite(atlas.fenceLantern, cx = right - 48f, bottomY = bottomY + 6f, targetHeight = 62f)
                         })
                     }
                 }
@@ -485,24 +490,38 @@ private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: Game
     )
 }
 
-private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen) {
+private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen, atlas: GameSpriteAtlas) {
     val left = pen.x - EstateBounds.PEN_HALF_W
+    val right = pen.x + EstateBounds.PEN_HALF_W
     val top = pen.y - EstateBounds.PEN_HALF_H
+    val bottom = pen.y + EstateBounds.PEN_HALF_H
     val w = EstateBounds.PEN_HALF_W * 2f
     val h = EstateBounds.PEN_HALF_H * 2f
+
+    // Lush pasture floor
     drawRoundRect(
-        color = Color(0xFF8BD86A).copy(alpha = 0.24f),
-        topLeft = Offset(left, top),
-        size = Size(w, h),
-        cornerRadius = CornerRadius(20f, 20f)
+        color = Color(0xFF7EC85A).copy(alpha = 0.28f),
+        topLeft = Offset(left + 6f, top + 6f),
+        size = Size(w - 12f, h - 12f),
+        cornerRadius = CornerRadius(22f, 22f)
     )
-    drawRoundRect(
-        color = Color(0xFF7D4E24),
-        topLeft = Offset(left, top),
-        size = Size(w, h),
-        cornerRadius = CornerRadius(20f, 20f),
-        style = Stroke(width = 9f)
-    )
+    // Back wooden fence along top edge (smaller than the 152f chicken coop!)
+    val topSteps = 5
+    val segStep = (w - 36f) / topSteps
+    for (i in 0 until topSteps) {
+        val fx = left + 18f + segStep * (i + 0.5f)
+        val sprite = if (i == 0 || i == topSteps - 1) atlas.fenceLantern else atlas.fenceH
+        val fh = if (sprite == atlas.fenceLantern) 60f else 50f
+        drawSprite(sprite, cx = fx, bottomY = top + 14f, targetHeight = fh)
+    }
+    // Side fence posts (left & right edges)
+    val sideSteps = 4
+    val yStep = (h - 32f) / sideSteps
+    for (i in 0..sideSteps) {
+        val fy = top + 18f + yStep * i
+        drawSprite(atlas.fencePost, cx = left + 8f, bottomY = fy, targetHeight = 46f)
+        drawSprite(atlas.fencePost, cx = right - 8f, bottomY = fy, targetHeight = 46f)
+    }
 }
 
 private fun DrawScope.drawPlacedFarmPlots(
@@ -604,7 +623,7 @@ private fun DrawScope.drawEstatePlacementGhost(
             cornerRadius = CornerRadius(20f, 20f),
             style = Stroke(width = 6f)
         )
-        drawSprite(atlas.farmBarn, cx = tx - 72f, bottomY = ty - 18f, targetHeight = 84f, alpha = pulse)
+        drawSprite(atlas.chickenCoop, cx = tx - 105f, bottomY = ty - 24f, targetHeight = 146f, alpha = pulse)
         drawContext.canvas.nativeCanvas.drawText(
             if (target.canPlace) "Tekan A: Taruh Kandang di Sini" else "Area Terhalang!",
             tx, top - 14f, labelPaint
@@ -946,18 +965,46 @@ private fun DrawScope.drawDepletedStump(node: ResourceNode) {
 }
 
 private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Float, atlas: GameSpriteAtlas) {
-    val phase = t * 5.2f + anim.x * 0.05f
-    val hop = kotlin.math.abs(sin(phase)) * 4.5f
-    val tilt = sin(phase) * 5f
+    if (anim.animalType == "cow") return
+    val phase = t * 6.5f + anim.x * 0.05f
+    val hop = if (anim.isMoving) kotlin.math.abs(sin(phase)) * 3.5f else 0f
     val x = anim.x
     val y = anim.y - hop
 
-    drawGroundedShadow(anim.x, anim.y + 16f, 38f, 13f, alpha = 0.38f)
+    drawGroundedShadow(anim.x, anim.y + 16f, 36f, 12f, alpha = 0.36f)
 
+    if (anim.animalType == "chicken") {
+        val frameIdx = ((t * 7.5f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 4
+        val (sprite, flipX) = if (anim.isMoving) {
+            when (anim.facingDir) {
+                FacingDir.DOWN -> atlas.chickenDownFrames[frameIdx] to false
+                FacingDir.UP -> atlas.chickenUpFrames[frameIdx] to false
+                FacingDir.RIGHT -> atlas.chickenRightFrames[frameIdx] to false
+                FacingDir.LEFT -> atlas.chickenRightFrames[frameIdx] to true
+            }
+        } else {
+            val peckIdx = ((t * 3.2f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 2
+            atlas.chickenPeckFrames[peckIdx] to !anim.facingRight
+        }
+        val h = 44f
+        drawSprite(
+            bitmap = sprite,
+            cx = x,
+            bottomY = y + 20f,
+            targetHeight = h,
+            flipX = flipX
+        )
+        if (ready) {
+            val bob = sin(t * 6f) * 3f
+            drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))
+            drawCircle(Color(0xFF121F18), 4f, Offset(x, y - h + 12f + bob))
+        }
+        return
+    }
+
+    val tilt = sin(phase) * 4f
     val (sprite, h) = when (anim.animalType) {
-        "chicken" -> atlas.animalChicken to 44f
         "sheep" -> atlas.animalSheep to 54f
-        "cow" -> atlas.animalCow to 62f
         else -> atlas.animalStag to 72f
     }
     drawSprite(

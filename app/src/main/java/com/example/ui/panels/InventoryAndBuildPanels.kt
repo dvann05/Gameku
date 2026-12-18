@@ -797,7 +797,7 @@ fun InventoryPanel(
                                         }
                                     }
                                     item {
-                                        val maxAnimCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(24)
+                                        val maxAnimCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(100)
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = if (save.pasturePens.isEmpty()) "Ternak Wilayahku (Taruh Kandang di Wilayahku dulu)" else "Ternak Wilayahku (${save.animals.size}/$maxAnimCap)",
@@ -806,7 +806,7 @@ fun InventoryPanel(
                                         )
                                     }
                                     items(GameCatalog.animals, key = { it.type }) { anim ->
-                                        val maxAnimCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(24)
+                                        val maxAnimCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(100)
                                         val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),

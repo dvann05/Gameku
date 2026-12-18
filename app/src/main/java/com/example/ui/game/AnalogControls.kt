@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Fastfood
@@ -210,6 +211,7 @@ fun ActionButtonsCluster(
     onCycleSeed: () -> Unit,
     onQuickEat: () -> Unit,
     onClearHeldItem: () -> Unit,
+    onRemoveFarmPlot: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isCombatTarget = nearbyTarget is NearbyTarget.Monster || nearbyTarget is NearbyTarget.RaidBoss
@@ -281,6 +283,41 @@ fun ActionButtonsCluster(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Delete placed Farm Plot button when standing near one in Wilayahku
+            AnimatedVisibility(
+                visible = nearbyTarget is NearbyTarget.FarmPlot && !fishing.active,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    onClick = onRemoveFarmPlot,
+                    shape = CircleShape,
+                    color = Color(0xFFC62828).copy(alpha = 0.94f),
+                    border = BorderStroke(2.2.dp, Color(0xFFFFCDD2)),
+                    modifier = Modifier
+                        .size(62.dp)
+                        .testTag("btn_remove_farm_plot")
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "Hapus Tanah",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "Hapus",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
             // Big Red "X" Cancel-Hold button right next to Action controls when carrying a seed/item!
             AnimatedVisibility(
                 visible = heldItemId != null && !fishing.active,
