@@ -898,6 +898,7 @@ fun GameScreen(
                 save = state.save,
                 savingCloud = state.savingCloud,
                 onUpdateName = viewModel::updateDisplayName,
+                onAllocateStat = viewModel::allocateStat,
                 onManualSync = viewModel::saveImmediately,
                 onSignOut = {
                     viewModel.saveImmediately()

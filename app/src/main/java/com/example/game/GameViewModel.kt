@@ -297,8 +297,8 @@ class GameViewModel(
                 onSuccess = { loadedRaw ->
                     val loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
                     val animalPos = buildAnimalWorldPositions(loaded.animals, loaded.pasturePens)
-                    val maxHp = CombatCatalog.maxPlayerHp(loaded.level, loaded.swordLevel)
-                    val maxMp = maxPlayerMp(loaded.level)
+                    val maxHp = computeMaxHp(loaded)
+                    val maxMp = computeMaxMp(loaded)
                     _uiState.update {
                         it.copy(
                             loading = false,
@@ -669,7 +669,8 @@ class GameViewModel(
 
                     if (isMoving) {
                         val baseSpeed = if (isActuallySprinting) 325f else 220f
-                        val speed = baseSpeed * (1f + nextBuff.speedBonusPercent / 100f)
+                        val agiSpeedBonus = (state.save.statAgi * 0.003f).coerceAtMost(0.22f)
+                        val speed = baseSpeed * (1f + nextBuff.speedBonusPercent / 100f + agiSpeedBonus)
                         if (state.inEstate) {
                             val nextX = (px + ax * speed * dt).coerceIn(75f, EstateBounds.WIDTH - 75f)
                             val nextY = (py + ay * speed * dt).coerceIn(95f, EstateBounds.HEIGHT - 75f)
@@ -711,8 +712,8 @@ class GameViewModel(
                     }
 
                     // 3-Bar System: HP (NO auto-regen — Potion HP only!), MP (slow regen), STA (restored by food; tiny rest regen near house only)
-                    val maxHp = CombatCatalog.maxPlayerHp(updatedSave.level, updatedSave.swordLevel)
-                    val maxMp = maxPlayerMp(updatedSave.level)
+                    val maxHp = computeMaxHp(updatedSave)
+                    val maxMp = computeMaxMp(updatedSave)
                     var curHp = state.playerHp.coerceAtMost(maxHp)
                     var curMp = state.playerMp.coerceAtMost(maxMp)
                     var hitFlash = max(0f, state.playerHitFlash - dt)
@@ -852,11 +853,19 @@ class GameViewModel(
                                         if (windup >= 0.45f) {
                                             windup = 0f
                                             atkCd = 1.65f
-                                            val defMult = (1f - nextBuff.defBonusPercent / 100f).coerceIn(0.45f, 1f)
-                                            val dmgTaken = (m.species.attack * defMult).toInt().coerceAtLeast(1)
+                                            val vitDef = (updatedSave.statVit * 0.0035f).coerceAtMost(0.30f)
+                                            val agiDodge = (updatedSave.statAgi * 0.003f).coerceAtMost(0.18f)
+                                            val defMult = (1f - (nextBuff.defBonusPercent / 100f) - vitDef).coerceIn(0.45f, 1f)
+                                            val dodged = Random.nextFloat() < agiDodge
+                                            val dmgTaken = if (dodged) 0 else (m.species.attack * defMult).toInt().coerceAtLeast(1)
                                             curHp = (curHp - dmgTaken).coerceAtLeast(0)
-                                            hitFlash = 0.35f
-                                            newPopups += createPopup("-$dmgTaken HP", px, py - 48f, 0xFFFF5252)
+                                            if (!dodged) hitFlash = 0.35f
+                                            newPopups += createPopup(
+                                                if (dodged) "HINDAR!" else "-$dmgTaken HP",
+                                                px,
+                                                py - 48f,
+                                                if (dodged) 0xFF4FC3F7 else 0xFFFF5252
+                                            )
                                         }
                                     }
                                 }
@@ -1220,12 +1229,15 @@ class GameViewModel(
         val bossMult = if (isBoss) 1f + ((wFx?.bossBonusPercent ?: 0) / 100f) else 1f
         val buffAtkMult = 1f + (_uiState.value.activeBuff.atkBonusPercent / 100f)
         val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
+        val strMult = if (!isSkill) 1f + (save.statStr * 0.008f) else 1f
+        val intMult = if (isSkill) 1f + (save.statInt * 0.009f) else 1f
+        val lukCrit = (save.statLuk * 0.0035f).coerceAtMost(0.25f)
         val skillMult = if (isSkill) 1.85f else 1.0f
-        val critChance = (0.18f + save.swordLevel * 0.03f + (wFx?.critBonus ?: 0f)).coerceAtMost(0.85f)
+        val critChance = (0.18f + save.swordLevel * 0.03f + (wFx?.critBonus ?: 0f) + lukCrit).coerceAtMost(0.85f)
         val isCrit = Random.nextFloat() < critChance
         val critMult = if (isCrit) 1.55f else 1.0f
         val variance = 0.90f + Random.nextFloat() * 0.22f
-        val total = ((base + eqWeaponBonus) * weaponElemMult * bossMult * buffAtkMult * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
+        val total = ((base + eqWeaponBonus) * strMult * intMult * weaponElemMult * bossMult * buffAtkMult * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
         return Triple(total, isCrit, wFx)
     }
 
@@ -1259,7 +1271,8 @@ class GameViewModel(
         if (killed) {
             val sp = mon.species
             val partyLootMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 200f)
-            val goldGain = (Random.nextInt(sp.goldMin, sp.goldMax + 1) * partyLootMult).toLong()
+            val lukGoldMult = 1f + (updatedSave.statLuk * 0.005f).coerceAtMost(0.30f)
+            val goldGain = (Random.nextInt(sp.goldMin, sp.goldMax + 1) * partyLootMult * lukGoldMult).toLong()
             val scaledBaseXp = CombatCatalog.scaledMonsterXp(sp.xpReward, sp.level, updatedSave.level)
             val xpGain = (scaledBaseXp * partyLootMult).toLong()
             updatedSave = updatedSave
@@ -1779,7 +1792,7 @@ class GameViewModel(
             "rod" -> updated.copy(rodLevel = (currentLv + 1).toLong())
             else -> updated.copy(swordLevel = (currentLv + 1).toLong())
         }.addXp(55L).withRecomputedPower()
-        val newMaxHp = CombatCatalog.maxPlayerHp(updated.level, updated.swordLevel)
+        val newMaxHp = computeMaxHp(updated)
         _uiState.update { it.copy(save = updated, maxPlayerHp = newMaxHp, playerHp = max(it.playerHp, newMaxHp)) }
         val label = if (toolKey == "sword") CombatCatalog.swordName(currentLv + 1) else "Alat Level ${currentLv + 1}"
         showBanner("Upgrade berhasil -> $label!")
@@ -2795,6 +2808,42 @@ class GameViewModel(
         return copy(inventory = if (next == 0L) inventory - itemId else inventory + (itemId to next))
     }
 
+    fun allocateStat(statKey: String) {
+        val state = _uiState.value
+        val save = state.save
+        if (save.statPoints <= 0L) {
+            showBanner("Poin Stat habis! Naik level untuk mendapatkan +5 Poin Stat.")
+            return
+        }
+        val updated = when (statKey) {
+            "STR" -> save.copy(statPoints = save.statPoints - 1L, statStr = save.statStr + 1L)
+            "INT" -> save.copy(statPoints = save.statPoints - 1L, statInt = save.statInt + 1L)
+            "VIT" -> save.copy(statPoints = save.statPoints - 1L, statVit = save.statVit + 1L)
+            "AGI" -> save.copy(statPoints = save.statPoints - 1L, statAgi = save.statAgi + 1L)
+            "LUK" -> save.copy(statPoints = save.statPoints - 1L, statLuk = save.statLuk + 1L)
+            else -> return
+        }.withRecomputedPower()
+        val newMaxHp = computeMaxHp(updated)
+        val newMaxMp = computeMaxMp(updated)
+        emitSfx(SfxType.COIN, volume = 0.7f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                maxPlayerHp = newMaxHp,
+                maxPlayerMp = newMaxMp,
+                playerHp = if (statKey == "VIT") (it.playerHp + 3).coerceAtMost(newMaxHp) else it.playerHp.coerceAtMost(newMaxHp),
+                playerMp = if (statKey == "INT") (it.playerMp + 1).coerceAtMost(newMaxMp) else it.playerMp.coerceAtMost(newMaxMp)
+            )
+        }
+        saveImmediately()
+    }
+
+    private fun computeMaxHp(save: PlayerSave): Int =
+        CombatCatalog.maxPlayerHp(save.level, save.swordLevel) + (save.statVit.toInt() * 3)
+
+    private fun computeMaxMp(save: PlayerSave): Int =
+        (60 + save.level.toInt() * 5 + (save.statInt * 1.2f).toInt()).coerceAtMost(450)
+
     private fun maxPlayerMp(level: Long): Int = (60 + level.toInt() * 5).coerceAtMost(300)
 
     private fun ensureQuestPeriodsReset(save: PlayerSave, nowMs: Long): PlayerSave {
@@ -2833,11 +2882,13 @@ class GameViewModel(
     private fun PlayerSave.addXp(gain: Long): PlayerSave {
         var newXp = xp + gain
         var newLv = level
+        var newSp = statPoints
         while (newXp >= GameCatalog.xpForNextLevel(newLv)) {
             newXp -= GameCatalog.xpForNextLevel(newLv)
             newLv += 1L
+            newSp += 5L
         }
-        return copy(xp = newXp, level = newLv)
+        return copy(xp = newXp, level = newLv, statPoints = newSp)
     }
 
     private fun PlayerSave.withRecomputedPower(): PlayerSave = copy(powerScore = computePowerScore())

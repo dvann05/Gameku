@@ -121,6 +121,12 @@ data class PlayerSave(
     val npcAffinity: Map<String, Long> = mapOf("elder_arya" to 10L),
     val appearance: CharacterAppearance = CharacterAppearance(),
     val ownedCosmetics: List<String> = CosmeticCatalog.defaultOwnedIds,
+    val statPoints: Long = 0L,
+    val statStr: Long = 0L,
+    val statInt: Long = 0L,
+    val statVit: Long = 0L,
+    val statAgi: Long = 0L,
+    val statLuk: Long = 0L,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 ) {

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -847,6 +849,7 @@ fun ProfilePanel(
     save: PlayerSave,
     savingCloud: Boolean,
     onUpdateName: (String) -> Unit,
+    onAllocateStat: (String) -> Unit,
     onManualSync: () -> Unit,
     onSignOut: () -> Unit,
     onClose: () -> Unit
@@ -864,7 +867,12 @@ fun ProfilePanel(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -894,17 +902,122 @@ fun ProfilePanel(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {
                         StatColumn("Level", "${save.level}")
-                        StatColumn("Rumah", "Lv.${save.houseLevel}/6")
+                        StatColumn("Rumah", "Lv.${save.houseLevel}/12")
                         StatColumn("Bangunan", "${save.structures.size}/4")
-                        StatColumn("Ternak", "${save.animals.size}/8")
+                        StatColumn("Ternak", "${save.animals.size}")
                         StatColumn("Misi", "${save.claimedQuests.size}/${GameCatalog.quests.size}")
                     }
                 }
+
+                // Character Stat Allocation Card (STR / INT / VIT / AGI / LUK — +5 points per level up)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ForestCardSurface,
+                    border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Atribut Karakter",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ParchmentText
+                                )
+                                Text(
+                                    text = "+5 poin setiap naik level",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedSageText
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (save.statPoints > 0) SovereignGold else ForestPanelSurface,
+                                border = BorderStroke(1.dp, SovereignGold)
+                            ) {
+                                Text(
+                                    text = "Poin Stat: ${save.statPoints}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (save.statPoints > 0) DeepForestBg else MutedSageText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        val statRows = listOf(
+                            Triple("STR", "STR (Kekuatan)", "ATK Fisik +0,8%/poin" to save.statStr),
+                            Triple("INT", "INT (Kecerdasan)", "Max MP +1,2 & Skill +0,9%/poin" to save.statInt),
+                            Triple("VIT", "VIT (Vitalitas)", "Max HP +3 & DEF +0,35%/poin" to save.statVit),
+                            Triple("AGI", "AGI / DEX (Kelincahan)", "Gerak & Hindar +0,3%/poin" to save.statAgi),
+                            Triple("LUK", "LUK (Keberuntungan)", "Kritis +0,35% & Emas +0,5%/poin" to save.statLuk)
+                        )
+                        for ((key, title, infoAndVal) in statRows) {
+                            val (desc, value) = infoAndVal
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(ForestPanelSurface.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ParchmentText
+                                    )
+                                    Text(
+                                        text = desc,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MutedSageText
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = "$value",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SovereignGold
+                                    )
+                                    Button(
+                                        onClick = { onAllocateStat(key) },
+                                        enabled = save.statPoints > 0L,
+                                        contentPadding = PaddingValues(0.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MeadowEmerald,
+                                            contentColor = Color.White,
+                                            disabledContainerColor = ForestBorder.copy(alpha = 0.45f)
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Text("+", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

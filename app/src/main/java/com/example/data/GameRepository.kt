@@ -925,6 +925,12 @@ class GameRepository(
         "npcAffinity" to save.npcAffinity.entries.take(20).associate { it.key to it.value.coerceAtLeast(0L) },
         "appearance" to save.appearance.toMap(),
         "ownedCosmetics" to save.ownedCosmetics.distinct().take(40),
+        "statPoints" to save.statPoints.coerceIn(0L, 9999L),
+        "statStr" to save.statStr.coerceIn(0L, 9999L),
+        "statInt" to save.statInt.coerceIn(0L, 9999L),
+        "statVit" to save.statVit.coerceIn(0L, 9999L),
+        "statAgi" to save.statAgi.coerceIn(0L, 9999L),
+        "statLuk" to save.statLuk.coerceIn(0L, 9999L),
         "updatedAt" to FieldValue.serverTimestamp()
     )
 
@@ -979,12 +985,21 @@ class GameRepository(
         val parsedCosmetics = ((data["ownedCosmetics"] as? List<*>)?.mapNotNull { it as? String }
             ?: emptyList()).plus(CosmeticCatalog.defaultOwnedIds).distinct()
 
+        val parsedLv = (data["level"] as? Number)?.toLong()?.coerceIn(1L, 999L) ?: 1L
+        val rawStr = (data["statStr"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawInt = (data["statInt"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawVit = (data["statVit"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawAgi = (data["statAgi"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawLuk = (data["statLuk"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawSp = (data["statPoints"] as? Number)?.toLong()?.coerceIn(0L, 9999L)
+            ?: if (parsedLv > 1L && (rawStr + rawInt + rawVit + rawAgi + rawLuk) == 0L) (parsedLv - 1L) * 5L else 0L
+
         return PlayerSave(
             userId = data["userId"] as? String ?: fallbackUid,
             displayName = data["displayName"] as? String ?: "Perintis",
             gold = (data["gold"] as? Number)?.toLong() ?: 160L,
             xp = (data["xp"] as? Number)?.toLong() ?: 0L,
-            level = (data["level"] as? Number)?.toLong() ?: 1L,
+            level = parsedLv,
             energy = (data["energy"] as? Number)?.toLong() ?: 100L,
             houseLevel = (data["houseLevel"] as? Number)?.toLong() ?: 1L,
             powerScore = (data["powerScore"] as? Number)?.toLong() ?: 145L,
@@ -1003,6 +1018,12 @@ class GameRepository(
             npcAffinity = rawAffinity,
             appearance = parsedAppearance,
             ownedCosmetics = parsedCosmetics,
+            statPoints = rawSp,
+            statStr = rawStr,
+            statInt = rawInt,
+            statVit = rawVit,
+            statAgi = rawAgi,
+            statLuk = rawLuk,
             createdAt = createdAt,
             updatedAt = updatedAt
         )
