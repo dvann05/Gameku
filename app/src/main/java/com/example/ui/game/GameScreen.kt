@@ -367,6 +367,24 @@ fun GameScreen(
                                     )
                                     Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
                                 }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                // 4. XP Bar (Hijau Zamrud — Progres XP ke level berikutnya: currentXp/neededXp)
+                                val xpNeeded = GameCatalog.xpForNextLevel(state.save.level).coerceAtLeast(1L)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("XP", style = MaterialTheme.typography.labelSmall, color = MeadowEmerald, fontWeight = FontWeight.Bold)
+                                    LinearProgressIndicator(
+                                        progress = { (state.save.xp.toFloat() / xpNeeded.toFloat()).coerceIn(0f, 1f) },
+                                        color = MeadowEmerald,
+                                        trackColor = ForestPanelSurface,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(5.dp)
+                                    )
+                                    Text("${state.save.xp}/$xpNeeded", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                }
                             }
 
                             // Gold & Realm Power pills
@@ -707,6 +725,7 @@ fun GameScreen(
                     selectedSeedId = state.selectedSeedId,
                     seedCount = state.save.countOf(state.selectedSeedId),
                     heldItemId = state.heldItemId,
+                    hpPotionCount = state.save.countOf("health_potion") + state.save.countOf("hero_elixir"),
                     sprinting = state.sprinting,
                     inCombatZone = state.inCombatZone,
                     skillCooldown = state.skillCooldown,
@@ -715,6 +734,7 @@ fun GameScreen(
                     onSprintChanged = viewModel::setSprinting,
                     onCycleSeed = viewModel::cycleSelectedSeed,
                     onQuickEat = viewModel::quickEatBestFood,
+                    onQuickHpPotion = viewModel::quickUseHpPotion,
                     onClearHeldItem = viewModel::clearHeldItem,
                     onRemoveFarmPlot = viewModel::removeNearbyFarmPlot,
                     modifier = Modifier

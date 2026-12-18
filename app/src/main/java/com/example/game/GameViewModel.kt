@@ -371,35 +371,37 @@ class GameViewModel(
 
     fun quickEatBestFood() {
         val state = _uiState.value
-        val needsHp = state.playerHp < state.maxPlayerHp
-        val needsSta = state.save.energy < 100L
-        if (!needsHp && !needsSta) {
-            showBanner("HP dan STA (Tenaga) sudah penuh!")
+        if (state.save.energy >= 100L) {
+            showBanner("STA (Tenaga) sudah penuh!")
             return
         }
-        // HP hanya diisi Potion HP / Eliksir; Makanan biasa mengisi STA (Tenaga)!
-        val priority = if (needsHp && state.playerHp <= (state.maxPlayerHp * 0.72f).toInt()) {
-            listOf("health_potion", "hero_elixir")
-        } else if (needsSta) {
-            listOf(
-                "bread", "carrot", "egg", "tilapia", "milk", "wheat", "apple", "banana",
-                "pumpkin", "salad_bowl", "pumpkin_soup", "watermelon_juice", "chili_skewer",
-                "strawberry_cake", "mushroom_stew", "tropical_smoothie", "grape_wine",
-                "royal_feast", "starfruit_elixir"
-            )
-        } else {
-            listOf("health_potion", "hero_elixir")
-        }
-        val found = priority.firstOrNull { state.save.countOf(it) > 0 }
+        // Tombol Makan khusus untuk mengisi STA (Tenaga)!
+        val foodPriority = listOf(
+            "bread", "carrot", "egg", "tilapia", "milk", "wheat", "apple", "banana",
+            "pumpkin", "salad_bowl", "pumpkin_soup", "watermelon_juice", "chili_skewer",
+            "strawberry_cake", "mushroom_stew", "tropical_smoothie", "grape_wine",
+            "royal_feast", "starfruit_elixir"
+        )
+        val found = foodPriority.firstOrNull { state.save.countOf(it) > 0 }
         if (found == null) {
-            if (needsHp) {
-                showBanner("Potion HP habis! Beli Potion HP di Kios Ramuan untuk memulihkan HP.")
-            } else {
-                showBanner("Tidak ada makanan! Beli Roti di Kios Ramuan atau masak di Dapur.")
-            }
+            showBanner("Tidak ada makanan! Beli Roti di Kios Ramuan atau masak di Dapur.")
             return
         }
         eatItem(found)
+    }
+
+    fun quickUseHpPotion() {
+        val state = _uiState.value
+        if (state.playerHp >= state.maxPlayerHp) {
+            showBanner("HP sudah penuh!")
+            return
+        }
+        val potionId = listOf("health_potion", "hero_elixir").firstOrNull { state.save.countOf(it) > 0 }
+        if (potionId == null) {
+            showBanner("Potion HP habis! Beli Potion HP di Kios Ramuan.")
+            return
+        }
+        eatItem(potionId)
     }
 
     fun setWaypoint(landmark: com.example.data.MapLandmarkDef) {

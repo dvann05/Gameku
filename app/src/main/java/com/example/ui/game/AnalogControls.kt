@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -60,7 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -202,6 +206,7 @@ fun ActionButtonsCluster(
     selectedSeedId: String,
     seedCount: Int,
     heldItemId: String?,
+    hpPotionCount: Int,
     sprinting: Boolean,
     inCombatZone: Boolean,
     skillCooldown: Float,
@@ -210,6 +215,7 @@ fun ActionButtonsCluster(
     onSprintChanged: (Boolean) -> Unit,
     onCycleSeed: () -> Unit,
     onQuickEat: () -> Unit,
+    onQuickHpPotion: () -> Unit,
     onClearHeldItem: () -> Unit,
     onRemoveFarmPlot: () -> Unit,
     modifier: Modifier = Modifier
@@ -445,31 +451,72 @@ fun ActionButtonsCluster(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Y: Quick Eat for Energy
-                Surface(
-                    onClick = onQuickEat,
-                    shape = CircleShape,
-                    color = ForestPanelSurface.copy(alpha = 0.90f),
-                    border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.75f)),
-                    modifier = Modifier
-                        .size(54.dp)
-                        .testTag("action_eat_button")
+                // Row of Quick HP Potion (shows potion icon if in bag, empty circle if 0) + Quick Eat (STA only)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                    // HP Potion Button
+                    Surface(
+                        onClick = onQuickHpPotion,
+                        shape = CircleShape,
+                        color = if (hpPotionCount > 0) ForestPanelSurface.copy(alpha = 0.92f) else ForestPanelSurface.copy(alpha = 0.38f),
+                        border = BorderStroke(
+                            width = 1.8.dp,
+                            color = if (hpPotionCount > 0) CrimsonAlert.copy(alpha = 0.90f) else CrimsonAlert.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier
+                            .size(54.dp)
+                            .testTag("action_hp_potion_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Fastfood,
-                            contentDescription = "Makan Pulihkan Energi",
-                            tint = SovereignGold,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Makan",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ParchmentText
-                        )
+                        if (hpPotionCount > 0) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ico_health_potion),
+                                    contentDescription = "Minum Potion HP",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Text(
+                                    text = "×$hpPotionCount",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .background(CrimsonAlert.copy(alpha = 0.88f), RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Y: Quick Eat for STA (Tenaga) Only
+                    Surface(
+                        onClick = onQuickEat,
+                        shape = CircleShape,
+                        color = ForestPanelSurface.copy(alpha = 0.90f),
+                        border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.75f)),
+                        modifier = Modifier
+                            .size(54.dp)
+                            .testTag("action_eat_button")
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Fastfood,
+                                contentDescription = "Makan Pulihkan Tenaga",
+                                tint = SovereignGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Makan",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ParchmentText
+                            )
+                        }
                     }
                 }
 
