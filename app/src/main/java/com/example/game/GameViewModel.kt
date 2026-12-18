@@ -2352,11 +2352,28 @@ class GameViewModel(
     }
 
     fun saveImmediately() {
+        val cur = _uiState.value
+        if (cur.loading || cur.save.userId.isBlank()) return
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingCloud = true) }
             repository.savePlayerProgress(_uiState.value.save)
             _uiState.update { it.copy(savingCloud = false) }
+        }
+    }
+
+    private var autoSaveJob: Job? = null
+
+    fun ensurePeriodicAutoSave() {
+        if (autoSaveJob?.isActive == true) return
+        autoSaveJob = viewModelScope.launch {
+            while (true) {
+                delay(20_000L)
+                val cur = _uiState.value
+                if (!cur.loading && cur.save.userId.isNotBlank()) {
+                    repository.savePlayerProgress(cur.save)
+                }
+            }
         }
     }
 

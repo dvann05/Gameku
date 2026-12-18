@@ -146,6 +146,7 @@ class GameSpriteAtlas(private val resources: Resources) {
     )
     val chickenCoop: ImageBitmap = load(R.drawable.spr_chicken_coop)
     val fencePost: ImageBitmap = load(R.drawable.spr_fence_post)
+    val fenceStraight: ImageBitmap = load(R.drawable.spr_fence_straight)
     val fenceH: ImageBitmap = load(R.drawable.spr_fence_h)
     val fenceH2: ImageBitmap = load(R.drawable.spr_fence_h2)
     val fenceGate: ImageBitmap = load(R.drawable.spr_fence_gate)

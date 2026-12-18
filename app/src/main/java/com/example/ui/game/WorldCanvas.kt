@@ -155,17 +155,21 @@ fun WorldCanvas(
                             drawSprite(atlas.chickenCoop, cx = bx, bottomY = by, targetHeight = 152f)
                         })
                     }
-                    // Front wooden fence & gate along the bottom edge of the pen (depth-sorted)
+                    // Front wooden fence with a clear OPEN ENTRANCE ("sela masuk") at bottom-center (depth-sorted)
                     val bottomY = pen.y + EstateBounds.PEN_HALF_H
                     if (inView(pen.x, bottomY)) {
                         depthQueue.add((bottomY + 6f) to {
                             val left = pen.x - EstateBounds.PEN_HALF_W
                             val right = pen.x + EstateBounds.PEN_HALF_W
-                            drawSprite(atlas.fenceH, cx = left + 52f, bottomY = bottomY + 6f, targetHeight = 52f)
-                            drawSprite(atlas.fenceH, cx = left + 128f, bottomY = bottomY + 6f, targetHeight = 52f)
-                            drawSprite(atlas.fenceGate, cx = pen.x + 2f, bottomY = bottomY + 8f, targetHeight = 56f)
-                            drawSprite(atlas.fenceH2, cx = right - 128f, bottomY = bottomY + 6f, targetHeight = 52f)
-                            drawSprite(atlas.fenceLantern, cx = right - 48f, bottomY = bottomY + 6f, targetHeight = 62f)
+                            // Left side of entrance
+                            drawSprite(atlas.fenceStraight, cx = left + 40f, bottomY = bottomY + 6f, targetHeight = 48f)
+                            drawSprite(atlas.fenceStraight, cx = left + 114f, bottomY = bottomY + 6f, targetHeight = 48f)
+                            drawSprite(atlas.fencePost, cx = pen.x - 48f, bottomY = bottomY + 6f, targetHeight = 48f)
+                            // Center (pen.x - 48f .. pen.x + 48f) is OPEN ENTRANCE for player!
+                            // Right side of entrance
+                            drawSprite(atlas.fencePost, cx = pen.x + 48f, bottomY = bottomY + 6f, targetHeight = 48f)
+                            drawSprite(atlas.fenceStraight, cx = right - 114f, bottomY = bottomY + 6f, targetHeight = 48f)
+                            drawSprite(atlas.fenceStraight, cx = right - 40f, bottomY = bottomY + 6f, targetHeight = 48f)
                         })
                     }
                 }
@@ -504,22 +508,32 @@ private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen, atlas: G
         color = Color(0xFF7EC85A).copy(alpha = 0.28f),
         topLeft = Offset(left + 6f, top + 6f),
         size = Size(w - 12f, h - 12f),
-        cornerRadius = CornerRadius(22f, 22f)
+        cornerRadius = CornerRadius(20f, 20f)
     )
-    // Back wooden fence along top edge (smaller than the 152f chicken coop!)
+    // Clear dirt threshold at the bottom-center open entrance ("sela masuk")
+    drawRoundRect(
+        color = Color(0xFFC29B6B).copy(alpha = 0.62f),
+        topLeft = Offset(pen.x - 42f, bottom - 22f),
+        size = Size(84f, 40f),
+        cornerRadius = CornerRadius(14f, 14f)
+    )
+    // Back wooden fence along top edge (5 neat straight segments, smaller than the 152f chicken coop!)
     val topSteps = 5
-    val segStep = (w - 36f) / topSteps
+    val segStep = (w - 16f) / topSteps
     for (i in 0 until topSteps) {
-        val fx = left + 18f + segStep * (i + 0.5f)
-        val sprite = if (i == 0 || i == topSteps - 1) atlas.fenceLantern else atlas.fenceH
-        val fh = if (sprite == atlas.fenceLantern) 60f else 50f
-        drawSprite(sprite, cx = fx, bottomY = top + 14f, targetHeight = fh)
+        val fx = left + 8f + segStep * (i + 0.5f)
+        drawSprite(atlas.fenceStraight, cx = fx, bottomY = top + 14f, targetHeight = 48f)
     }
-    // Side fence posts (left & right edges)
+    // Left & right side wooden rails + evenly spaced posts
+    drawRect(Color(0xFF6E3F1C), Offset(left + 4f, top + 6f), Size(8f, h - 12f))
+    drawRect(Color(0xFFA66B3B), Offset(left + 6f, top + 6f), Size(4f, h - 12f))
+    drawRect(Color(0xFF6E3F1C), Offset(right - 12f, top + 6f), Size(8f, h - 12f))
+    drawRect(Color(0xFFA66B3B), Offset(right - 10f, top + 6f), Size(4f, h - 12f))
+
     val sideSteps = 4
-    val yStep = (h - 32f) / sideSteps
+    val yStep = (h - 24f) / sideSteps
     for (i in 0..sideSteps) {
-        val fy = top + 18f + yStep * i
+        val fy = top + 14f + yStep * i
         drawSprite(atlas.fencePost, cx = left + 8f, bottomY = fy, targetHeight = 46f)
         drawSprite(atlas.fencePost, cx = right - 8f, bottomY = fy, targetHeight = 46f)
     }

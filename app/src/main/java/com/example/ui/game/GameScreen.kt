@@ -114,6 +114,26 @@ fun GameScreen(
     val myPartiesState by viewModel.myPartiesState.collectAsStateWithLifecycle()
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
     val audio = rememberGameAudioManager()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    // Periodic 20s Cloud Auto-Save + immediate save when app goes to background (ON_PAUSE / ON_STOP)
+    LaunchedEffect(viewModel) {
+        viewModel.ensurePeriodicAutoSave()
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE ||
+                event == androidx.lifecycle.Lifecycle.Event.ON_STOP
+            ) {
+                viewModel.saveImmediately()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.saveImmediately()
+        }
+    }
 
     // Direct Event-Driven RPG SFX Collector (zero missed rapid taps, zero noisy footsteps)
     LaunchedEffect(viewModel, audio) {
