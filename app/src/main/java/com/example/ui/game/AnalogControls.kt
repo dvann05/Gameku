@@ -223,7 +223,11 @@ fun ActionButtonsCluster(
         nearbyTarget is NearbyTarget.FishingPier -> Icons.Filled.Phishing
         nearbyTarget is NearbyTarget.HousePortal -> Icons.Filled.Castle
         nearbyTarget is NearbyTarget.Villager -> Icons.Filled.Forum
-        nearbyTarget is NearbyTarget.TradeBoard -> Icons.Filled.Storefront
+        nearbyTarget is NearbyTarget.TradeBoard ||
+            nearbyTarget is NearbyTarget.WeaponStall ||
+            nearbyTarget is NearbyTarget.SeedStall ||
+            nearbyTarget is NearbyTarget.MagicStall -> Icons.Filled.Storefront
+        nearbyTarget is NearbyTarget.QuestBoard -> Icons.Filled.Forum
         nearbyTarget is NearbyTarget.RankMonument -> Icons.Filled.EmojiEvents
         else -> Icons.Filled.TouchApp
     }

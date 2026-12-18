@@ -70,6 +70,8 @@ fun WorldCanvas(
         }
     }
 
+    val depthQueue = remember { ArrayList<Pair<Float, DrawScope.() -> Unit>>(96) }
+
     Canvas(modifier = modifier.fillMaxSize()) {
         val viewW = size.width
         val viewH = size.height
@@ -111,35 +113,50 @@ fun WorldCanvas(
             // 6b. Special Aether Skill Shockwave (on ground)
             drawSpecialSkillWave(state.playerX, state.playerY, state.skillFlashTimer)
 
-            // 7. Y-Depth Sorted World Entities (Buildings, Trees, Rocks, Livestock, NPCs, Monsters, Boss, Player)
-            val depthQueue = ArrayList<Pair<Float, DrawScope.() -> Unit>>(64)
+            // 7. Y-Depth Sorted World Entities (Reused queue + viewport culling for smooth 60fps!)
+            depthQueue.clear()
+            val cullMinX = camX - 240f
+            val cullMaxX = camX + visibleW + 240f
+            val cullMinY = camY - 260f
+            val cullMaxY = camY + visibleH + 260f
+            fun inView(wx: Float, wy: Float): Boolean =
+                wx in cullMinX..cullMaxX && wy in cullMinY..cullMaxY
 
             // Red Barn inside Pasture
-            depthQueue.add(1042f to { drawPastureBarn(atlas) })
+            if (inView(310f, 1042f)) {
+                depthQueue.add(1042f to { drawPastureBarn(atlas) })
+            }
 
             // Player House (6 Architectural Tiers)
-            depthQueue.add((WorldBounds.HOUSE_Y + 62f) to {
-                drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
-            })
+            if (inView(WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y)) {
+                depthQueue.add((WorldBounds.HOUSE_Y + 62f) to {
+                    drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
+                })
+            }
 
             // Built Estate Structures
             for (struct in GameCatalog.structures) {
-                if (state.save.structures.contains(struct.id)) {
+                if (state.save.structures.contains(struct.id) && inView(struct.worldX, struct.worldY)) {
                     depthQueue.add((struct.worldY + 34f) to {
                         drawEstateStructureSingle(struct.id, struct.name, struct.worldX, struct.worldY, t, labelPaint, atlas)
                     })
                 }
             }
 
-            // Village Square Landmarks
-            depthQueue.add((WorldBounds.TRADE_BOARD_Y + 32f) to { drawTradeStall(labelPaint, atlas) })
-            depthQueue.add((WorldBounds.RANK_MONUMENT_Y + 32f) to { drawSovereignMonument(t, labelPaint, atlas) })
+            // Expanded Grand Village Plaza Landmarks & Interactive Kiosks
+            if (inView(WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y)) {
+                depthQueue.add((WorldBounds.TRADE_BOARD_Y + 32f) to { drawTradeStall(labelPaint, atlas) })
+            }
+            if (inView(WorldBounds.RANK_MONUMENT_X, WorldBounds.RANK_MONUMENT_Y)) {
+                depthQueue.add((WorldBounds.RANK_MONUMENT_Y + 32f) to { drawSovereignMonument(t, labelPaint, atlas) })
+            }
 
-            // Atmospheric Village, Quarry & Pasture Decor Props (Y-depth sorted!)
-            addWorldDecorProps(depthQueue, t, atlas)
+            // Interactive Kiosks & Atmospheric Village, Quarry & Pasture Decor Props
+            addWorldDecorProps(depthQueue, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
 
-            // Resource Nodes (Trees & Crystal Quarry Rocks)
+            // Resource Nodes (Trees & Crystal Quarry Rocks — culled off-screen)
             for (node in state.nodes) {
+                if (!inView(node.x, node.y)) continue
                 if (!node.isDepleted) {
                     depthQueue.add((node.y + 24f) to { drawResourceNode(node, t, atlas) })
                 } else {
@@ -149,6 +166,7 @@ fun WorldCanvas(
 
             // Animated Livestock inside Pasture
             for (anim in state.animalPositions) {
+                if (!inView(anim.x, anim.y)) continue
                 val animState = state.save.animals.firstOrNull { it.animalId == anim.animalId }
                 val ready = animState != null && nowMs >= animState.readyAtMs
                 depthQueue.add((anim.y + 20f) to { drawLivestock(anim, ready, t, atlas) })
@@ -156,12 +174,13 @@ fun WorldCanvas(
 
             // Villager NPCs
             for (npc in GameCatalog.npcs) {
+                if (!inView(npc.worldX, npc.worldY)) continue
                 depthQueue.add((npc.worldY + 24f) to { drawVillagerNpc(npc, t, labelPaint, subPaint, atlas) })
             }
 
             // Patrolling Frontier Monsters
             for (mon in state.monsters) {
-                if (mon.isAlive) {
+                if (mon.isAlive && inView(mon.x, mon.y)) {
                     depthQueue.add((mon.y + 20f) to { drawWorldMonster(mon, t, labelPaint, atlas) })
                 }
             }
@@ -286,10 +305,10 @@ private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
     drawRoundRect(roadBorder, Offset(540f, 760f), Size(1060f, 88f), CornerRadius(32f, 32f))
     drawRoundRect(atlas.cobbleBrush, Offset(546f, 768f), Size(1048f, 72f), CornerRadius(26f, 26f))
 
-    // Plaza cobblestone circle
-    drawCircle(roadBorder, radius = 152f, center = Offset(1180f, 785f))
-    drawCircle(atlas.cobbleBrush, radius = 142f, center = Offset(1180f, 785f))
-    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.55f), radius = 92f, center = Offset(1180f, 785f), style = Stroke(4f))
+    // Expanded Grand Village Plaza Cobblestone Courtyard (spacious, non-crowded!)
+    drawRoundRect(roadBorder, Offset(860f, 550f), Size(770f, 575f), CornerRadius(52f, 52f))
+    drawRoundRect(atlas.cobbleBrush, Offset(872f, 562f), Size(746f, 551f), CornerRadius(46f, 46f))
+    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.55f), radius = 110f, center = Offset(1240f, 825f), style = Stroke(4f))
 
     // Trail to Forest & Quarry
     drawRoundRect(atlas.cobbleBrush, Offset(620f, 315f), Size(380f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
@@ -360,10 +379,13 @@ private fun DrawScope.drawFarmZone(plots: List<FarmPlotState>, t: Float, atlas: 
 
         if (plot != null && plot.stage > 0) {
             val sway = sin(t * 3f + coord.plotIndex) * 2.5f
+            val cropDef = GameCatalog.cropBySeedId[plot.cropId]
             val cropSprite = when (plot.cropId) {
+                "wheat_seed" -> atlas.cropWheat
                 "carrot_seed" -> atlas.cropCarrot
                 "pumpkin_seed" -> atlas.cropPumpkin
-                else -> atlas.cropWheat
+                "tomato_seed" -> atlas.cropTomato
+                else -> atlas.getItemBitmap(cropDef?.harvestItemId) ?: atlas.cropWheat
             }
             when (plot.stage) {
                 1 -> {
@@ -475,75 +497,111 @@ private fun DrawScope.drawTradeStall(labelPaint: Paint, atlas: GameSpriteAtlas) 
 private fun addWorldDecorProps(
     depthQueue: MutableList<Pair<Float, DrawScope.() -> Unit>>,
     t: Float,
-    atlas: GameSpriteAtlas
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas,
+    cullMinX: Float,
+    cullMaxX: Float,
+    cullMinY: Float,
+    cullMaxY: Float
 ) {
-    // 1. Crystal Quarry Mine Entrance & Tool Crate (North-East)
-    depthQueue.add(185f to {
-        drawBuildingFoundation(1760f, 170f, width = 148f, height = 48f)
-        drawSprite(atlas.mineEntrance, cx = 1760f, bottomY = 185f, targetHeight = 148f)
-    })
-    depthQueue.add(228f to {
-        drawGroundedShadow(1655f, 224f, 54f, 18f, alpha = 0.38f)
-        drawSprite(atlas.mineCrate, cx = 1655f, bottomY = 228f, targetHeight = 64f)
-    })
+    fun vis(x: Float, y: Float) = x in cullMinX..cullMaxX && y in cullMinY..cullMaxY
 
-    // 2. Village Plaza Specialty Market Stalls, Caravan Wagon, Quest Board & Stone Well
-    depthQueue.add(682f to {
-        drawGroundedShadow(1180f, 676f, 68f, 24f, alpha = 0.42f)
-        drawSprite(atlas.propWell, cx = 1180f, bottomY = 682f, targetHeight = 86f)
-    })
-    depthQueue.add(715f to {
-        drawBuildingFoundation(1315f, 700f, width = 120f, height = 40f)
-        drawSprite(atlas.stallWeapon, cx = 1315f, bottomY = 715f, targetHeight = 122f)
-    })
-    depthQueue.add(715f to {
-        drawBuildingFoundation(1475f, 700f, width = 120f, height = 40f)
-        drawSprite(atlas.stallMagic, cx = 1475f, bottomY = 715f, targetHeight = 122f)
-    })
-    depthQueue.add(898f to {
-        drawBuildingFoundation(1265f, 884f, width = 120f, height = 40f)
-        drawSprite(atlas.stallProduce, cx = 1265f, bottomY = 898f, targetHeight = 120f)
-    })
-    depthQueue.add(915f to {
-        drawGroundedShadow(1460f, 906f, 118f, 36f, alpha = 0.42f)
-        drawSprite(atlas.propWagon, cx = 1460f, bottomY = 915f, targetHeight = 104f)
-    })
-    depthQueue.add(660f to {
-        drawGroundedShadow(1055f, 654f, 68f, 22f, alpha = 0.38f)
-        drawSprite(atlas.propNoticeBoard, cx = 1055f, bottomY = 660f, targetHeight = 92f)
-    })
-    depthQueue.add(868f to {
-        drawGroundedShadow(1165f, 862f, 72f, 24f, alpha = 0.38f)
-        drawSprite(atlas.propProduceCrates, cx = 1165f, bottomY = 868f, targetHeight = 68f)
-    })
-    depthQueue.add(858f to {
-        drawGroundedShadow(1545f, 852f, 64f, 22f, alpha = 0.40f)
-        drawSprite(atlas.propBarrels, cx = 1545f, bottomY = 858f, targetHeight = 62f)
-    })
+    // 1. Crystal Quarry Mine Entrance & Tool Crate (North-East)
+    if (vis(1760f, 185f)) {
+        depthQueue.add(185f to {
+            drawBuildingFoundation(1760f, 170f, width = 148f, height = 48f)
+            drawSprite(atlas.mineEntrance, cx = 1760f, bottomY = 185f, targetHeight = 148f)
+        })
+    }
+    if (vis(1655f, 228f)) {
+        depthQueue.add(228f to {
+            drawGroundedShadow(1655f, 224f, 54f, 18f, alpha = 0.38f)
+            drawSprite(atlas.mineCrate, cx = 1655f, bottomY = 228f, targetHeight = 64f)
+        })
+    }
+
+    // 2. Expanded Grand Village Plaza — Spacious Interactive Kiosks & Centerpiece Well
+    if (vis(1240f, 825f)) {
+        depthQueue.add(832f to {
+            drawGroundedShadow(1240f, 826f, 74f, 26f, alpha = 0.42f)
+            drawSprite(atlas.propWell, cx = 1240f, bottomY = 832f, targetHeight = 90f)
+        })
+    }
+    if (vis(WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y)) {
+        val wx = WorldBounds.WEAPON_STALL_X
+        val wy = WorldBounds.WEAPON_STALL_Y + 34f
+        depthQueue.add(wy to {
+            drawBuildingFoundation(wx, wy - 14f, width = 132f, height = 42f)
+            drawSprite(atlas.stallWeapon, cx = wx, bottomY = wy, targetHeight = 130f)
+            drawContext.canvas.nativeCanvas.drawText("Kios Senjata ∞", wx, wy + 22f, labelPaint)
+        })
+    }
+    if (vis(WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y)) {
+        val sx = WorldBounds.SEED_STALL_X
+        val sy = WorldBounds.SEED_STALL_Y + 34f
+        depthQueue.add(sy to {
+            drawBuildingFoundation(sx, sy - 14f, width = 132f, height = 42f)
+            drawSprite(atlas.stallProduce, cx = sx, bottomY = sy, targetHeight = 128f)
+            drawContext.canvas.nativeCanvas.drawText("Kios Benih ∞", sx, sy + 22f, labelPaint)
+        })
+    }
+    if (vis(WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y)) {
+        val mx = WorldBounds.MAGIC_STALL_X
+        val my = WorldBounds.MAGIC_STALL_Y + 34f
+        depthQueue.add(my to {
+            drawBuildingFoundation(mx, my - 14f, width = 132f, height = 42f)
+            drawSprite(atlas.stallMagic, cx = mx, bottomY = my, targetHeight = 130f)
+            drawContext.canvas.nativeCanvas.drawText("Kios Ramuan ∞", mx, my + 22f, labelPaint)
+        })
+    }
+    if (vis(WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y)) {
+        val qx = WorldBounds.QUEST_BOARD_X
+        val qy = WorldBounds.QUEST_BOARD_Y + 30f
+        depthQueue.add(qy to {
+            drawGroundedShadow(qx, qy - 4f, 76f, 24f, alpha = 0.38f)
+            drawSprite(atlas.propNoticeBoard, cx = qx, bottomY = qy, targetHeight = 98f)
+            drawContext.canvas.nativeCanvas.drawText("Papan Misi", qx, qy + 22f, labelPaint)
+        })
+    }
+    if (vis(975f, 1080f)) {
+        depthQueue.add(1080f to {
+            drawGroundedShadow(975f, 1072f, 122f, 36f, alpha = 0.42f)
+            drawSprite(atlas.propWagon, cx = 975f, bottomY = 1080f, targetHeight = 106f)
+        })
+    }
+    if (vis(1375f, 1085f)) {
+        depthQueue.add(1085f to {
+            drawGroundedShadow(1375f, 1080f, 72f, 24f, alpha = 0.38f)
+            drawSprite(atlas.propProduceCrates, cx = 1375f, bottomY = 1085f, targetHeight = 68f)
+        })
+    }
 
     // 3. Pasture Water Trough
-    depthQueue.add(980f to {
-        drawGroundedShadow(495f, 976f, 68f, 22f, alpha = 0.36f)
-        drawSprite(atlas.propTrough, cx = 495f, bottomY = 980f, targetHeight = 52f)
-    })
+    if (vis(495f, 980f)) {
+        depthQueue.add(980f to {
+            drawGroundedShadow(495f, 976f, 68f, 22f, alpha = 0.36f)
+            drawSprite(atlas.propTrough, cx = 495f, bottomY = 980f, targetHeight = 52f)
+        })
+    }
 
     // 4. Crossroads Wooden Signposts
-    val signposts = listOf(Offset(945f, 755f), Offset(1590f, 745f), Offset(1110f, 1140f))
+    val signposts = listOf(Offset(845f, 755f), Offset(1660f, 745f), Offset(1110f, 1170f))
     for (p in signposts) {
+        if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
             drawGroundedShadow(p.x, p.y - 4f, 34f, 12f, alpha = 0.36f)
             drawSprite(atlas.propSignpost, cx = p.x, bottomY = p.y, targetHeight = 76f)
         })
     }
 
-    // 5. Warm Glowing Street Lanterns along Village Avenue & Plaza
+    // 5. Warm Glowing Street Lanterns framing the Expanded Plaza
     val lanterns = listOf(
-        Offset(956f, 565f), Offset(1084f, 565f),
-        Offset(1055f, 868f), Offset(1305f, 868f),
-        Offset(1525f, 855f)
+        Offset(910f, 575f), Offset(1105f, 575f), Offset(1395f, 575f),
+        Offset(895f, 975f), Offset(1395f, 995f)
     )
     val glowPulse = 0.22f + 0.10f * sin(t * 3.4f)
     for (p in lanterns) {
+        if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
             drawGroundedShadow(p.x, p.y - 4f, 36f, 12f, alpha = 0.36f)
             drawCircle(
@@ -560,17 +618,20 @@ private fun addWorldDecorProps(
     }
 
     // 6. Decorative Berry Bushes & Village Treasure Chest
-    val bushes = listOf(Offset(825f, 455f), Offset(1220f, 460f), Offset(745f, 870f), Offset(1495f, 675f))
+    val bushes = listOf(Offset(825f, 455f), Offset(1220f, 460f), Offset(745f, 870f))
     for (p in bushes) {
+        if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
             drawGroundedShadow(p.x, p.y - 4f, 58f, 18f, alpha = 0.34f)
             drawSprite(atlas.propBerryBush, cx = p.x, bottomY = p.y, targetHeight = 56f)
         })
     }
-    depthQueue.add(445f to {
-        drawGroundedShadow(1152f, 442f, 46f, 16f, alpha = 0.40f)
-        drawSprite(atlas.propChestOpen, cx = 1152f, bottomY = 445f, targetHeight = 52f)
-    })
+    if (vis(1152f, 445f)) {
+        depthQueue.add(445f to {
+            drawGroundedShadow(1152f, 442f, 46f, 16f, alpha = 0.40f)
+            drawSprite(atlas.propChestOpen, cx = 1152f, bottomY = 445f, targetHeight = 52f)
+        })
+    }
 }
 
 private fun DrawScope.drawSovereignMonument(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
@@ -903,6 +964,60 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         flipX = flipSprite,
         hitFlash = state.playerHitFlash > 0f
     )
+
+    // Render Equipped Weapon (30 Legendary Swords!) directly in Hero's hand!
+    val eqWeaponId = state.equippedWeaponId
+    val eqWeaponBmp = if (eqWeaponId != null && state.save.countOf(eqWeaponId) > 0 && !state.fishing.active) {
+        atlas.getItemBitmap(eqWeaponId)
+    } else null
+
+    val heldId = state.heldItemId
+    val heldBmp = if (heldId != null && state.save.countOf(heldId) > 0 && !state.fishing.active) {
+        atlas.getItemBitmap(heldId)
+    } else null
+
+    if (heldBmp != null) {
+        // Character visibly carries the selected item (seed bag, fruit, potion, fish, etc.) in hand!
+        val handX = when {
+            facingLeft -> cx - 26f
+            facingUp -> cx + 22f
+            else -> cx + 26f
+        }
+        val handY = cy + 4f
+        drawCircle(Color(0xFF14241A).copy(alpha = 0.55f), 19f, Offset(handX, handY - 14f))
+        drawCircle(Color(0xFFF2C14E).copy(alpha = 0.80f), 19f, Offset(handX, handY - 14f), style = Stroke(2f))
+        drawSprite(
+            bitmap = heldBmp,
+            cx = handX,
+            bottomY = handY + 2f,
+            targetHeight = 32f
+        )
+    } else if (eqWeaponBmp != null) {
+        // Equipped Sword visibly changes the weapon in the Hero's hand & swings during attacks!
+        val slashAngle = if (swingActive && (state.heroAction == HeroActionKind.SWORD || state.heroAction == HeroActionKind.SKILL)) {
+            if (facingLeft) -110f + swingProgress * 155f else 110f - swingProgress * 155f
+        } else {
+            when {
+                facingLeft -> -32f
+                facingUp -> 18f
+                else -> 28f
+            }
+        }
+        val weapX = when {
+            facingLeft -> cx - 28f
+            facingUp -> cx + 24f
+            else -> cx + 28f
+        }
+        val weapY = cy + 8f
+        drawSprite(
+            bitmap = eqWeaponBmp,
+            cx = weapX,
+            bottomY = weapY,
+            targetHeight = if (swingActive) 62f else 54f,
+            flipX = facingLeft,
+            rotationDegrees = slashAngle
+        )
+    }
 
     drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)
 }

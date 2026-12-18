@@ -77,6 +77,8 @@ import kotlinx.coroutines.delay
 import com.example.ui.panels.BossRaidPanel
 import com.example.ui.panels.BuildPanel
 import com.example.ui.panels.InventoryPanel
+import com.example.ui.panels.KioskKind
+import com.example.ui.panels.KioskShopPanel
 import com.example.ui.panels.LeaderboardPanel
 import com.example.ui.panels.NpcDialogPanel
 import com.example.ui.panels.PartyPanel
@@ -608,11 +610,33 @@ fun GameScreen(
             ActivePanel.NONE -> Unit
             ActivePanel.INVENTORY -> InventoryPanel(
                 save = state.save,
+                heldItemId = state.heldItemId,
+                equippedWeaponId = state.equippedWeaponId,
+                onSelectItem = viewModel::selectItemFromBag,
+                onDiscardItem = viewModel::discardItem,
                 onEatItem = viewModel::eatItem,
                 onSellItem = viewModel::sellItemToNpc,
                 onCraftRecipe = viewModel::craftRecipe,
                 onBuyItem = viewModel::buyShopItem,
                 onBuyAnimal = viewModel::buyAnimal,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.SHOP_WEAPONS -> KioskShopPanel(
+                kind = KioskKind.WEAPONS,
+                save = state.save,
+                onBuyItem = viewModel::buyShopItem,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.SHOP_SEEDS -> KioskShopPanel(
+                kind = KioskKind.SEEDS,
+                save = state.save,
+                onBuyItem = viewModel::buyShopItem,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.SHOP_MAGIC -> KioskShopPanel(
+                kind = KioskKind.MAGIC,
+                save = state.save,
+                onBuyItem = viewModel::buyShopItem,
                 onClose = viewModel::closePanel
             )
             ActivePanel.BUILD -> BuildPanel(

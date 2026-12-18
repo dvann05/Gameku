@@ -26,7 +26,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -220,6 +226,10 @@ fun PanelTabRow(
 @Composable
 fun InventoryPanel(
     save: PlayerSave,
+    heldItemId: String?,
+    equippedWeaponId: String?,
+    onSelectItem: (String) -> Unit,
+    onDiscardItem: (String, Int) -> Unit,
     onEatItem: (String) -> Unit,
     onSellItem: (String, Int) -> Unit,
     onCraftRecipe: (String) -> Unit,
@@ -230,14 +240,14 @@ fun InventoryPanel(
     var tab by remember { mutableIntStateOf(0) }
     PanelModalFrame(
         title = "Tas, Kerajinan & Toko",
-        subtitle = "Kelola sumber daya, masak makanan, beli benih & hewan ternak",
+        subtitle = "Pilih barang untuk dibawa/dipakai karakter, jual, buang, atau belanja ∞",
         icon = Icons.Filled.ShoppingBag,
         gold = save.gold,
         onClose = onClose
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             PanelTabRow(
-                tabs = listOf("Isi Tas", "Kerajinan", "Toko & Ternak"),
+                tabs = listOf("Isi Tas (Grid)", "Kerajinan", "Toko & Ternak"),
                 selectedIndex = tab,
                 onSelect = { tab = it }
             )
@@ -246,38 +256,51 @@ fun InventoryPanel(
             when (tab) {
                 0 -> {
                     val owned = GameCatalog.items.filter { save.countOf(it.id) > 0 }
+                    var selectedId by remember(owned.size) { mutableStateOf(heldItemId ?: equippedWeaponId ?: owned.firstOrNull()?.id) }
+                    val selected = owned.firstOrNull { it.id == selectedId } ?: owned.firstOrNull()
+
                     if (owned.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Tas masih kosong. Tebang pohon, tambang batu, atau panen!", color = MutedSageText)
+                            Text("Tas masih kosong. Beli benih/senjata di Kios Alun-Alun atau panen!", color = MutedSageText)
                         }
                     } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 8.dp)
-                        ) {
-                            items(owned, key = { it.id }) { item ->
-                                val qty = save.countOf(item.id)
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = ForestCardSurface,
-                                    border = BorderStroke(1.dp, ForestBorder)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 84.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(bottom = 8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            ) {
+                                items(owned, key = { it.id }) { item ->
+                                    val qty = save.countOf(item.id)
+                                    val isSelected = item.id == selected?.id
+                                    val isActive = item.id == heldItemId || item.id == equippedWeaponId
+                                    val iconRes = itemIconRes(item.id)
+
+                                    Surface(
+                                        onClick = { selectedId = item.id },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isSelected) ForestPanelSurface else ForestCardSurface,
+                                        border = BorderStroke(
+                                            width = if (isSelected || isActive) 2.dp else 1.dp,
+                                            color = when {
+                                                isActive -> MeadowEmerald
+                                                isSelected -> SovereignGold
+                                                else -> ForestBorder
+                                            }
+                                        )
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.weight(1f)
+                                        Column(
+                                            modifier = Modifier.padding(6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
                                         ) {
-                                            val iconRes = itemIconRes(item.id)
                                             Box(
                                                 modifier = Modifier
-                                                    .size(44.dp)
+                                                    .size(54.dp)
                                                     .background(item.color.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -286,52 +309,141 @@ fun InventoryPanel(
                                                         painter = painterResource(id = iconRes),
                                                         contentDescription = item.name,
                                                         contentScale = ContentScale.Fit,
-                                                        modifier = Modifier.size(36.dp)
+                                                        modifier = Modifier.size(44.dp)
                                                     )
                                                 } else {
                                                     Text(
-                                                        text = "$qty",
+                                                        text = item.name.take(2),
                                                         style = MaterialTheme.typography.labelLarge,
                                                         color = item.color
                                                     )
                                                 }
+                                                if (isActive) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = MeadowEmerald,
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopStart)
+                                                            .padding(2.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = if (item.category == ItemCategory.WEAPON) "PAKAI" else "BAWA",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = DeepForestBg,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = DeepForestBg.copy(alpha = 0.90f),
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomEnd)
+                                                        .padding(2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "×$qty",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = SovereignGold,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
                                             }
-                                            Column {
-                                                Text(
-                                                    text = "${item.name} ×$qty",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    color = ParchmentText
-                                                )
-                                                Text(
-                                                    text = "${item.category.label} • ${item.description}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MutedSageText
+                                            Text(
+                                                text = item.name,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ParchmentText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (selected != null) {
+                                val qty = save.countOf(selected.id)
+                                val iconRes = itemIconRes(selected.id)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = ForestPanelSurface,
+                                    border = BorderStroke(1.2.dp, SovereignGold.copy(alpha = 0.7f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .background(selected.color.copy(alpha = 0.24f), RoundedCornerShape(10.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (iconRes != null) {
+                                                Image(
+                                                    painter = painterResource(id = iconRes),
+                                                    contentDescription = selected.name,
+                                                    contentScale = ContentScale.Fit,
+                                                    modifier = Modifier.size(40.dp)
                                                 )
                                             }
                                         }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            if (item.energyRestore > 0) {
-                                                val consumeLabel = when (item.id) {
-                                                    "health_potion" -> "+95 HP"
-                                                    "hero_elixir", "royal_feast" -> "Full HP"
-                                                    else -> "+${item.energyRestore} En"
-                                                }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${selected.name} (×$qty)",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = ParchmentText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${selected.category.label} • ${selected.description}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MutedSageText,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Button(
+                                                onClick = { onSelectItem(selected.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(44.dp)
+                                            ) {
+                                                Text(if (selected.category == ItemCategory.WEAPON) "Pakai" else "Pilih")
+                                            }
+                                            if (selected.energyRestore > 0) {
                                                 OutlinedButton(
-                                                    onClick = { onEatItem(item.id) },
-                                                    border = BorderStroke(1.dp, MeadowEmerald),
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                    modifier = Modifier.height(48.dp)
+                                                    onClick = { onEatItem(selected.id) },
+                                                    border = BorderStroke(1.dp, LakeTurquoise),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(44.dp)
                                                 ) {
-                                                    Text(consumeLabel, color = MeadowEmerald, style = MaterialTheme.typography.labelMedium)
+                                                    Text("Makan", color = LakeTurquoise)
                                                 }
                                             }
                                             Button(
-                                                onClick = { onSellItem(item.id, 1) },
+                                                onClick = { onSellItem(selected.id, 1) },
                                                 colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(48.dp)
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(44.dp)
                                             ) {
-                                                Text("Jual (${item.sellPrice}G)", style = MaterialTheme.typography.labelMedium)
+                                                Text("Jual ${selected.sellPrice}G")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { onDiscardItem(selected.id, 1) },
+                                                border = BorderStroke(1.dp, Color(0xFFE85D5D)),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(44.dp)
+                                            ) {
+                                                Text("Buang", color = Color(0xFFE85D5D))
                                             }
                                         }
                                     }
@@ -406,152 +518,132 @@ fun InventoryPanel(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        val displayItems = when (shopSubTab) {
-                            0 -> seedItems
-                            1 -> weaponItems
-                            else -> supplyItems
-                        }
-
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 8.dp)
-                        ) {
-                            item {
-                                Text(
-                                    text = when (shopSubTab) {
-                                        0 -> "Pasar Benih Sayuran & Buah (Stok Toko: ∞ Unlimited)"
-                                        1 -> "Gudang Senjata & Pedang Legendaris (Stok Toko: ∞ Unlimited)"
-                                        else -> "Perbekalan Petualang (Stok Toko: ∞ Unlimited)"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = SovereignGold
-                                )
-                            }
-                            items(displayItems, key = { it.id }) { item ->
-                                val price = item.buyPrice ?: 0
-                                val iconRes = itemIconRes(item.id)
-                                val ownedCount = save.countOf(item.id)
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = ForestCardSurface,
-                                    border = BorderStroke(1.dp, if (shopSubTab == 1) SovereignGold.copy(alpha = 0.45f) else ForestBorder)
+                        when (shopSubTab) {
+                            0 -> ShopItemGridContent(
+                                items = seedItems,
+                                save = save,
+                                isSeedShop = true,
+                                onBuyItem = onBuyItem
+                            )
+                            1 -> ShopItemGridContent(
+                                items = weaponItems,
+                                save = save,
+                                isSeedShop = false,
+                                onBuyItem = onBuyItem
+                            )
+                            else -> {
+                                LazyColumn(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(bottom = 8.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.weight(1f)
+                                    item {
+                                        Text("Perbekalan Petualang (Stok Toko: ∞ Unlimited)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                                    }
+                                    items(supplyItems, key = { it.id }) { item ->
+                                        val price = item.buyPrice ?: 0
+                                        val iconRes = itemIconRes(item.id)
+                                        val ownedCount = save.countOf(item.id)
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = ForestCardSurface,
+                                            border = BorderStroke(1.dp, ForestBorder)
                                         ) {
-                                            Box(
+                                            Row(
                                                 modifier = Modifier
-                                                    .size(46.dp)
-                                                    .background(item.color.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
-                                                contentAlignment = Alignment.Center
+                                                    .fillMaxWidth()
+                                                    .padding(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                if (iconRes != null) {
-                                                    Image(
-                                                        painter = painterResource(id = iconRes),
-                                                        contentDescription = item.name,
-                                                        contentScale = ContentScale.Fit,
-                                                        modifier = Modifier.size(38.dp)
-                                                    )
-                                                }
-                                            }
-                                            Column {
-                                                Text(
-                                                    text = "${item.name}  •  Di Tas: $ownedCount",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    color = ParchmentText
-                                                )
-                                                Text(
-                                                    text = item.description,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MutedSageText
-                                                )
-                                            }
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Button(
-                                                onClick = { onBuyItem(item.id, 1) },
-                                                enabled = save.gold >= price,
-                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(44.dp)
-                                            ) {
-                                                Text("1x (${price}G)")
-                                            }
-                                            if (shopSubTab == 0) {
-                                                OutlinedButton(
-                                                    onClick = { onBuyItem(item.id, 10) },
-                                                    enabled = save.gold >= price * 10,
-                                                    border = BorderStroke(1.dp, SovereignGold),
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                                    modifier = Modifier.height(44.dp)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    modifier = Modifier.weight(1f)
                                                 ) {
-                                                    Text("10x", color = SovereignGold)
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(46.dp)
+                                                            .background(item.color.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (iconRes != null) {
+                                                            Image(
+                                                                painter = painterResource(id = iconRes),
+                                                                contentDescription = item.name,
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.size(38.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Column {
+                                                        Text("${item.name} • Di Tas: $ownedCount", style = MaterialTheme.typography.titleSmall, color = ParchmentText)
+                                                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                                    }
                                                 }
-                                            } else {
-                                                OutlinedButton(
-                                                    onClick = { onBuyItem(item.id, 5) },
-                                                    enabled = save.gold >= price * 5,
-                                                    border = BorderStroke(1.dp, SovereignGold),
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                                    modifier = Modifier.height(44.dp)
-                                                ) {
-                                                    Text("5x", color = SovereignGold)
+                                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Button(
+                                                        onClick = { onBuyItem(item.id, 1) },
+                                                        enabled = save.gold >= price,
+                                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                        modifier = Modifier.height(44.dp)
+                                                    ) {
+                                                        Text("1x (${price}G)")
+                                                    }
+                                                    OutlinedButton(
+                                                        onClick = { onBuyItem(item.id, 5) },
+                                                        enabled = save.gold >= price * 5,
+                                                        border = BorderStroke(1.dp, SovereignGold),
+                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                        modifier = Modifier.height(44.dp)
+                                                    ) {
+                                                        Text("5x", color = SovereignGold)
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            }
-                            if (shopSubTab == 2) {
-                                item {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text("Ternak Padang (${save.animals.size}/8)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
-                                }
-                                items(GameCatalog.animals, key = { it.type }) { anim ->
-                                    val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = ForestCardSurface,
-                                        border = BorderStroke(1.dp, ForestBorder)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                    item {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text("Ternak Padang (${save.animals.size}/8)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                                    }
+                                    items(GameCatalog.animals, key = { it.type }) { anim ->
+                                        val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = ForestCardSurface,
+                                            border = BorderStroke(1.dp, ForestBorder)
                                         ) {
                                             Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(12.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                modifier = Modifier.weight(1f)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Icon(Icons.Filled.Pets, contentDescription = null, tint = Color(anim.colorHex))
-                                                Column {
-                                                    Text(anim.name, style = MaterialTheme.typography.titleSmall, color = ParchmentText)
-                                                    Text(
-                                                        "Hasil: $prod tiap ${anim.produceSeconds} dtk • +${anim.powerBonus} Kekuasaan",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MutedSageText
-                                                    )
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Icon(Icons.Filled.Pets, contentDescription = null, tint = Color(anim.colorHex))
+                                                    Column {
+                                                        Text(anim.name, style = MaterialTheme.typography.titleSmall, color = ParchmentText)
+                                                        Text(
+                                                            "Hasil: $prod tiap ${anim.produceSeconds} dtk • +${anim.powerBonus} Kekuasaan",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MutedSageText
+                                                        )
+                                                    }
                                                 }
-                                            }
-                                            Button(
-                                                onClick = { onBuyAnimal(anim.type) },
-                                                enabled = save.gold >= anim.buyPrice && save.animals.size < 8,
-                                                colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
-                                                modifier = Modifier.height(48.dp)
-                                            ) {
-                                                Text("${anim.buyPrice}G")
+                                                Button(
+                                                    onClick = { onBuyAnimal(anim.type) },
+                                                    enabled = save.gold >= anim.buyPrice && save.animals.size < 8,
+                                                    colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                                    modifier = Modifier.height(48.dp)
+                                                ) {
+                                                    Text("${anim.buyPrice}G")
+                                                }
                                             }
                                         }
                                     }

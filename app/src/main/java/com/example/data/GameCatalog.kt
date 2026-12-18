@@ -225,11 +225,11 @@ object GameCatalog {
         GameItemDef("spark_eel", "Belut Kilat", ItemCategory.FISH, 95, null, 45, 9, 0xFF69D4F5, "Ikan eksotis pemulih energi besar."),
         GameItemDef("aether_carp", "Karper Aether", ItemCategory.FISH, 180, null, 60, 20, 0xFFB888FF, "Ikan legendaris yang sangat dicari."),
 
-        // Consumables / Crafted
-        GameItemDef("bread", "Roti Hangat", ItemCategory.CONSUMABLE, 45, 55, 55, 1, 0xFFD99448, "Memulihkan +55 Energi & +35 HP saat dimakan."),
-        GameItemDef("royal_feast", "Jamuan Raja", ItemCategory.CONSUMABLE, 160, null, 100, 10, 0xFFE86C52, "Memulihkan 100% Energi & HP secara instan."),
-        GameItemDef("health_potion", "Ramuan Kesehatan", ItemCategory.CONSUMABLE, 55, 75, 25, 3, 0xFFE85D5D, "Ramuan merah pemulih +90 HP saat berburu monster."),
-        GameItemDef("hero_elixir", "Eliksir Pahlawan", ItemCategory.CONSUMABLE, 140, null, 60, 12, 0xFFA77BFF, "Memulihkan 100% HP & +60 Energi saat Raid Bos."),
+        // Consumables / Crafted (All Unlimited in Magic/Supply Kiosk!)
+        GameItemDef("bread", "Roti Hangat", ItemCategory.CONSUMABLE, 45, 55, 55, 1, 0xFFD99448, "Stok ∞ • Memulihkan +55 Energi & +35 HP."),
+        GameItemDef("royal_feast", "Jamuan Raja", ItemCategory.CONSUMABLE, 160, 220, 100, 10, 0xFFE86C52, "Stok ∞ • Memulihkan 100% Energi & HP instan."),
+        GameItemDef("health_potion", "Ramuan Kesehatan", ItemCategory.CONSUMABLE, 55, 75, 25, 3, 0xFFE85D5D, "Stok ∞ • Ramuan merah pemulih +95 HP."),
+        GameItemDef("hero_elixir", "Eliksir Pahlawan", ItemCategory.CONSUMABLE, 140, 195, 60, 12, 0xFFA77BFF, "Stok ∞ • Memulihkan 100% HP & +60 Energi."),
 
         // Monster & Raid Boss Loot
         GameItemDef("slime_gel", "Gel Slime", ItemCategory.RESOURCE, 24, null, 0, 3, 0xFF4BE08A, "Tetesan kenyal Slime Rimba untuk bahan ramuan."),
@@ -332,10 +332,10 @@ object GameCatalog {
     )
 
     val npcs: List<NpcDef> = listOf(
-        NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 1165f, 675f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Gunakan Minimap di kanan atas untuk menjelajah desa, berburu monster, hingga Raid Bos!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
-        NpcDef("smith_raka", "Raka", "Pandai Besi", 1360f, 640f, 0xFFD96B43, "Butuh pedang lebih tajam untuk menantang Raja Naga Ignis? Upgrade pedang dan alatmu di menu Bangun!", "iron_ore", "Pedang level tinggi meningkatkan serangan dasar & Jurus Aether secara drastis!"),
-        NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 1245f, 815f, 0xFF3CCB7F, "Benih segar, ternak unggul, dan Ramuan Kesehatan tersedia di lapakku!", "wool", "Jual sisik naga atau inti golem di Pasar Trade Pemain untuk meraup ribuan Emas!"),
-        NpcDef("angler_laras", "Laras", "Master Nelayan", 1565f, 905f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat bar ikan masuk zona hijau, tekan tombol A tepat waktu!"),
+        NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 1075f, 825f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Alun-alun kini luas dengan Kios Senjata, Kios Benih, dan Kios Ramuan!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
+        NpcDef("smith_raka", "Raka", "Pandai Besi", 1355f, 650f, 0xFFD96B43, "Cek Kios Senjata di sebelahku! Tersedia 30 Pedang Legendaris dengan stok unlimited!", "iron_ore", "Pilih pedang di Tas agar langsung muncul di tangan karaktermu dan menambah serangan!"),
+        NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 1425f, 665f, 0xFF3CCB7F, "32 jenis benih sayur & buah segar tersedia unlimited di Kios Benih sebelahku!", "wool", "Pilih benih di Tas agar karaktermu langsung membawanya dan tinggal tekan A di ladang!"),
+        NpcDef("angler_laras", "Laras", "Master Nelayan", 1565f, 845f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat bar ikan masuk zona hijau, tekan tombol A tepat waktu!"),
         NpcDef("commander_bima", "Komandan Bima", "Kapten Perbatasan", 2130f, 765f, 0xFFD84339, "Di timur terbentang Rimba Goblin, di selatan ada Reruntuhan Golem, dan jauh di tenggara ada Kawah Naga tempat Bos Raid!", "golem_core", "Bentuk Party bersama pemain lain agar serangan & hadiah berburu meningkat hingga +45%!")
     )
 

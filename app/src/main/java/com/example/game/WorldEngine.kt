@@ -13,12 +13,24 @@ object WorldBounds {
     const val HOUSE_X = 1020f
     const val HOUSE_Y = 345f
 
-    // Trade Board & Leaderboard Monument in Village Square
-    const val TRADE_BOARD_X = 1365f
-    const val TRADE_BOARD_Y = 815f
+    // Expanded Grand Village Plaza Landmarks & Interactive Kiosks (Generously Spaced!)
+    const val RANK_MONUMENT_X = 930f
+    const val RANK_MONUMENT_Y = 825f
 
-    const val RANK_MONUMENT_X = 1045f
-    const val RANK_MONUMENT_Y = 765f
+    const val QUEST_BOARD_X = 960f
+    const val QUEST_BOARD_Y = 610f
+
+    const val WEAPON_STALL_X = 1240f
+    const val WEAPON_STALL_Y = 600f
+
+    const val SEED_STALL_X = 1540f
+    const val SEED_STALL_Y = 600f
+
+    const val TRADE_BOARD_X = 1240f
+    const val TRADE_BOARD_Y = 1055f
+
+    const val MAGIC_STALL_X = 1520f
+    const val MAGIC_STALL_Y = 1045f
 
     // Fishing Pier Tip
     const val PIER_X = 1715f
@@ -232,6 +244,26 @@ sealed interface NearbyTarget {
     data class TradeBoard(override val worldX: Float = WorldBounds.TRADE_BOARD_X, override val worldY: Float = WorldBounds.TRADE_BOARD_Y) : NearbyTarget {
         override val label = "Pasar Trade"
         override val actionVerb = "Trade"
+    }
+
+    data class WeaponStall(override val worldX: Float = WorldBounds.WEAPON_STALL_X, override val worldY: Float = WorldBounds.WEAPON_STALL_Y) : NearbyTarget {
+        override val label = "Kios Senjata ∞"
+        override val actionVerb = "Senjata"
+    }
+
+    data class SeedStall(override val worldX: Float = WorldBounds.SEED_STALL_X, override val worldY: Float = WorldBounds.SEED_STALL_Y) : NearbyTarget {
+        override val label = "Kios Benih ∞"
+        override val actionVerb = "Benih"
+    }
+
+    data class MagicStall(override val worldX: Float = WorldBounds.MAGIC_STALL_X, override val worldY: Float = WorldBounds.MAGIC_STALL_Y) : NearbyTarget {
+        override val label = "Kios Ramuan ∞"
+        override val actionVerb = "Ramuan"
+    }
+
+    data class QuestBoard(override val worldX: Float = WorldBounds.QUEST_BOARD_X, override val worldY: Float = WorldBounds.QUEST_BOARD_Y) : NearbyTarget {
+        override val label = "Papan Misi"
+        override val actionVerb = "Misi"
     }
 
     data class RankMonument(override val worldX: Float = WorldBounds.RANK_MONUMENT_X, override val worldY: Float = WorldBounds.RANK_MONUMENT_Y) : NearbyTarget {

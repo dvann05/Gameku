@@ -65,7 +65,10 @@ enum class ActivePanel {
     PROFILE,
     WORLD_MAP,
     PARTY,
-    RAID
+    RAID,
+    SHOP_WEAPONS,
+    SHOP_SEEDS,
+    SHOP_MAGIC
 }
 
 data class GameWorldUiState(
@@ -99,6 +102,8 @@ data class GameWorldUiState(
     val bossTelegraphProgress: Float = 0f,
     val bossHitFlash: Float = 0f,
     val selectedSeedId: String = "wheat_seed",
+    val heldItemId: String? = null,
+    val equippedWeaponId: String? = null,
     val fishing: FishingMinigameState = FishingMinigameState(),
     val activePanel: ActivePanel = ActivePanel.NONE,
     val activeNpc: NpcDef? = null,
@@ -722,6 +727,10 @@ class GameViewModel(
                 it.copy(activePanel = ActivePanel.NPC_DIALOG, activeNpc = target.npc)
             }
             is NearbyTarget.TradeBoard -> openPanel(ActivePanel.TRADE)
+            is NearbyTarget.WeaponStall -> openPanel(ActivePanel.SHOP_WEAPONS)
+            is NearbyTarget.SeedStall -> openPanel(ActivePanel.SHOP_SEEDS)
+            is NearbyTarget.MagicStall -> openPanel(ActivePanel.SHOP_MAGIC)
+            is NearbyTarget.QuestBoard -> openPanel(ActivePanel.QUESTS)
             is NearbyTarget.RankMonument -> openPanel(ActivePanel.LEADERBOARD)
         }
     }
@@ -775,12 +784,13 @@ class GameViewModel(
 
     private fun computeCombatDamage(save: PlayerSave, isSkill: Boolean): Pair<Int, Boolean> {
         val base = CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
+        val eqWeaponBonus = (GameCatalog.itemById[_uiState.value.equippedWeaponId]?.powerValue ?: 0) / 4
         val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
         val skillMult = if (isSkill) 1.85f else 1.0f
         val isCrit = Random.nextFloat() < (0.20f + save.swordLevel * 0.03f)
         val critMult = if (isCrit) 1.55f else 1.0f
         val variance = 0.90f + Random.nextFloat() * 0.22f
-        val total = (base * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
+        val total = ((base + eqWeaponBonus) * partyBonusMult * skillMult * critMult * variance).toInt().coerceAtLeast(12)
         return total to isCrit
     }
 
@@ -1297,9 +1307,66 @@ class GameViewModel(
         }
         val updated = save.copy(gold = save.gold - total).addItem(itemId, qty).withRecomputedPower()
         val nextSeed = if (def.category == ItemCategory.SEED) itemId else _uiState.value.selectedSeedId
-        emitSfx(SfxType.COIN, volume = 0.72f)
-        _uiState.update { it.copy(save = updated, selectedSeedId = nextSeed) }
-        showBanner("Membeli $qty ${def.name} (Stok Toko: ∞).")
+        val nextHeld = if (def.category == ItemCategory.SEED) itemId else _uiState.value.heldItemId
+        val nextWeapon = if (def.category == ItemCategory.WEAPON) itemId else _uiState.value.equippedWeaponId
+        emitSfx(if (def.category == ItemCategory.WEAPON) SfxType.SWORD else SfxType.COIN, volume = 0.75f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                selectedSeedId = nextSeed,
+                heldItemId = if (def.category == ItemCategory.WEAPON) null else nextHeld,
+                equippedWeaponId = nextWeapon
+            )
+        }
+        val extraMsg = when (def.category) {
+            ItemCategory.SEED -> " & langsung dibawa untuk ditanam!"
+            ItemCategory.WEAPON -> " & langsung dipakai karakter!"
+            else -> " (Stok Toko: ∞)."
+        }
+        showBanner("Membeli $qty ${def.name}$extraMsg")
+        saveImmediately()
+    }
+
+    fun selectItemFromBag(itemId: String) {
+        val state = _uiState.value
+        val def = GameCatalog.itemById[itemId] ?: return
+        if (state.save.countOf(itemId) <= 0) return
+        when (def.category) {
+            ItemCategory.WEAPON -> {
+                emitSfx(SfxType.SWORD, volume = 0.78f)
+                _uiState.update { it.copy(equippedWeaponId = itemId, heldItemId = null) }
+                showBanner("Senjata aktif: ${def.name} (+${def.powerValue / 4} Serangan)!")
+            }
+            ItemCategory.SEED -> {
+                emitSfx(SfxType.UI_CLICK, volume = 0.72f)
+                _uiState.update { it.copy(heldItemId = itemId, selectedSeedId = itemId) }
+                showBanner("Membawa ${def.name} — tekan A di ladang untuk menanam!")
+            }
+            else -> {
+                emitSfx(SfxType.UI_CLICK, volume = 0.70f)
+                _uiState.update { it.copy(heldItemId = itemId) }
+                showBanner("Karakter membawa ${def.name}.")
+            }
+        }
+    }
+
+    fun discardItem(itemId: String, qty: Int = 1) {
+        val state = _uiState.value
+        val def = GameCatalog.itemById[itemId] ?: return
+        val available = state.save.countOf(itemId)
+        if (available <= 0) return
+        val toRemove = qty.coerceIn(1, available)
+        val updated = state.save.removeItem(itemId, toRemove).withRecomputedPower()
+        val left = updated.countOf(itemId)
+        emitSfx(SfxType.UI_CLICK, volume = 0.60f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                heldItemId = if (left == 0 && it.heldItemId == itemId) null else it.heldItemId,
+                equippedWeaponId = if (left == 0 && it.equippedWeaponId == itemId) null else it.equippedWeaponId
+            )
+        }
+        showBanner("Membuang $toRemove ${def.name} dari tas.")
         saveImmediately()
     }
 
@@ -1976,9 +2043,29 @@ class GameViewModel(
                 best = NearbyTarget.Villager(npc)
             }
         }
-        // 7. Trade board
+        // 7. Interactive Village Plaza Kiosks & Landmarks
+        val weaponDist = WorldLayout.distance(px, py, WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y)
+        if (weaponDist < 110f && weaponDist < bestDist) {
+            bestDist = weaponDist
+            best = NearbyTarget.WeaponStall()
+        }
+        val seedDist = WorldLayout.distance(px, py, WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y)
+        if (seedDist < 110f && seedDist < bestDist) {
+            bestDist = seedDist
+            best = NearbyTarget.SeedStall()
+        }
+        val magicDist = WorldLayout.distance(px, py, WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y)
+        if (magicDist < 110f && magicDist < bestDist) {
+            bestDist = magicDist
+            best = NearbyTarget.MagicStall()
+        }
+        val questDist = WorldLayout.distance(px, py, WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y)
+        if (questDist < 105f && questDist < bestDist) {
+            bestDist = questDist
+            best = NearbyTarget.QuestBoard()
+        }
         val tradeDist = WorldLayout.distance(px, py, WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y)
-        if (tradeDist < 105f && tradeDist < bestDist) {
+        if (tradeDist < 110f && tradeDist < bestDist) {
             bestDist = tradeDist
             best = NearbyTarget.TradeBoard()
         }

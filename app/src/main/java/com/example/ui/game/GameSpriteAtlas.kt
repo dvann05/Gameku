@@ -22,11 +22,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.example.R
+import com.example.ui.panels.itemIconRes
 import kotlin.math.roundToInt
 
 class GameSpriteAtlas(private val resources: Resources) {
     private fun load(id: Int): ImageBitmap =
         BitmapFactory.decodeResource(resources, id).asImageBitmap()
+
+    private val iconCache = HashMap<String, ImageBitmap?>(32)
+
+    fun getItemBitmap(itemId: String?): ImageBitmap? {
+        if (itemId == null) return null
+        if (iconCache.containsKey(itemId)) return iconCache[itemId]
+        val resId = itemIconRes(itemId)
+        val bmp = resId?.let { load(it) }
+        iconCache[itemId] = bmp
+        return bmp
+    }
 
     // Seamless Terrain Textures
     val texGrass: ImageBitmap = load(R.drawable.tex_grass_meadow)
