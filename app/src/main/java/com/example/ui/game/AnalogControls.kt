@@ -223,7 +223,12 @@ fun ActionButtonsCluster(
         nearbyTarget is NearbyTarget.FarmPlot -> Icons.Filled.Agriculture
         nearbyTarget is NearbyTarget.Animal -> Icons.Filled.Pets
         nearbyTarget is NearbyTarget.FishingPier -> Icons.Filled.Phishing
-        nearbyTarget is NearbyTarget.HousePortal -> Icons.Filled.Castle
+        nearbyTarget is NearbyTarget.HousePortal ||
+            nearbyTarget is NearbyTarget.EstateGate ||
+            nearbyTarget is NearbyTarget.EstateExitGate ||
+            nearbyTarget is NearbyTarget.EstateHouse -> Icons.Filled.Castle
+        nearbyTarget is NearbyTarget.EstateSteward -> Icons.Filled.Storefront
+        nearbyTarget is NearbyTarget.PlaceEstateItem -> Icons.Filled.Agriculture
         nearbyTarget is NearbyTarget.Villager -> Icons.Filled.Forum
         nearbyTarget is NearbyTarget.TradeBoard ||
             nearbyTarget is NearbyTarget.WeaponStall ||

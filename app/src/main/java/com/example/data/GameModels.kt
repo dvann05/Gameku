@@ -17,14 +17,18 @@ data class FarmPlotState(
     val cropId: String = "",
     val stage: Int = 0, // 0=empty, 1=planted, 2=growing, 3=ripe
     val watered: Boolean = false,
-    val plantedAtMs: Long = 0L
+    val plantedAtMs: Long = 0L,
+    val x: Float = 0f,
+    val y: Float = 0f
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "plotIndex" to plotIndex.toLong(),
         "cropId" to cropId,
         "stage" to stage.toLong(),
         "watered" to watered,
-        "plantedAtMs" to plantedAtMs
+        "plantedAtMs" to plantedAtMs,
+        "x" to x.toDouble(),
+        "y" to y.toDouble()
     )
 
     companion object {
@@ -33,7 +37,29 @@ data class FarmPlotState(
             cropId = map["cropId"] as? String ?: "",
             stage = (map["stage"] as? Number)?.toInt() ?: 0,
             watered = map["watered"] as? Boolean ?: false,
-            plantedAtMs = (map["plantedAtMs"] as? Number)?.toLong() ?: 0L
+            plantedAtMs = (map["plantedAtMs"] as? Number)?.toLong() ?: 0L,
+            x = (map["x"] as? Number)?.toFloat() ?: 0f,
+            y = (map["y"] as? Number)?.toFloat() ?: 0f
+        )
+    }
+}
+
+data class PlacedPasturePen(
+    val penId: String = "",
+    val x: Float = 900f,
+    val y: Float = 860f
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "penId" to penId,
+        "x" to x.toDouble(),
+        "y" to y.toDouble()
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): PlacedPasturePen = PlacedPasturePen(
+            penId = map["penId"] as? String ?: "pen_${System.currentTimeMillis()}",
+            x = (map["x"] as? Number)?.toFloat() ?: 900f,
+            y = (map["y"] as? Number)?.toFloat() ?: 860f
         )
     }
 }
@@ -42,13 +68,15 @@ data class LivestockState(
     val animalId: String = "",
     val animalType: String = "chicken",
     val name: String = "Kiki",
-    val readyAtMs: Long = 0L
+    val readyAtMs: Long = 0L,
+    val penId: String = ""
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "animalId" to animalId,
         "animalType" to animalType,
         "name" to name,
-        "readyAtMs" to readyAtMs
+        "readyAtMs" to readyAtMs,
+        "penId" to penId
     )
 
     companion object {
@@ -56,7 +84,8 @@ data class LivestockState(
             animalId = map["animalId"] as? String ?: "",
             animalType = map["animalType"] as? String ?: "chicken",
             name = map["name"] as? String ?: "Ternak",
-            readyAtMs = (map["readyAtMs"] as? Number)?.toLong() ?: 0L
+            readyAtMs = (map["readyAtMs"] as? Number)?.toLong() ?: 0L,
+            penId = map["penId"] as? String ?: ""
         )
     }
 }
@@ -83,10 +112,10 @@ data class PlayerSave(
         "health_potion" to 2L
     ),
     val structures: List<String> = emptyList(),
-    val farmPlots: List<FarmPlotState> = List(8) { idx -> FarmPlotState(plotIndex = idx) },
-    val animals: List<LivestockState> = listOf(
-        LivestockState(animalId = "starter_chicken", animalType = "chicken", name = "Kiki", readyAtMs = 0L)
-    ),
+    val estateUnlocked: Boolean = false,
+    val pasturePens: List<PlacedPasturePen> = emptyList(),
+    val farmPlots: List<FarmPlotState> = emptyList(),
+    val animals: List<LivestockState> = emptyList(),
     val questProgress: Map<String, Long> = emptyMap(),
     val claimedQuests: List<String> = emptyList(),
     val npcAffinity: Map<String, Long> = mapOf("elder_arya" to 10L),
@@ -104,7 +133,11 @@ data class PlayerSave(
     }
 
     fun computePowerScore(): Long {
-        val housePower = GameCatalog.houseTiers.firstOrNull { it.level == houseLevel.toInt() }?.powerBonus?.toLong() ?: 100L
+        val housePower = if (estateUnlocked) {
+            GameCatalog.houseTiers.firstOrNull { it.level == houseLevel.toInt() }?.powerBonus?.toLong() ?: 150L
+        } else 0L
+        val penPower = pasturePens.size * 55L
+        val plotPower = farmPlots.size * 15L
         val structurePower = structures.sumOf { id ->
             GameCatalog.structures.firstOrNull { it.id == id }?.powerBonus?.toLong() ?: 0L
         }
@@ -127,7 +160,7 @@ data class PlayerSave(
         val affinityPower = npcAffinity.values.sum() * 2L
         val goldPower = (gold / 10L).coerceAtMost(2500L)
         val levelPower = level * 30L
-        return (housePower + structurePower + toolPower + animalPower + questPower + cosmeticPower + invPower + combatTrophyPower + affinityPower + goldPower + levelPower)
+        return (housePower + penPower + plotPower + structurePower + toolPower + animalPower + questPower + cosmeticPower + invPower + combatTrophyPower + affinityPower + goldPower + levelPower)
             .coerceIn(0L, 99999999L)
     }
 

@@ -76,6 +76,8 @@ import com.example.game.rememberGameAudioManager
 import kotlinx.coroutines.delay
 import com.example.ui.panels.BossRaidPanel
 import com.example.ui.panels.BuildPanel
+import com.example.ui.panels.EstateGatePanel
+import com.example.ui.panels.EstateShopPanel
 import com.example.ui.panels.InventoryPanel
 import com.example.ui.panels.KioskKind
 import com.example.ui.panels.KioskShopPanel
@@ -389,6 +391,23 @@ fun GameScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = ParchmentText,
                                     maxLines = 1
+                                )
+                            }
+                        }
+
+                        if (state.inEstate) {
+                            Surface(
+                                onClick = { viewModel.exitEstate() },
+                                shape = RoundedCornerShape(12.dp),
+                                color = SovereignGold,
+                                border = BorderStroke(1.dp, DeepForestBg)
+                            ) {
+                                Text(
+                                    text = "← Keluar",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = DeepForestBg,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -717,6 +736,18 @@ fun GameScreen(
                 kind = KioskKind.MAGIC,
                 save = state.save,
                 onBuyItem = viewModel::buyShopItem,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.ESTATE_GATE -> EstateGatePanel(
+                save = state.save,
+                onPurchaseEstate = viewModel::purchaseEstate,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.ESTATE_SHOP -> EstateShopPanel(
+                save = state.save,
+                onBuyItem = viewModel::buyShopItem,
+                onSelectItem = viewModel::selectItemFromBag,
+                onBuyAnimal = viewModel::buyAnimal,
                 onClose = viewModel::closePanel
             )
             ActivePanel.BUILD -> BuildPanel(

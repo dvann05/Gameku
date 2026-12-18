@@ -240,10 +240,8 @@ object CombatCatalog {
     }
 
     val landmarks: List<MapLandmarkDef> = listOf(
-        MapLandmarkDef("house", "Kawasan Rumahmu", "Upgrade rumah & bangunan", 1020f, 445f, 0xFFF2C14E, "SAFE"),
+        MapLandmarkDef("house", "Gerbang Wilayahku", "Pintu masuk ke Wilayahku (Lv.10 • 10.000G)", 1020f, 445f, 0xFFF2C14E, "SAFE"),
         MapLandmarkDef("plaza", "Alun-Alun Desa", "Kios Senjata, Benih, Ramuan & Trade", 1240f, 825f, 0xFF3CCB7F, "SAFE"),
-        MapLandmarkDef("farm", "Lahan Pertanian", "8 petak kebun & benih", 470f, 620f, 0xFF8FD95B, "RESOURCE"),
-        MapLandmarkDef("pasture", "Padang Peternakan", "Kandang ayam, domba & rusa", 480f, 1080f, 0xFFE8A45C, "RESOURCE"),
         MapLandmarkDef("forest", "Hutan Rimba", "Tebang Pinus, Ek & Jati", 400f, 260f, 0xFF2D8A52, "RESOURCE"),
         MapLandmarkDef("quarry", "Tambang Kristal", "Tambang Besi, Emas & Kristal", 1740f, 300f, 0xFF9EB4C8, "RESOURCE"),
         MapLandmarkDef("lake", "Danau & Dermaga", "Spot memancing ikan langka", 1630f, 985f, 0xFF3BB8D8, "RESOURCE"),

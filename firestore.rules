@@ -40,7 +40,7 @@ service cloud.firestore {
              data.keys().hasOnly([
                'userId', 'displayName', 'gold', 'xp', 'level', 'energy',
                'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel', 'swordLevel',
-               'inventory', 'structures', 'farmPlots', 'animals',
+               'inventory', 'structures', 'estateUnlocked', 'pasturePens', 'farmPlots', 'animals',
                'questProgress', 'claimedQuests', 'npcAffinity',
                'appearance', 'ownedCosmetics', 'createdAt', 'updatedAt'
              ]) &&
@@ -50,18 +50,20 @@ service cloud.firestore {
              data.xp is int && data.xp >= 0 && data.xp <= 99999999 &&
              data.level is int && data.level >= 1 && data.level <= 999 &&
              data.energy is int && data.energy >= 0 && data.energy <= 100 &&
-             data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 6 &&
+             data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 12 &&
              data.powerScore is int && data.powerScore >= 0 && data.powerScore <= 99999999 &&
              data.axeLevel is int && data.axeLevel >= 1 && data.axeLevel <= 5 &&
              data.pickaxeLevel is int && data.pickaxeLevel >= 1 && data.pickaxeLevel <= 5 &&
              data.rodLevel is int && data.rodLevel >= 1 && data.rodLevel <= 5 &&
              (!('swordLevel' in data) || (data.swordLevel is int && data.swordLevel >= 1 && data.swordLevel <= 5)) &&
-             data.inventory is map && data.inventory.size() <= 50 &&
+             data.inventory is map && data.inventory.size() <= 80 &&
              data.structures is list && data.structures.size() <= 10 &&
              (data.structures.size() == 0 || data.structures[0] is string) &&
-             data.farmPlots is list && data.farmPlots.size() <= 12 &&
+             (!('estateUnlocked' in data) || data.estateUnlocked is bool) &&
+             (!('pasturePens' in data) || (data.pasturePens is list && data.pasturePens.size() <= 12 && (data.pasturePens.size() == 0 || data.pasturePens[0] is map))) &&
+             data.farmPlots is list && data.farmPlots.size() <= 32 &&
              (data.farmPlots.size() == 0 || data.farmPlots[0] is map) &&
-             data.animals is list && data.animals.size() <= 12 &&
+             data.animals is list && data.animals.size() <= 24 &&
              (data.animals.size() == 0 || data.animals[0] is map) &&
              data.questProgress is map && data.questProgress.size() <= 40 &&
              data.claimedQuests is list && data.claimedQuests.size() <= 40 &&
@@ -85,7 +87,7 @@ service cloud.firestore {
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
-             data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 6 &&
+             data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 12 &&
              data.powerScore is int && data.powerScore >= 0 && data.powerScore <= 99999999 &&
              data.gold is int && data.gold >= 0 && data.gold <= 99999999 &&
              data.level is int && data.level >= 1 && data.level <= 999 &&

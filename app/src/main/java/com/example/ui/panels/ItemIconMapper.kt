@@ -26,7 +26,18 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "tropical_smoothie" -> R.drawable.ico_crop_pineapple
     "grape_wine" -> R.drawable.ico_crop_grape
     "starfruit_elixir" -> R.drawable.ico_crop_starfruit
-    "boss_relic" -> R.drawable.ico_quest_scroll
+    // Placeable Estate Items
+    "farm_plot_item" -> R.drawable.spr_soil_dry
+    "pasture_pen_item" -> R.drawable.spr_farm_barn
+
+    // Monster & Raid Boss Drop Icons
+    "slime_gel" -> R.drawable.ico_drop_slime_gel
+    "goblin_fang" -> R.drawable.ico_drop_goblin_fang
+    "shadow_pelt" -> R.drawable.ico_drop_shadow_pelt
+    "ancient_bone" -> R.drawable.ico_drop_ancient_bone
+    "golem_core" -> R.drawable.ico_drop_golem_core
+    "dragon_scale" -> R.drawable.ico_drop_dragon_scale
+    "boss_relic" -> R.drawable.ico_drop_boss_relic
 
     // 32 Seeds
     "wheat_seed" -> R.drawable.ico_seed_wheat

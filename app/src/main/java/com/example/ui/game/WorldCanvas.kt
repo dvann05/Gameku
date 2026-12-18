@@ -23,7 +23,9 @@ import com.example.data.FarmPlotState
 import com.example.data.GameCatalog
 import com.example.data.NpcDef
 import com.example.data.PartyMemberInfo
+import com.example.data.PlacedPasturePen
 import com.example.game.AnimalWorldPos
+import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
 import com.example.game.HeroActionKind
 import com.example.game.NearbyTarget
@@ -79,8 +81,10 @@ fun WorldCanvas(
 
         val visibleW = viewW / zoom
         val visibleH = viewH / zoom
-        val camX = (state.playerX - visibleW / 2f).coerceIn(0f, (WorldBounds.WIDTH - visibleW).coerceAtLeast(0f))
-        val camY = (state.playerY - visibleH / 2f).coerceIn(0f, (WorldBounds.HEIGHT - visibleH).coerceAtLeast(0f))
+        val mapW = if (state.inEstate) EstateBounds.WIDTH else WorldBounds.WIDTH
+        val mapH = if (state.inEstate) EstateBounds.HEIGHT else WorldBounds.HEIGHT
+        val camX = (state.playerX - visibleW / 2f).coerceIn(0f, (mapW - visibleW).coerceAtLeast(0f))
+        val camY = (state.playerY - visibleH / 2f).coerceIn(0f, (mapH - visibleH).coerceAtLeast(0f))
 
         withTransform({
             scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
@@ -89,6 +93,108 @@ fun WorldCanvas(
             val t = state.worldTime
             val nowMs = System.currentTimeMillis()
 
+            if (state.inEstate) {
+                // === WILAYAHKU (DEDICATED PRIVATE PLAYER ESTATE CANVAS) ===
+                drawEstateTerrain(t, labelPaint, atlas)
+
+                // Placed Pasture Pens (Ground & Wooden Fences)
+                for (pen in state.save.pasturePens) {
+                    drawPlacedPasturePenGround(pen)
+                }
+
+                // Placed Farm Plots (Free-placed anywhere in Wilayahku with live countdown timers!)
+                drawPlacedFarmPlots(
+                    plots = state.save.farmPlots,
+                    hasWindmill = state.save.structures.contains("windmill"),
+                    nowMs = nowMs,
+                    t = t,
+                    timerPaint = subPaint,
+                    atlas = atlas
+                )
+
+                // Active Target Ring or Free-Placement Ghost Preview
+                val target = state.nearbyTarget
+                if (target is NearbyTarget.PlaceEstateItem) {
+                    drawEstatePlacementGhost(target, t, labelPaint, atlas)
+                } else if (target != null) {
+                    drawTargetRing(target, t)
+                }
+
+                // Y-Depth Sorted Estate Entities
+                depthQueue.clear()
+                val cullMinX = camX - 260f
+                val cullMaxX = camX + visibleW + 260f
+                val cullMinY = camY - 280f
+                val cullMaxY = camY + visibleH + 280f
+                fun inView(wx: Float, wy: Float): Boolean =
+                    wx in cullMinX..cullMaxX && wy in cullMinY..cullMaxY
+
+                // Player House (Lv.1 .. Lv.12 Isometric Sprites!)
+                if (inView(EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y)) {
+                    depthQueue.add((EstateBounds.HOUSE_Y + 66f) to {
+                        drawEstateHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
+                    })
+                }
+
+                // Estate Steward NPC (Pengurus Nara)
+                val steward = GameCatalog.estateNpc
+                if (inView(steward.worldX, steward.worldY)) {
+                    depthQueue.add((steward.worldY + 24f) to {
+                        drawVillagerNpc(steward, t, labelPaint, subPaint, atlas)
+                    })
+                }
+
+                // Mini Barns inside each Placed Pasture Pen
+                for (pen in state.save.pasturePens) {
+                    val bx = pen.x - 72f
+                    val by = pen.y - 18f
+                    if (inView(bx, by)) {
+                        depthQueue.add(by to {
+                            drawBuildingFoundation(bx, by - 14f, width = 88f, height = 32f)
+                            drawSprite(atlas.farmBarn, cx = bx, bottomY = by, targetHeight = 88f)
+                        })
+                    }
+                    val tx = pen.x + 68f
+                    val ty = pen.y - 38f
+                    if (inView(tx, ty)) {
+                        depthQueue.add(ty to {
+                            drawGroundedShadow(tx, ty - 3f, 48f, 16f, alpha = 0.34f)
+                            drawSprite(atlas.propTrough, cx = tx, bottomY = ty, targetHeight = 38f)
+                        })
+                    }
+                }
+
+                // Animated Livestock inside Placed Pens
+                for (anim in state.animalPositions) {
+                    if (!inView(anim.x, anim.y)) continue
+                    val animState = state.save.animals.firstOrNull { it.animalId == anim.animalId }
+                    val ready = animState != null && nowMs >= animState.readyAtMs
+                    depthQueue.add((anim.y + 20f) to { drawLivestock(anim, ready, t, atlas) })
+                }
+
+                // Player Character
+                depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, atlas) })
+
+                depthQueue.sortBy { it.first }
+                for ((_, drawEntity) in depthQueue) {
+                    drawEntity()
+                }
+
+                drawAmbientAtmosphere(t)
+
+                // Floating Reward Popups
+                for (pop in state.popups) {
+                    val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)
+                    val alpha = ((1f - progress) * 255).toInt().coerceIn(0, 255)
+                    val rise = progress * 55f
+                    popupPaint.color = pop.colorHex.toInt()
+                    popupPaint.alpha = alpha
+                    drawContext.canvas.nativeCanvas.drawText(pop.text, pop.worldX, pop.worldY - rise, popupPaint)
+                }
+                return@withTransform
+            }
+
+            // === MAIN WORLD (LEMBAH AGUNG) ===
             // 1. Lush Valley Terrain Base & Expanded Frontier Biomes
             drawTerrainAndBiomes(t, atlas)
             drawExpandedFrontierBiomes(t, labelPaint, atlas)
@@ -99,28 +205,15 @@ fun WorldCanvas(
             // 3. Turquoise Lake, Ripples & Wooden Fishing Pier
             drawLakeAndPier(t, atlas)
 
-            // 4. Farm Terraces (8 Interactive Plots with Live Growth Countdown Timer!)
-            drawFarmZone(
-                plots = state.save.farmPlots,
-                hasWindmill = state.save.structures.contains("windmill"),
-                nowMs = nowMs,
-                t = t,
-                timerPaint = subPaint,
-                atlas = atlas
-            )
-
-            // 5. Fenced Pasture Ground & Fence (Barn is Y-sorted below)
-            drawPastureZone()
-
-            // 6. Active Target Highlight Ring (on ground under entities)
+            // 4. Active Target Highlight Ring (on ground under entities)
             state.nearbyTarget?.let { target ->
                 drawTargetRing(target, t)
             }
 
-            // 6b. Special Aether Skill Shockwave (on ground)
+            // 4b. Special Aether Skill Shockwave (on ground)
             drawSpecialSkillWave(state.playerX, state.playerY, state.skillFlashTimer)
 
-            // 7. Y-Depth Sorted World Entities (Reused queue + viewport culling for smooth 60fps!)
+            // 5. Y-Depth Sorted World Entities (Reused queue + viewport culling for smooth 60fps!)
             depthQueue.clear()
             val cullMinX = camX - 240f
             val cullMaxX = camX + visibleW + 240f
@@ -129,15 +222,16 @@ fun WorldCanvas(
             fun inView(wx: Float, wy: Float): Boolean =
                 wx in cullMinX..cullMaxX && wy in cullMinY..cullMaxY
 
-            // Red Barn inside Pasture
-            if (inView(310f, 1042f)) {
-                depthQueue.add(1042f to { drawPastureBarn(atlas) })
-            }
-
-            // Player House (6 Architectural Tiers)
+            // Gerbang Wilayahku (House Building Entrance in Main World)
             if (inView(WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y)) {
                 depthQueue.add((WorldBounds.HOUSE_Y + 62f) to {
-                    drawPlayerHouse(state.save.houseLevel.toInt(), t, labelPaint, atlas)
+                    drawMainWorldEstateGate(
+                        unlocked = state.save.estateUnlocked,
+                        houseLevel = state.save.houseLevel.toInt(),
+                        t = t,
+                        labelPaint = labelPaint,
+                        atlas = atlas
+                    )
                 })
             }
 
@@ -158,7 +252,7 @@ fun WorldCanvas(
                 depthQueue.add((WorldBounds.RANK_MONUMENT_Y + 32f) to { drawSovereignMonument(t, labelPaint, atlas) })
             }
 
-            // Interactive Kiosks & Atmospheric Village, Quarry & Pasture Decor Props
+            // Interactive Kiosks & Atmospheric Village & Quarry Decor Props
             addWorldDecorProps(depthQueue, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
 
             // Resource Nodes (Trees & Crystal Quarry Rocks — culled off-screen)
@@ -169,14 +263,6 @@ fun WorldCanvas(
                 } else {
                     drawDepletedStump(node)
                 }
-            }
-
-            // Animated Livestock inside Pasture
-            for (anim in state.animalPositions) {
-                if (!inView(anim.x, anim.y)) continue
-                val animState = state.save.animals.firstOrNull { it.animalId == anim.animalId }
-                val ready = animState != null && nowMs >= animState.readyAtMs
-                depthQueue.add((anim.y + 20f) to { drawLivestock(anim, ready, t, atlas) })
             }
 
             // Villager NPCs
@@ -350,7 +436,76 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     drawSprite(atlas.lakeDock, cx = 1665f, bottomY = 1048f, targetHeight = 148f)
 }
 
-private fun DrawScope.drawFarmZone(
+private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
+    // Expansive sunlit private meadow
+    drawRect(
+        brush = atlas.grassBrush,
+        topLeft = Offset.Zero,
+        size = Size(EstateBounds.WIDTH, EstateBounds.HEIGHT)
+    )
+    // Gentle sunlit courtyard around the Player House
+    drawRoundRect(
+        color = Color(0xFFA8E874).copy(alpha = 0.16f),
+        topLeft = Offset(880f, 195f),
+        size = Size(500f, 385f),
+        cornerRadius = CornerRadius(52f, 52f)
+    )
+    // Cobblestone entrance walkway from South Exit Gate to House
+    val roadBorder = Color(0xFF8C6E45)
+    drawRoundRect(roadBorder, Offset(1056f, 470f), Size(88f, 1020f), CornerRadius(26f, 26f))
+    drawRoundRect(atlas.cobbleBrush, Offset(1064f, 476f), Size(72f, 1008f), CornerRadius(22f, 22f))
+
+    // South Exit Gate Archway pad
+    drawRoundRect(
+        color = Color(0xFF3E6B47).copy(alpha = 0.78f),
+        topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, EstateBounds.EXIT_GATE_Y - 38f),
+        size = Size(230f, 76f),
+        cornerRadius = CornerRadius(20f, 20f)
+    )
+    drawRoundRect(
+        color = Color(0xFFF2C14E),
+        topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, EstateBounds.EXIT_GATE_Y - 38f),
+        size = Size(230f, 76f),
+        cornerRadius = CornerRadius(20f, 20f),
+        style = Stroke(width = 4f)
+    )
+    drawContext.canvas.nativeCanvas.drawText(
+        "▼ GERBANG KELUAR (LEMBAH AGUNG) ▼",
+        EstateBounds.EXIT_GATE_X,
+        EstateBounds.EXIT_GATE_Y + 9f,
+        labelPaint
+    )
+
+    // Estate wooden/stone boundary fence
+    drawRect(
+        color = Color(0xFF6B4423),
+        topLeft = Offset(24f, 24f),
+        size = Size(EstateBounds.WIDTH - 48f, EstateBounds.HEIGHT - 48f),
+        style = Stroke(width = 18f)
+    )
+}
+
+private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen) {
+    val left = pen.x - EstateBounds.PEN_HALF_W
+    val top = pen.y - EstateBounds.PEN_HALF_H
+    val w = EstateBounds.PEN_HALF_W * 2f
+    val h = EstateBounds.PEN_HALF_H * 2f
+    drawRoundRect(
+        color = Color(0xFF8BD86A).copy(alpha = 0.24f),
+        topLeft = Offset(left, top),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(20f, 20f)
+    )
+    drawRoundRect(
+        color = Color(0xFF7D4E24),
+        topLeft = Offset(left, top),
+        size = Size(w, h),
+        cornerRadius = CornerRadius(20f, 20f),
+        style = Stroke(width = 9f)
+    )
+}
+
+private fun DrawScope.drawPlacedFarmPlots(
     plots: List<FarmPlotState>,
     hasWindmill: Boolean,
     nowMs: Long,
@@ -358,23 +513,15 @@ private fun DrawScope.drawFarmZone(
     timerPaint: Paint,
     atlas: GameSpriteAtlas
 ) {
-    // Timber border surrounding the 8 plots
-    drawRoundRect(
-        color = Color(0xFF704A28),
-        topLeft = Offset(240f, 495f),
-        size = Size(455f, 255f),
-        cornerRadius = CornerRadius(18f, 18f),
-        style = Stroke(width = 8f)
-    )
-
     val speedMult = if (hasWindmill) 1.25f else 1.0f
-    for (coord in WorldLayout.farmPlotCoords) {
-        val plot = plots.firstOrNull { it.plotIndex == coord.plotIndex }
-        val soilSprite = if (plot?.watered == true) atlas.soilWet else atlas.soilDry
-        drawSprite(soilSprite, cx = coord.x, bottomY = coord.y + 38f, targetHeight = 76f)
+    for (plot in plots) {
+        val px = plot.x
+        val py = plot.y
+        val soilSprite = if (plot.watered) atlas.soilWet else atlas.soilDry
+        drawSprite(soilSprite, cx = px, bottomY = py + 38f, targetHeight = 76f)
 
-        if (plot != null && plot.stage > 0) {
-            val sway = sin(t * 3f + coord.plotIndex) * 2.5f
+        if (plot.stage > 0) {
+            val sway = sin(t * 3f + plot.plotIndex) * 2.5f
             val cropDef = GameCatalog.cropBySeedId[plot.cropId]
             val cropSprite = when (plot.cropId) {
                 "wheat_seed" -> atlas.cropWheat
@@ -386,17 +533,17 @@ private fun DrawScope.drawFarmZone(
             when (plot.stage) {
                 1 -> {
                     for (dx in listOf(-14f, 0f, 14f)) {
-                        drawCircle(Color(0xFF43A047), 6f, Offset(coord.x + dx, coord.y + 4f))
-                        drawCircle(Color(0xFF76FF9A), 4f, Offset(coord.x + dx, coord.y + 1f))
+                        drawCircle(Color(0xFF43A047), 6f, Offset(px + dx, py + 4f))
+                        drawCircle(Color(0xFF76FF9A), 4f, Offset(px + dx, py + 1f))
                     }
                 }
                 2 -> {
-                    drawSprite(cropSprite, coord.x + sway * 0.5f, coord.y + 22f, targetHeight = 46f, alpha = 0.92f)
+                    drawSprite(cropSprite, px + sway * 0.5f, py + 22f, targetHeight = 46f, alpha = 0.92f)
                 }
                 3 -> {
-                    drawSprite(cropSprite, coord.x + sway, coord.y + 24f, targetHeight = 68f)
-                    val pulse = 0.55f + 0.45f * sin(t * 5f + coord.plotIndex)
-                    drawCircle(Color(0xFFFFF3B0).copy(alpha = pulse), 5.5f, Offset(coord.x + 22f, coord.y - 26f))
+                    drawSprite(cropSprite, px + sway, py + 24f, targetHeight = 68f)
+                    val pulse = 0.55f + 0.45f * sin(t * 5f + plot.plotIndex)
+                    drawCircle(Color(0xFFFFF3B0).copy(alpha = pulse), 5.5f, Offset(px + 22f, py - 26f))
                 }
             }
 
@@ -415,72 +562,119 @@ private fun DrawScope.drawFarmZone(
 
             if (timerLabel.isNotEmpty()) {
                 val pillW = if (plot.stage >= 3) 64f else 68f
-                val pillTop = coord.y + 20f
+                val pillTop = py + 20f
                 drawRoundRect(
                     color = if (plot.stage >= 3) Color(0xFF1F6E3D).copy(alpha = 0.92f) else Color(0xFF2B1C10).copy(alpha = 0.86f),
-                    topLeft = Offset(coord.x - pillW / 2f, pillTop),
+                    topLeft = Offset(px - pillW / 2f, pillTop),
                     size = Size(pillW, 22f),
                     cornerRadius = CornerRadius(10f, 10f)
                 )
                 timerPaint.color = if (plot.stage >= 3) android.graphics.Color.parseColor("#FFFFE57F") else android.graphics.Color.parseColor("#FFFFF8E1")
-                drawContext.canvas.nativeCanvas.drawText(timerLabel, coord.x, pillTop + 17f, timerPaint)
+                drawContext.canvas.nativeCanvas.drawText(timerLabel, px, pillTop + 17f, timerPaint)
                 timerPaint.color = android.graphics.Color.parseColor("#FFF2C14E")
             }
         }
     }
 }
 
-private fun DrawScope.drawPastureZone() {
-    // Lush clover pasture highlight
-    drawRoundRect(
-        color = Color(0xFF8BD86A).copy(alpha = 0.16f),
-        topLeft = Offset(WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_TOP),
-        size = Size(WorldBounds.PASTURE_RIGHT - WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_BOTTOM - WorldBounds.PASTURE_TOP),
-        cornerRadius = CornerRadius(24f, 24f)
-    )
-    // Wooden fence perimeter
-    drawRoundRect(
-        color = Color(0xFF7D4E24),
-        topLeft = Offset(WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_TOP),
-        size = Size(WorldBounds.PASTURE_RIGHT - WorldBounds.PASTURE_LEFT, WorldBounds.PASTURE_BOTTOM - WorldBounds.PASTURE_TOP),
-        cornerRadius = CornerRadius(24f, 24f),
-        style = Stroke(width = 10f)
-    )
+private fun DrawScope.drawEstatePlacementGhost(
+    target: NearbyTarget.PlaceEstateItem,
+    t: Float,
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas
+) {
+    val tx = target.worldX
+    val ty = target.worldY
+    val pulse = 0.45f + 0.25f * sin(t * 6f)
+    val tint = if (target.canPlace) Color(0xFF3CCB7F) else Color(0xFFFF5252)
+
+    if (target.itemId == "pasture_pen_item") {
+        val left = tx - EstateBounds.PEN_HALF_W
+        val top = ty - EstateBounds.PEN_HALF_H
+        drawRoundRect(
+            color = tint.copy(alpha = 0.24f),
+            topLeft = Offset(left, top),
+            size = Size(EstateBounds.PEN_HALF_W * 2f, EstateBounds.PEN_HALF_H * 2f),
+            cornerRadius = CornerRadius(20f, 20f)
+        )
+        drawRoundRect(
+            color = tint.copy(alpha = 0.85f),
+            topLeft = Offset(left, top),
+            size = Size(EstateBounds.PEN_HALF_W * 2f, EstateBounds.PEN_HALF_H * 2f),
+            cornerRadius = CornerRadius(20f, 20f),
+            style = Stroke(width = 6f)
+        )
+        drawSprite(atlas.farmBarn, cx = tx - 72f, bottomY = ty - 18f, targetHeight = 84f, alpha = pulse)
+        drawContext.canvas.nativeCanvas.drawText(
+            if (target.canPlace) "Tekan A: Taruh Kandang di Sini" else "Area Terhalang!",
+            tx, top - 14f, labelPaint
+        )
+    } else {
+        drawRoundRect(
+            color = tint.copy(alpha = 0.28f),
+            topLeft = Offset(tx - 44f, ty - 40f),
+            size = Size(88f, 80f),
+            cornerRadius = CornerRadius(14f, 14f)
+        )
+        drawRoundRect(
+            color = tint.copy(alpha = 0.90f),
+            topLeft = Offset(tx - 44f, ty - 40f),
+            size = Size(88f, 80f),
+            cornerRadius = CornerRadius(14f, 14f),
+            style = Stroke(width = 5f)
+        )
+        drawSprite(atlas.soilDry, cx = tx, bottomY = ty + 38f, targetHeight = 76f, alpha = pulse + 0.2f)
+        drawContext.canvas.nativeCanvas.drawText(
+            if (target.canPlace) "Tekan A: Taruh Tanah di Sini" else "Area Terhalang!",
+            tx, ty - 48f, labelPaint
+        )
+    }
 }
 
-private fun DrawScope.drawPastureBarn(atlas: GameSpriteAtlas) {
-    // Grounded Red Barn on left edge of pasture
-    val bx = 310f
-    val by = 1042f
-    drawBuildingFoundation(bx, by - 22f, width = 128f, height = 46f)
-    drawSprite(atlas.farmBarn, cx = bx, bottomY = by, targetHeight = 132f)
-}
-
-private fun DrawScope.drawPlayerHouse(level: Int, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
+private fun DrawScope.drawMainWorldEstateGate(
+    unlocked: Boolean,
+    houseLevel: Int,
+    t: Float,
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas
+) {
     val cx = WorldBounds.HOUSE_X
     val cy = WorldBounds.HOUSE_Y
+    val lv = if (unlocked) houseLevel.coerceIn(1, 12) else 1
+    val sprite = atlas.getHouseBitmap(lv)
+    val height = (155f + (lv - 1) * 7f).coerceAtMost(235f)
+    val bottomY = cy + 62f
 
-    val (sprite, height) = when (level) {
-        1 -> atlas.houseTent to 135f
-        2 -> atlas.houseCottage to 165f
-        3 -> atlas.houseCottage to 185f
-        4 -> atlas.houseVilla to 215f
-        5 -> atlas.houseVilla to 235f
-        else -> atlas.housePalace to 275f
+    drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.94f, height = height * 0.34f)
+    drawSprite(sprite, cx = cx, bottomY = bottomY, targetHeight = height, alpha = if (unlocked) 1f else 0.85f)
+
+    if (unlocked) {
+        val pulse = 0.35f + 0.30f * sin(t * 3.5f)
+        drawCircle(Color(0xFFF2C14E).copy(alpha = pulse), 22f, Offset(cx, bottomY - 12f))
     }
 
-    // Grounded earthen courtyard + tight contact shadow tucked directly under building base
-    val bottomY = cy + 62f
-    drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.94f, height = height * 0.34f)
+    val gateLabel = if (unlocked) "Gerbang Wilayahku (Lv.$lv) • Tekan A Masuk" else "Gerbang Wilayahku (Lv.10 • 10.000G)"
+    drawContext.canvas.nativeCanvas.drawText(gateLabel, cx, bottomY + 28f, labelPaint)
+}
+
+private fun DrawScope.drawEstateHouse(level: Int, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
+    val cx = EstateBounds.HOUSE_X
+    val cy = EstateBounds.HOUSE_Y
+    val lv = level.coerceIn(1, 12)
+    val sprite = atlas.getHouseBitmap(lv)
+    val height = (165f + (lv - 1) * 10f).coerceAtMost(285f)
+    val bottomY = cy + 66f
+
+    drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.96f, height = height * 0.34f)
     drawSprite(sprite, cx = cx, bottomY = bottomY, targetHeight = height)
 
-    if (level >= 6) {
-        val glow = 0.45f + 0.45f * sin(t * 3.5f)
-        drawCircle(Color(0xFFFFF1A8).copy(alpha = glow), 18f, Offset(cx, cy - height * 0.72f))
+    if (lv >= 8) {
+        val glow = 0.35f + 0.35f * sin(t * 3.5f)
+        drawCircle(Color(0xFFFFF1A8).copy(alpha = glow), 20f, Offset(cx, cy - height * 0.65f))
     }
 
-    val tierName = GameCatalog.houseTiers.firstOrNull { it.level == level }?.name ?: "Rumah Lv.$level"
-    drawContext.canvas.nativeCanvas.drawText("$tierName (Lv.$level)", cx, bottomY + 28f, labelPaint)
+    val tierName = GameCatalog.houseTiers.firstOrNull { it.level == lv }?.name ?: "Rumah Lv.$lv"
+    drawContext.canvas.nativeCanvas.drawText("$tierName (Lv.$lv)", cx, bottomY + 28f, labelPaint)
 }
 
 private fun DrawScope.drawEstateStructureSingle(
@@ -599,15 +793,7 @@ private fun addWorldDecorProps(
         })
     }
 
-    // 3. Pasture Water Trough
-    if (vis(495f, 980f)) {
-        depthQueue.add(980f to {
-            drawGroundedShadow(495f, 976f, 68f, 22f, alpha = 0.36f)
-            drawSprite(atlas.propTrough, cx = 495f, bottomY = 980f, targetHeight = 52f)
-        })
-    }
-
-    // 4. Crossroads Wooden Signposts
+    // 3. Crossroads Wooden Signposts
     val signposts = listOf(Offset(845f, 755f), Offset(1660f, 745f), Offset(1110f, 1170f))
     for (p in signposts) {
         if (!vis(p.x, p.y)) continue

@@ -11,6 +11,8 @@ import com.example.data.ItemCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -694,7 +696,10 @@ fun InventoryPanel(
                     val weaponItems = remember { GameCatalog.items.filter { it.category == ItemCategory.WEAPON && it.buyPrice != null } }
                     val supplyItems = remember {
                         GameCatalog.items.filter {
-                            it.buyPrice != null && it.category != ItemCategory.SEED && it.category != ItemCategory.WEAPON
+                            it.buyPrice != null &&
+                                it.category != ItemCategory.SEED &&
+                                it.category != ItemCategory.WEAPON &&
+                                it.category != ItemCategory.ESTATE
                         }
                     }
 
@@ -792,10 +797,16 @@ fun InventoryPanel(
                                         }
                                     }
                                     item {
+                                        val maxAnimCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(24)
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text("Ternak Padang (${save.animals.size}/8)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                                        Text(
+                                            text = if (save.pasturePens.isEmpty()) "Ternak Wilayahku (Taruh Kandang di Wilayahku dulu)" else "Ternak Wilayahku (${save.animals.size}/$maxAnimCap)",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = SovereignGold
+                                        )
                                     }
                                     items(GameCatalog.animals, key = { it.type }) { anim ->
+                                        val maxAnimCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(24)
                                         val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
@@ -826,7 +837,7 @@ fun InventoryPanel(
                                                 }
                                                 Button(
                                                     onClick = { onBuyAnimal(anim.type) },
-                                                    enabled = save.gold >= anim.buyPrice && save.animals.size < 8,
+                                                    enabled = save.estateUnlocked && save.pasturePens.isNotEmpty() && save.gold >= anim.buyPrice && save.animals.size < maxAnimCap,
                                                     colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
                                                     modifier = Modifier.height(48.dp)
                                                 ) {
@@ -863,7 +874,7 @@ fun BuildPanel(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             PanelTabRow(
-                tabs = listOf("Rumah (Lv.${save.houseLevel}/6)", "Bangunan Wilayah", "Upgrade Alat"),
+                tabs = listOf("Rumah (Lv.${save.houseLevel}/12)", "Bangunan Wilayah", "Upgrade Alat"),
                 selectedIndex = tab,
                 onSelect = { tab = it }
             )
@@ -881,54 +892,79 @@ fun BuildPanel(
                                 border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.65f))
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    Text(
-                                        text = "Saat Ini: ${curTier?.name ?: "Rumah"} (Lv.${save.houseLevel})",
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = SovereignGold
-                                    )
-                                    Text(
-                                        text = curTier?.subtitle ?: "",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MutedSageText
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    if (nextTier == null) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Icon(Icons.Filled.Star, contentDescription = null, tint = SovereignGold)
-                                            Text("Istana Agung Maksimal! Kamu telah membangun takhta tertinggi!", color = MeadowEmerald, fontWeight = FontWeight.Bold)
-                                        }
-                                    } else {
+                                    if (!save.estateUnlocked) {
                                         Text(
-                                            text = "Tingkat Berikutnya: ${nextTier.name} (Lv.${nextTier.level}) • +${nextTier.powerBonus - (curTier?.powerBonus ?: 0)} Kekuasaan",
-                                            style = MaterialTheme.typography.titleMedium,
+                                            text = "Wilayahku Belum Dibeli",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = CrimsonAlert,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Kunjungi Gerbang Wilayahku di utara Alun-Alun (minimal Level ${GameCatalog.ESTATE_UNLOCK_LEVEL} & ${GameCatalog.ESTATE_UNLOCK_GOLD} Emas) untuk membeli wilayah & memulai Rumah Lv.1!",
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = ParchmentText
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        ResourceRequirementChips(save, nextTier.goldCost, nextTier.resourceCosts)
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        val canUpgrade = save.gold >= nextTier.goldCost &&
-                                            nextTier.resourceCosts.all { (id, req) -> save.countOf(id) >= req }
-                                        Button(
-                                            onClick = onUpgradeHouse,
-                                            enabled = canUpgrade,
-                                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(50.dp)
-                                                .testTag("upgrade_house_button")
-                                        ) {
-                                            Text("Tingkatkan ke ${nextTier.name}", fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Text(
+                                            text = "Saat Ini: ${curTier?.name ?: "Rumah"} (Lv.${save.houseLevel}/12)",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = SovereignGold
+                                        )
+                                        Text(
+                                            text = curTier?.subtitle ?: "",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MutedSageText
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+
+                                        if (nextTier == null) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Icon(Icons.Filled.Star, contentDescription = null, tint = SovereignGold)
+                                                Text("Istana Maharaja Agung Maksimal (Lv.12)! Kamu telah mencapai takhta tertinggi!", color = MeadowEmerald, fontWeight = FontWeight.Bold)
+                                            }
+                                        } else {
+                                            Text(
+                                                text = "Berikutnya: ${nextTier.name} (Lv.${nextTier.level}) • +${nextTier.powerBonus - (curTier?.powerBonus ?: 0)} Kekuasaan",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = ParchmentText,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            ResourceRequirementChips(
+                                                save = save,
+                                                goldCost = nextTier.goldCost,
+                                                resourceCosts = nextTier.resourceCosts,
+                                                requiredPlayerLevel = nextTier.requiredPlayerLevel
+                                            )
+                                            Spacer(modifier = Modifier.height(12.dp))
+                                            val levelOk = save.level >= nextTier.requiredPlayerLevel
+                                            val canUpgrade = levelOk && save.gold >= nextTier.goldCost &&
+                                                nextTier.resourceCosts.all { (id, req) -> save.countOf(id) >= req }
+                                            Button(
+                                                onClick = onUpgradeHouse,
+                                                enabled = canUpgrade,
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(50.dp)
+                                                    .testTag("upgrade_house_button")
+                                            ) {
+                                                Text(
+                                                    if (!levelOk) "Butuh Player Lv.${nextTier.requiredPlayerLevel}" else "Tingkatkan ke ${nextTier.name} (Lv.${nextTier.level})",
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                         item {
-                            Text("Tahap Evolusi Rumah", style = MaterialTheme.typography.titleSmall, color = MutedSageText)
+                            Text("Tahap Evolusi Rumah (Lv.1 – Lv.12)", style = MaterialTheme.typography.titleSmall, color = MutedSageText)
                         }
                         items(GameCatalog.houseTiers, key = { it.level }) { tier ->
-                            val reached = save.houseLevel >= tier.level
+                            val reached = save.estateUnlocked && save.houseLevel >= tier.level
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (reached) MeadowEmerald.copy(alpha = 0.14f) else ForestCardSurface,
@@ -941,7 +977,10 @@ fun BuildPanel(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Lv.${tier.level} • ${tier.name}", color = ParchmentText, style = MaterialTheme.typography.titleSmall)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Lv.${tier.level} • ${tier.name}", color = ParchmentText, style = MaterialTheme.typography.titleSmall)
+                                        Text("Syarat Player: Lv.${tier.requiredPlayerLevel}", color = MutedSageText, style = MaterialTheme.typography.labelSmall)
+                                    }
                                     Text("+${tier.powerBonus} Kekuasaan", color = SovereignGold, style = MaterialTheme.typography.labelMedium)
                                 }
                             }
@@ -1064,22 +1103,28 @@ fun BuildPanel(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResourceRequirementChips(
     save: PlayerSave,
     goldCost: Int,
-    resourceCosts: Map<String, Int>
+    resourceCosts: Map<String, Int>,
+    requiredPlayerLevel: Int? = null
 ) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        if (requiredPlayerLevel != null) {
+            ReqChip("Player Lv.${save.level}/$requiredPlayerLevel", save.level >= requiredPlayerLevel)
+        }
         val goldOk = save.gold >= goldCost
         ReqChip("Emas: ${save.gold}/$goldCost", goldOk)
-        resourceCosts.entries.take(4).forEach { (id, req) ->
+        resourceCosts.entries.forEach { (id, req) ->
             val have = save.countOf(id)
-            val shortName = (GameCatalog.itemById[id]?.name ?: id).split(" ").last()
-            ReqChip("$shortName: $have/$req", have >= req)
+            val fullName = GameCatalog.itemById[id]?.name ?: id
+            ReqChip("$fullName: $have/$req", have >= req)
         }
     }
 }

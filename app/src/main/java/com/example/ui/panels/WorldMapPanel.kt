@@ -165,10 +165,6 @@ fun WorldMapPanel(
                         drawRect(Color(0xFF235C36), Offset.Zero, Size(820f * sx, 480f * sy))
                         // Quarry
                         drawRect(Color(0xFF6B7785), Offset(1460f * sx, 0f), Size(720f * sx, 540f * sy))
-                        // Farm
-                        drawRect(Color(0xFF8C6B3F), Offset(220f * sx, 480f * sy), Size(540f * sx, 340f * sy))
-                        // Pasture
-                        drawRect(Color(0xFF6EA350), Offset(220f * sx, 890f * sy), Size(560f * sx, 380f * sy))
                         // Rimba Goblin (x 2180..3600, y 0..1200)
                         drawRect(Color(0xFF1E5240), Offset(2180f * sx, 0f), Size(1420f * sx, 1200f * sy))
                         // Reruntuhan Golem (x 0..1900, y 1380..2400)

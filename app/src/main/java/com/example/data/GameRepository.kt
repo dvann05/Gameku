@@ -103,7 +103,7 @@ class GameRepository(
                 xp = save.xp.coerceIn(0L, 99999999L),
                 level = save.level.coerceIn(1L, 999L),
                 energy = save.energy.coerceIn(0L, 100L),
-                houseLevel = save.houseLevel.coerceIn(1L, 6L),
+                houseLevel = save.houseLevel.coerceIn(1L, 12L),
                 axeLevel = save.axeLevel.coerceIn(1L, 5L),
                 pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
                 rodLevel = save.rodLevel.coerceIn(1L, 5L),
@@ -124,7 +124,7 @@ class GameRepository(
                 xp = save.xp.coerceIn(0L, 99999999L),
                 level = save.level.coerceIn(1L, 999L),
                 energy = save.energy.coerceIn(0L, 100L),
-                houseLevel = save.houseLevel.coerceIn(1L, 6L),
+                houseLevel = save.houseLevel.coerceIn(1L, 12L),
                 axeLevel = save.axeLevel.coerceIn(1L, 5L),
                 pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
                 rodLevel = save.rodLevel.coerceIn(1L, 5L),
@@ -162,7 +162,7 @@ class GameRepository(
                     mapOf(
                         "displayName" to cleanName,
                         "title" to title,
-                        "houseLevel" to save.houseLevel.coerceIn(1L, 6L),
+                        "houseLevel" to save.houseLevel.coerceIn(1L, 12L),
                         "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
                         "gold" to save.gold.coerceIn(0L, 99999999L),
                         "level" to save.level.coerceIn(1L, 999L),
@@ -178,7 +178,7 @@ class GameRepository(
                         "userId" to uid,
                         "displayName" to cleanName,
                         "title" to title,
-                        "houseLevel" to save.houseLevel.coerceIn(1L, 6L),
+                        "houseLevel" to save.houseLevel.coerceIn(1L, 12L),
                         "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
                         "gold" to save.gold.coerceIn(0L, 99999999L),
                         "level" to save.level.coerceIn(1L, 999L),
@@ -908,16 +908,18 @@ class GameRepository(
         "xp" to save.xp.coerceIn(0L, 99999999L),
         "level" to save.level.coerceIn(1L, 999L),
         "energy" to save.energy.coerceIn(0L, 100L),
-        "houseLevel" to save.houseLevel.coerceIn(1L, 6L),
+        "houseLevel" to save.houseLevel.coerceIn(1L, 12L),
         "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
         "axeLevel" to save.axeLevel.coerceIn(1L, 5L),
         "pickaxeLevel" to save.pickaxeLevel.coerceIn(1L, 5L),
         "rodLevel" to save.rodLevel.coerceIn(1L, 5L),
         "swordLevel" to save.swordLevel.coerceIn(1L, 5L),
-        "inventory" to save.inventory.entries.take(50).associate { it.key to it.value.coerceAtLeast(0L) },
+        "inventory" to save.inventory.entries.take(80).associate { it.key to it.value.coerceAtLeast(0L) },
         "structures" to save.structures.take(10),
-        "farmPlots" to save.farmPlots.take(12).map { it.toMap() },
-        "animals" to save.animals.take(12).map { it.toMap() },
+        "estateUnlocked" to save.estateUnlocked,
+        "pasturePens" to save.pasturePens.take(12).map { it.toMap() },
+        "farmPlots" to save.farmPlots.take(32).map { it.toMap() },
+        "animals" to save.animals.take(24).map { it.toMap() },
         "questProgress" to save.questProgress.entries.take(40).associate { it.key to it.value.coerceAtLeast(0L) },
         "claimedQuests" to save.claimedQuests.take(40),
         "npcAffinity" to save.npcAffinity.entries.take(20).associate { it.key to it.value.coerceAtLeast(0L) },
@@ -947,9 +949,15 @@ class GameRepository(
 
         val rawStructures = (data["structures"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
 
+        val rawEstateUnlocked = data["estateUnlocked"] as? Boolean ?: false
+
+        val parsedPens = (data["pasturePens"] as? List<*>)?.mapNotNull { entry ->
+            (entry as? Map<*, *>)?.let { PlacedPasturePen.fromMap(it) }
+        } ?: emptyList()
+
         val parsedPlots = (data["farmPlots"] as? List<*>)?.mapNotNull { entry ->
             (entry as? Map<*, *>)?.let { FarmPlotState.fromMap(it) }
-        }?.takeIf { it.size == 8 } ?: List(8) { idx -> FarmPlotState(plotIndex = idx) }
+        }?.filter { it.x > 0f && it.y > 0f } ?: emptyList()
 
         val parsedAnimals = (data["animals"] as? List<*>)?.mapNotNull { entry ->
             (entry as? Map<*, *>)?.let { LivestockState.fromMap(it) }
@@ -986,6 +994,8 @@ class GameRepository(
             swordLevel = (data["swordLevel"] as? Number)?.toLong() ?: 1L,
             inventory = rawInv,
             structures = rawStructures,
+            estateUnlocked = rawEstateUnlocked,
+            pasturePens = parsedPens,
             farmPlots = parsedPlots,
             animals = parsedAnimals,
             questProgress = rawQuests,

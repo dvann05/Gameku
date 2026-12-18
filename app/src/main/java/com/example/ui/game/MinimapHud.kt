@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.BossRaidSession
 import com.example.data.CombatCatalog
 import com.example.data.PartyMemberInfo
+import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
 import com.example.game.WorldBounds
 import com.example.ui.theme.CrimsonAlert
@@ -81,6 +82,56 @@ fun MinimapHud(
                     .fillMaxSize()
                     .padding(4.dp)
             ) {
+                if (state.inEstate) {
+                    val sx = size.width / EstateBounds.WIDTH
+                    val sy = size.height / EstateBounds.HEIGHT
+                    drawRoundRect(
+                        color = Color(0xFF47854F),
+                        size = size,
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    // Placed Pasture Pens
+                    for (pen in state.save.pasturePens) {
+                        drawRect(
+                            color = Color(0xFF8BD86A),
+                            topLeft = Offset((pen.x - EstateBounds.PEN_HALF_W) * sx, (pen.y - EstateBounds.PEN_HALF_H) * sy),
+                            size = Size(EstateBounds.PEN_HALF_W * 2f * sx, EstateBounds.PEN_HALF_H * 2f * sy)
+                        )
+                    }
+                    // Placed Farm Plots
+                    for (plot in state.save.farmPlots) {
+                        drawCircle(
+                            color = Color(0xFFA37846),
+                            radius = 2.6f,
+                            center = Offset(plot.x * sx, plot.y * sy)
+                        )
+                    }
+                    // Estate House (Gold square)
+                    drawRect(
+                        color = SovereignGold,
+                        topLeft = Offset(EstateBounds.HOUSE_X * sx - 4f, EstateBounds.HOUSE_Y * sy - 4f),
+                        size = Size(8f, 8f)
+                    )
+                    // Estate Steward NPC (Orange dot)
+                    drawCircle(
+                        color = Color(0xFFFFB74D),
+                        radius = 3.2f,
+                        center = Offset(EstateBounds.NPC_X * sx, EstateBounds.NPC_Y * sy)
+                    )
+                    // South Exit Gate
+                    drawRect(
+                        color = LakeTurquoise,
+                        topLeft = Offset(EstateBounds.EXIT_GATE_X * sx - 8f, EstateBounds.EXIT_GATE_Y * sy - 2f),
+                        size = Size(16f, 4f)
+                    )
+                    // Player Marker
+                    val px = state.playerX * sx
+                    val py = state.playerY * sy
+                    drawCircle(color = Color.White, radius = 4.2f, center = Offset(px, py))
+                    drawCircle(color = SovereignGold, radius = 2.8f, center = Offset(px, py))
+                    return@Canvas
+                }
+
                 val sx = size.width / WorldBounds.WIDTH
                 val sy = size.height / WorldBounds.HEIGHT
 
@@ -102,18 +153,6 @@ fun MinimapHud(
                     color = Color(0xFF6B7785),
                     topLeft = Offset(1460f * sx, 0f),
                     size = Size(720f * sx, 540f * sy)
-                )
-                // Farm (W)
-                drawRect(
-                    color = Color(0xFF8C6B3F),
-                    topLeft = Offset(220f * sx, 480f * sy),
-                    size = Size(540f * sx, 340f * sy)
-                )
-                // Pasture (SW-Valley)
-                drawRect(
-                    color = Color(0xFF6EA350),
-                    topLeft = Offset(220f * sx, 890f * sy),
-                    size = Size(560f * sx, 380f * sy)
                 )
 
                 // Expanded Biome 1: Rimba Goblin (East: x 2180..3600, y 0..1200)

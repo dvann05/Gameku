@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 enum class ItemCategory(val label: String) {
     RESOURCE("Bahan"),
+    ESTATE("Wilayah"),
     SEED("Benih"),
     CROP("Panen"),
     WEAPON("Senjata"),
@@ -52,6 +53,7 @@ data class HouseTierDef(
     val level: Int,
     val name: String,
     val subtitle: String,
+    val requiredPlayerLevel: Int,
     val goldCost: Int,
     val resourceCosts: Map<String, Int>,
     val powerBonus: Int,
@@ -146,7 +148,17 @@ data class NpcDef(
 
 object GameCatalog {
 
+    const val ESTATE_UNLOCK_LEVEL = 10
+    const val ESTATE_UNLOCK_GOLD = 10_000L
+    const val MAX_FARM_PLOTS = 30
+    const val MAX_PASTURE_PENS = 10
+    const val ANIMALS_PER_PEN = 4
+
     val items: List<GameItemDef> = listOf(
+        // Placeable Estate Items (Free Drop anywhere inside Wilayahku!)
+        GameItemDef("farm_plot_item", "Tanah Pertanian", ItemCategory.ESTATE, 100, 250, 0, 5, 0xFF8D6E48, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 petak tanah pertanian!"),
+        GameItemDef("pasture_pen_item", "Kandang Peternakan", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 kandang (muat 4 ternak)!"),
+
         // Resources (Chopping & Mining)
         GameItemDef("wood", "Kayu Pinus", ItemCategory.RESOURCE, 6, null, 0, 1, 0xFFB07846, "Bahan utama membangun rumah & kandang."),
         GameItemDef("hardwood", "Kayu Jati", ItemCategory.RESOURCE, 18, null, 0, 3, 0xFF7D4B28, "Kayu langka untuk vila dan benteng."),
@@ -347,13 +359,32 @@ object GameCatalog {
 
     val animalByType: Map<String, AnimalDef> = animals.associateBy { it.type }
 
+    // 12 Isometric House Levels — Player Level Req: 10 + 2.5 * lv * (lv - 1) -> Lv.1=10, Lv.2=15, Lv.3=25, Lv.4=40, ...
     val houseTiers: List<HouseTierDef> = listOf(
-        HouseTierDef(1, "Tenda Perintis", "Tempat berteduh awal di Lembah Agung", 0, emptyMap(), 100, 0),
-        HouseTierDef(2, "Pondok Kayu", "Rumah kayu hangat dengan atap sirap", 120, mapOf("wood" to 14, "stone" to 6), 320, 0),
-        HouseTierDef(3, "Rumah Batu Hangat", "Kokoh dengan perapian & teras luas", 320, mapOf("wood" to 22, "stone" to 18, "iron_ore" to 6), 720, 0),
-        HouseTierDef(4, "Vila Bangsawan", "Vila dua lantai berlapis kayu jati", 680, mapOf("hardwood" to 14, "stone" to 26, "iron_ore" to 14, "gold_ore" to 5), 1450, 0),
-        HouseTierDef(5, "Benteng Adipati", "Menara batu megah simbol kekuasaan", 1350, mapOf("hardwood" to 24, "stone" to 40, "iron_ore" to 24, "gold_ore" to 12, "crystal" to 4), 2800, 0),
-        HouseTierDef(6, "Istana Agung", "Takhta tertinggi Penguasa Lembah Agung", 2600, mapOf("hardwood" to 36, "stone" to 55, "gold_ore" to 22, "crystal" to 12), 5500, 0)
+        HouseTierDef(1, "Gubuk Perintis", "Rumah awal saat membeli Wilayahku", 10, 0, emptyMap(), 150, 0),
+        HouseTierDef(2, "Pondok Kayu Tua", "Pondok kayu kokoh dengan cerobong asap", 15, 1500, mapOf("wood" to 20, "stone" to 12, "slime_gel" to 6), 400, 0),
+        HouseTierDef(3, "Pondok Jerami Rapi", "Rumah kayu rapi dengan tumpukan kayu bakar", 25, 3200, mapOf("wood" to 35, "stone" to 22, "iron_ore" to 8, "goblin_fang" to 6), 850, 0),
+        HouseTierDef(4, "Rumah Kayu Batu", "Pondasi batu kuat dengan perapian hangat", 40, 6000, mapOf("hardwood" to 16, "stone" to 32, "iron_ore" to 16, "shadow_pelt" to 8), 1500, 0),
+        HouseTierDef(5, "Rumah Genteng Hangat", "Berjendela bunga & beratap genteng merah", 60, 10500, mapOf("hardwood" to 24, "iron_ore" to 24, "gold_ore" to 8, "ancient_bone" to 10), 2400, 0),
+        HouseTierDef(6, "Rumah Balkon Dua Lantai", "Balkon kayu luas dengan lantai dasar batu", 85, 16500, mapOf("hardwood" to 32, "stone" to 45, "gold_ore" to 14, "golem_core" to 8), 3600, 0),
+        HouseTierDef(7, "Vila Atap Biru", "Vila bangsawan megah beratap biru laut", 115, 24000, mapOf("hardwood" to 42, "iron_ore" to 35, "gold_ore" to 22, "crystal" to 6, "golem_core" to 12), 5200, 0),
+        HouseTierDef(8, "Manor Kaca Patri", "Manor batu putih elegan dengan kaca patri", 150, 34000, mapOf("hardwood" to 54, "stone" to 65, "gold_ore" to 30, "crystal" to 12, "dragon_scale" to 8), 7200, 0),
+        HouseTierDef(9, "Puri Teras Megah", "Puri luas beranda kayu khas Tuan Tanah", 190, 48000, mapOf("hardwood" to 68, "iron_ore" to 50, "gold_ore" to 40, "crystal" to 18, "dragon_scale" to 14), 9800, 0),
+        HouseTierDef(10, "Istana Bangsawan Biru", "Istana megah beratap biru berlapis emas", 235, 66000, mapOf("hardwood" to 82, "stone" to 85, "gold_ore" to 52, "crystal" to 26, "dragon_scale" to 20, "boss_relic" to 3), 13200, 0),
+        HouseTierDef(11, "Istana Zamrud Adipati", "Istana zamrud dengan taman bunga kerajaan", 285, 88000, mapOf("hardwood" to 100, "gold_ore" to 68, "crystal" to 36, "golem_core" to 24, "dragon_scale" to 28, "boss_relic" to 6), 17500, 0),
+        HouseTierDef(12, "Istana Maharaja Agung", "Takhta tertinggi dengan kubah kaca emas!", 340, 120000, mapOf("hardwood" to 125, "stone" to 120, "gold_ore" to 90, "crystal" to 50, "dragon_scale" to 40, "boss_relic" to 12), 25000, 0)
+    )
+
+    val estateNpc: NpcDef = NpcDef(
+        id = "estate_steward",
+        name = "Pengurus Nara",
+        role = "Pengurus Wilayahku",
+        worldX = 1290f,
+        worldY = 510f,
+        cloakHex = 0xFFE6A13C,
+        greeting = "Selamat datang di Wilayahku! Di sini kamu bisa membeli Tanah Pertanian, Kandang Peternakan, Hewan Ternak, dan Bibit — lalu bebas menaruhnya di mana saja!",
+        favoriteItemId = "wheat",
+        tip = "Beli Tanah Pertanian atau Kandang, pilih di Tas, lalu tekan A di area rumput kosong Wilayahku!"
     )
 
     val structures: List<StructureDef> = listOf(

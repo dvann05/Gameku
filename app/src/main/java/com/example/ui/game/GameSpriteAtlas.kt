@@ -61,7 +61,31 @@ class GameSpriteAtlas(private val resources: Resources) {
     val rockCrystal: ImageBitmap = load(R.drawable.spr_rock_crystal)
     val rockCrystalCyan: ImageBitmap = load(R.drawable.spr_rock_crystal_cyan)
 
-    // Player Houses (Tiers 1-6)
+    private val houseCache = HashMap<Int, ImageBitmap>(12)
+
+    fun getHouseBitmap(level: Int): ImageBitmap {
+        val lv = level.coerceIn(1, 12)
+        houseCache[lv]?.let { return it }
+        val resId = when (lv) {
+            1 -> R.drawable.spr_house_lv1
+            2 -> R.drawable.spr_house_lv2
+            3 -> R.drawable.spr_house_lv3
+            4 -> R.drawable.spr_house_lv4
+            5 -> R.drawable.spr_house_lv5
+            6 -> R.drawable.spr_house_lv6
+            7 -> R.drawable.spr_house_lv7
+            8 -> R.drawable.spr_house_lv8
+            9 -> R.drawable.spr_house_lv9
+            10 -> R.drawable.spr_house_lv10
+            11 -> R.drawable.spr_house_lv11
+            else -> R.drawable.spr_house_lv12
+        }
+        val bmp = load(resId)
+        houseCache[lv] = bmp
+        return bmp
+    }
+
+    // Player Houses (Legacy fallback)
     val houseTent: ImageBitmap = load(R.drawable.spr_house_tent)
     val houseCottage: ImageBitmap = load(R.drawable.spr_house_cottage)
     val houseVilla: ImageBitmap = load(R.drawable.spr_house_villa)

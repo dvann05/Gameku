@@ -57,6 +57,22 @@ object WorldBounds {
     const val RAID_ALTAR_Y = 1820f
 }
 
+object EstateBounds {
+    const val WIDTH = 2200f
+    const val HEIGHT = 1600f
+    const val HOUSE_X = 1100f
+    const val HOUSE_Y = 390f
+    const val NPC_X = 1290f
+    const val NPC_Y = 510f
+    const val EXIT_GATE_X = 1100f
+    const val EXIT_GATE_Y = 1485f
+    const val SPAWN_X = 1100f
+    const val SPAWN_Y = 1350f
+    const val PEN_HALF_W = 125f
+    const val PEN_HALF_H = 88f
+    const val PLOT_HALF_SIZE = 44f
+}
+
 enum class ResourceNodeKind {
     PINE_TREE,
     OAK_TREE,
@@ -239,6 +255,42 @@ sealed interface NearbyTarget {
         override val actionVerb = "Bangun"
     }
 
+    data class EstateGate(val unlocked: Boolean, override val worldX: Float = WorldBounds.HOUSE_X, override val worldY: Float = WorldBounds.HOUSE_Y + 60f) : NearbyTarget {
+        override val label = if (unlocked) "Gerbang Wilayahku" else "Beli Wilayahku (Lv.10)"
+        override val actionVerb = if (unlocked) "Masuk" else "Beli"
+    }
+
+    data class EstateExitGate(override val worldX: Float = EstateBounds.EXIT_GATE_X, override val worldY: Float = EstateBounds.EXIT_GATE_Y) : NearbyTarget {
+        override val label = "Keluar ke Lembah Agung"
+        override val actionVerb = "Keluar"
+    }
+
+    data class EstateHouse(val currentLevel: Int, override val worldX: Float = EstateBounds.HOUSE_X, override val worldY: Float = EstateBounds.HOUSE_Y + 60f) : NearbyTarget {
+        override val label = "Rumah Lv.$currentLevel"
+        override val actionVerb = "Upgrade"
+    }
+
+    data class EstateSteward(val npc: NpcDef = GameCatalog.estateNpc) : NearbyTarget {
+        override val label = npc.name
+        override val actionVerb = "Toko Wilayah"
+        override val worldX = npc.worldX
+        override val worldY = npc.worldY
+    }
+
+    data class PlaceEstateItem(
+        val itemId: String,
+        val canPlace: Boolean,
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = when {
+            !canPlace -> "Area Terhalang!"
+            itemId == "pasture_pen_item" -> "Taruh Kandang"
+            else -> "Taruh Tanah"
+        }
+        override val actionVerb = if (itemId == "pasture_pen_item") "Taruh Kandang" else "Taruh Tanah"
+    }
+
     data class Villager(val npc: NpcDef) : NearbyTarget {
         override val label = npc.name
         override val actionVerb = "Bicara"
@@ -417,10 +469,9 @@ object WorldLayout {
         x >= 1900f && y >= 1200f -> "Kawah Naga (Raid Bos)"
         x < 760f && y < 480f -> "Hutan Rimba"
         x >= 1400f && y < 560f -> "Tambang Kristal"
-        x < 760f && y in 480f..840f -> "Lahan Pertanian"
-        x < 820f && y > 840f -> "Padang Peternakan"
+        x < 820f && y in 480f..1350f -> "Padang Barat"
         x > 1470f && y > 820f -> "Danau & Dermaga"
-        x in 760f..1400f && y < 560f -> "Kawasan Rumahmu"
+        x in 760f..1400f && y < 560f -> "Gerbang Wilayahku"
         else -> "Alun-Alun Desa"
     }
 
@@ -459,10 +510,8 @@ object WorldLayout {
     ): Boolean {
         if (isBlockedByLake(x, y)) return true
 
-        // 1. Player House & Pasture Barn / Trough
+        // 1. Estate Gate Building (Main World Entrance to Wilayahku)
         if (hitBox(x, y, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y - 12f, 62f, WorldBounds.HOUSE_Y + 52f)) return true
-        if (hitBox(x, y, 310f, 982f, 56f, 1038f)) return true
-        if (hitBox(x, y, 495f, 952f, 34f, 982f)) return true
 
         // 2. Expanded Village Plaza Kiosks & Landmarks
         if (hitBox(x, y, WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y - 22f, 54f, WorldBounds.WEAPON_STALL_Y + 32f)) return true
@@ -499,6 +548,62 @@ object WorldLayout {
         }
 
         return false
+    }
+
+    fun isBlockedInEstate(x: Float, y: Float): Boolean {
+        // Player House solid base inside Wilayahku
+        if (hitBox(x, y, EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y - 20f, 92f, EstateBounds.HOUSE_Y + 54f)) return true
+        return false
+    }
+
+    fun canPlaceFarmPlot(
+        tx: Float,
+        ty: Float,
+        plots: List<com.example.data.FarmPlotState>,
+        pens: List<com.example.data.PlacedPasturePen>
+    ): Boolean {
+        if (tx < 120f || tx > EstateBounds.WIDTH - 120f || ty < 140f || ty > EstateBounds.HEIGHT - 190f) return false
+        // Keep clear of House courtyard, Steward NPC, and Exit Gate
+        if (tx in 910f..1290f && ty in 210f..565f) return false
+        if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 90f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 130f) return false
+        // Prevent overlap with existing farm plots
+        for (p in plots) {
+            if (kotlin.math.abs(tx - p.x) < 76f && kotlin.math.abs(ty - p.y) < 76f) return false
+        }
+        // Prevent overlap with existing pasture pens
+        for (pen in pens) {
+            if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W + 46f &&
+                kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H + 46f
+            ) return false
+        }
+        return true
+    }
+
+    fun canPlacePasturePen(
+        tx: Float,
+        ty: Float,
+        plots: List<com.example.data.FarmPlotState>,
+        pens: List<com.example.data.PlacedPasturePen>
+    ): Boolean {
+        if (tx < 185f || tx > EstateBounds.WIDTH - 185f || ty < 180f || ty > EstateBounds.HEIGHT - 230f) return false
+        // Keep clear of House courtyard, Steward NPC, and Exit Gate
+        if (tx in 820f..1380f && ty in 160f..615f) return false
+        if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 165f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 190f) return false
+        // Prevent overlap with existing farm plots
+        for (p in plots) {
+            if (kotlin.math.abs(tx - p.x) < EstateBounds.PEN_HALF_W + 46f &&
+                kotlin.math.abs(ty - p.y) < EstateBounds.PEN_HALF_H + 46f
+            ) return false
+        }
+        // Prevent overlap with existing pasture pens
+        for (pen in pens) {
+            if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W * 2f + 20f &&
+                kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H * 2f + 20f
+            ) return false
+        }
+        return true
     }
 
     fun distance(x1: Float, y1: Float, x2: Float, y2: Float): Float = hypot(x2 - x1, y2 - y1)
