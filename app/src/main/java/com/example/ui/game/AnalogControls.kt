@@ -200,6 +200,7 @@ fun ActionButtonsCluster(
     fishing: FishingMinigameState,
     selectedSeedId: String,
     seedCount: Int,
+    heldItemId: String?,
     sprinting: Boolean,
     inCombatZone: Boolean,
     skillCooldown: Float,
@@ -208,6 +209,7 @@ fun ActionButtonsCluster(
     onSprintChanged: (Boolean) -> Unit,
     onCycleSeed: () -> Unit,
     onQuickEat: () -> Unit,
+    onClearHeldItem: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isCombatTarget = nearbyTarget is NearbyTarget.Monster || nearbyTarget is NearbyTarget.RaidBoss
@@ -273,6 +275,41 @@ fun ActionButtonsCluster(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Big Red "X" Cancel-Hold button right next to Action controls when carrying a seed/item!
+            AnimatedVisibility(
+                visible = heldItemId != null && !fishing.active,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    onClick = onClearHeldItem,
+                    shape = CircleShape,
+                    color = Color(0xFFD93838).copy(alpha = 0.94f),
+                    border = BorderStroke(2.2.dp, Color(0xFFFFD5D5)),
+                    modifier = Modifier
+                        .size(66.dp)
+                        .testTag("btn_cancel_held_item")
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Simpan Barang",
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Text(
+                            text = "Simpan",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
             // Left sub-column: X (Seed) & B (Sprint hold)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

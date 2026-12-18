@@ -1350,6 +1350,13 @@ class GameViewModel(
         }
     }
 
+    fun clearHeldItem() {
+        if (_uiState.value.heldItemId == null) return
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+        _uiState.update { it.copy(heldItemId = null) }
+        showBanner("Barang disimpan kembali ke tas.")
+    }
+
     fun discardItem(itemId: String, qty: Int = 1) {
         val state = _uiState.value
         val def = GameCatalog.itemById[itemId] ?: return

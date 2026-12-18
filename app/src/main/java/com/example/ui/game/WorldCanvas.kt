@@ -993,28 +993,30 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
             targetHeight = 32f
         )
     } else if (eqWeaponBmp != null) {
-        // Equipped Sword visibly changes the weapon in the Hero's hand & swings during attacks!
+        // Equipped Sword sits directly in the bare-handed Hero's grip (old weapon 100% gone!)
         val slashAngle = if (swingActive && (state.heroAction == HeroActionKind.SWORD || state.heroAction == HeroActionKind.SKILL)) {
-            if (facingLeft) -110f + swingProgress * 155f else 110f - swingProgress * 155f
+            if (facingLeft) -115f + swingProgress * 165f else 115f - swingProgress * 165f
         } else {
             when {
-                facingLeft -> -32f
-                facingUp -> 18f
-                else -> 28f
+                facingLeft -> -22f
+                facingUp -> 24f
+                facingDown -> -18f
+                else -> 22f
             }
         }
         val weapX = when {
-            facingLeft -> cx - 28f
-            facingUp -> cx + 24f
-            else -> cx + 28f
+            facingLeft -> cx - 22f
+            facingUp -> cx + 22f
+            facingDown -> cx - 22f
+            else -> cx + 22f
         }
-        val weapY = cy + 8f
+        val weapY = cy + 6f
         drawSprite(
             bitmap = eqWeaponBmp,
             cx = weapX,
             bottomY = weapY,
-            targetHeight = if (swingActive) 62f else 54f,
-            flipX = facingLeft,
+            targetHeight = if (swingActive) 64f else 54f,
+            flipX = facingLeft || facingDown,
             rotationDegrees = slashAngle
         )
     }

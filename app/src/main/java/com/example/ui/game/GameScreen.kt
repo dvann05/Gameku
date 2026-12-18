@@ -590,6 +590,7 @@ fun GameScreen(
                     fishing = state.fishing,
                     selectedSeedId = state.selectedSeedId,
                     seedCount = state.save.countOf(state.selectedSeedId),
+                    heldItemId = state.heldItemId,
                     sprinting = state.sprinting,
                     inCombatZone = state.inCombatZone,
                     skillCooldown = state.skillCooldown,
@@ -598,6 +599,7 @@ fun GameScreen(
                     onSprintChanged = viewModel::setSprinting,
                     onCycleSeed = viewModel::cycleSelectedSeed,
                     onQuickEat = viewModel::quickEatBestFood,
+                    onClearHeldItem = viewModel::clearHeldItem,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 6.dp, bottom = 4.dp)
