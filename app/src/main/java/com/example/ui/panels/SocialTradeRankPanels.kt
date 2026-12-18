@@ -75,6 +75,7 @@ import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.DeepForestBg
 import com.example.ui.theme.ForestBorder
 import com.example.ui.theme.ForestCardSurface
+import com.example.ui.theme.ForestPanelSurface
 import com.example.ui.theme.LakeTurquoise
 import com.example.ui.theme.MeadowEmerald
 import com.example.ui.theme.MutedSageText
