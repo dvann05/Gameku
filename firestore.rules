@@ -203,9 +203,11 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'displayName', 'gold', 'xp', 'level', 'energy',
                          'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel', 'swordLevel',
-                         'inventory', 'structures', 'farmPlots', 'animals',
+                         'inventory', 'structures', 'estateUnlocked', 'pasturePens', 'farmPlots', 'animals',
                          'questProgress', 'claimedQuests', 'npcAffinity',
-                         'appearance', 'ownedCosmetics', 'updatedAt'
+                         'appearance', 'ownedCosmetics',
+                         'statPoints', 'statStr', 'statInt', 'statVit', 'statAgi', 'statLuk',
+                         'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(saveId);
