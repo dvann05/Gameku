@@ -351,7 +351,7 @@ object GameCatalog {
     val cropBySeedId: Map<String, CropDef> = crops.associateBy { it.seedId }
 
     val animals: List<AnimalDef> = listOf(
-        AnimalDef("chicken", "Ayam Kampung", 120, "egg", 90L, 45, 18, 0xFFF7E5C8),
+        AnimalDef("chicken", "Ayam Kampung", 120, "egg", 180L, 45, 18, 0xFFF7E5C8),
         AnimalDef("sheep", "Domba Lembah", 240, "wool", 150L, 95, 32, 0xFFE8EEF2),
         AnimalDef("golden_stag", "Rusa Emas", 880, "golden_horn", 360L, 380, 95, 0xFFF5C842)
     )

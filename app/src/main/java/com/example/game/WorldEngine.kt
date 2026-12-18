@@ -552,9 +552,38 @@ object WorldLayout {
         return false
     }
 
-    fun isBlockedInEstate(x: Float, y: Float): Boolean {
+    fun isBlockedInEstate(
+        x: Float,
+        y: Float,
+        pens: List<com.example.data.PlacedPasturePen> = emptyList()
+    ): Boolean {
         // Player House solid base inside Wilayahku
         if (hitBox(x, y, EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y - 20f, 92f, EstateBounds.HOUSE_Y + 54f)) return true
+
+        // Solid Chicken Coops & Wooden Fences for each placed Pasture Pen (Gate at bottom-center stays open; animals stay passable)
+        for (pen in pens) {
+            val left = pen.x - EstateBounds.PEN_HALF_W
+            val right = pen.x + EstateBounds.PEN_HALF_W
+            val top = pen.y - EstateBounds.PEN_HALF_H
+            val bottom = pen.y + EstateBounds.PEN_HALF_H
+
+            // Chicken Coop building solid footprint
+            val bx = pen.x - 105f
+            val by = pen.y - 24f
+            if (hitBox(x, y, bx, by - 62f, 64f, by + 6f)) return true
+
+            // Back fence (top edge)
+            if (hitBox(x, y, pen.x, top - 8f, EstateBounds.PEN_HALF_W + 4f, top + 16f)) return true
+            // Left fence
+            if (hitBox(x, y, left + 8f, top, 14f, bottom)) return true
+            // Right fence
+            if (hitBox(x, y, right - 8f, top, 14f, bottom)) return true
+            // Front fence (left & right of the open center gate: pen.x - 42..pen.x + 42)
+            val gateHalfW = 42f
+            val sideW = (EstateBounds.PEN_HALF_W - gateHalfW) / 2f
+            if (hitBox(x, y, left + sideW, bottom - 10f, sideW + 2f, bottom + 12f)) return true
+            if (hitBox(x, y, right - sideW, bottom - 10f, sideW + 2f, bottom + 12f)) return true
+        }
         return false
     }
 

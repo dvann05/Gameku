@@ -671,13 +671,14 @@ class GameViewModel(
                         if (state.inEstate) {
                             val nextX = (px + ax * speed * dt).coerceIn(75f, EstateBounds.WIDTH - 75f)
                             val nextY = (py + ay * speed * dt).coerceIn(95f, EstateBounds.HEIGHT - 75f)
-                            val currentlyStuck = WorldLayout.isBlockedInEstate(px, py)
-                            if (currentlyStuck || !WorldLayout.isBlockedInEstate(nextX, nextY)) {
+                            val pens = state.save.pasturePens
+                            val currentlyStuck = WorldLayout.isBlockedInEstate(px, py, pens)
+                            if (currentlyStuck || !WorldLayout.isBlockedInEstate(nextX, nextY, pens)) {
                                 px = nextX
                                 py = nextY
-                            } else if (!WorldLayout.isBlockedInEstate(nextX, py)) {
+                            } else if (!WorldLayout.isBlockedInEstate(nextX, py, pens)) {
                                 px = nextX
-                            } else if (!WorldLayout.isBlockedInEstate(px, nextY)) {
+                            } else if (!WorldLayout.isBlockedInEstate(px, nextY, pens)) {
                                 py = nextY
                             }
                         } else {
@@ -1159,6 +1160,10 @@ class GameViewModel(
     fun performSpecialSkill() {
         val state = _uiState.value
         if (state.loading || state.activePanel != ActivePanel.NONE) return
+        if (state.inEstate) {
+            showBanner("Wilayahku adalah zona damai — hewan ternak tidak bisa diserang!")
+            return
+        }
         if (state.skillCooldown > 0f) {
             showBanner("Jurus Aether sedang mengisi ulang (${state.skillCooldown.toInt() + 1} dtk)!")
             return
@@ -1548,7 +1553,6 @@ class GameViewModel(
             _uiState.update {
                 it.copy(
                     save = updated,
-                    swingTimer = 0.24f,
                     heroAction = HeroActionKind.NONE,
                     popups = it.popups + createPopup("+1 $prodName", pos.x, pos.y - 34f, def.colorHex)
                 )
