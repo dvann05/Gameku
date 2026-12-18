@@ -1,5 +1,6 @@
 package com.example.game
 
+import com.example.data.GameCatalog
 import com.example.data.MonsterSpecies
 import com.example.data.NpcDef
 import kotlin.math.hypot
@@ -378,6 +379,71 @@ object WorldLayout {
         val dx = (x - WorldBounds.LAKE_CENTER_X) / WorldBounds.LAKE_RADIUS_X
         val dy = (y - WorldBounds.LAKE_CENTER_Y) / WorldBounds.LAKE_RADIUS_Y
         return (dx * dx + dy * dy) < 0.88f
+    }
+
+    private fun hitBox(x: Float, y: Float, cx: Float, minY: Float, halfW: Float, maxY: Float): Boolean =
+        x >= cx - halfW && x <= cx + halfW && y >= minY && y <= maxY
+
+    private fun hitCircle(x: Float, y: Float, cx: Float, cy: Float, r: Float): Boolean {
+        val dx = x - cx
+        val dy = y - cy
+        return (dx * dx + dy * dy) < (r * r)
+    }
+
+    /**
+     * Zero-allocation solid collision check for Lake, Buildings, Kiosks, Landmarks,
+     * Built Estate Structures, and Non-Depleted Trees/Rocks.
+     * Colliders are tightly fitted to grounded bases so Y-depth sorting behind roofs/canopies
+     * still feels natural and all interaction targets remain easily reachable!
+     */
+    fun isBlockedByWorld(
+        x: Float,
+        y: Float,
+        nodes: List<ResourceNode>,
+        builtStructures: List<String>
+    ): Boolean {
+        if (isBlockedByLake(x, y)) return true
+
+        // 1. Player House & Pasture Barn / Trough
+        if (hitBox(x, y, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y - 12f, 62f, WorldBounds.HOUSE_Y + 52f)) return true
+        if (hitBox(x, y, 310f, 982f, 56f, 1038f)) return true
+        if (hitBox(x, y, 495f, 952f, 34f, 982f)) return true
+
+        // 2. Expanded Village Plaza Kiosks & Landmarks
+        if (hitBox(x, y, WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y - 22f, 54f, WorldBounds.WEAPON_STALL_Y + 32f)) return true
+        if (hitBox(x, y, WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y - 22f, 54f, WorldBounds.SEED_STALL_Y + 32f)) return true
+        if (hitBox(x, y, WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y - 22f, 54f, WorldBounds.MAGIC_STALL_Y + 32f)) return true
+        if (hitBox(x, y, WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y - 22f, 54f, WorldBounds.TRADE_BOARD_Y + 32f)) return true
+        if (hitBox(x, y, WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y - 10f, 38f, WorldBounds.QUEST_BOARD_Y + 26f)) return true
+        if (hitBox(x, y, WorldBounds.RANK_MONUMENT_X, WorldBounds.RANK_MONUMENT_Y - 16f, 38f, WorldBounds.RANK_MONUMENT_Y + 28f)) return true
+        if (hitCircle(x, y, 1240f, 822f, 36f)) return true // Village Stone Well
+        if (hitBox(x, y, 975f, 1038f, 54f, 1078f)) return true // Caravan Wagon
+        if (hitBox(x, y, 1375f, 1054f, 34f, 1086f)) return true // Produce Crates
+
+        // 3. Crystal Quarry Mine Entrance & Crate + Raid Candi Altar
+        if (hitBox(x, y, 1760f, 122f, 64f, 182f)) return true
+        if (hitBox(x, y, 1655f, 200f, 26f, 228f)) return true
+        if (hitBox(x, y, WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y - 22f, 52f, WorldBounds.RAID_ALTAR_Y + 26f)) return true
+
+        // 4. Built Estate Structures (only solid once built!)
+        if (builtStructures.isNotEmpty()) {
+            for (i in GameCatalog.structures.indices) {
+                val st = GameCatalog.structures[i]
+                if (builtStructures.contains(st.id)) {
+                    if (hitBox(x, y, st.worldX, st.worldY - 14f, 44f, st.worldY + 30f)) return true
+                }
+            }
+        }
+
+        // 5. Non-depleted Resource Nodes (Trees & Ore Rocks — walkable once chopped/mined!)
+        for (i in nodes.indices) {
+            val n = nodes[i]
+            if (n.isDepleted) continue
+            val r = if (n.isTree) 25f else 28f
+            if (hitCircle(x, y, n.x, n.y + 8f, r)) return true
+        }
+
+        return false
     }
 
     fun distance(x1: Float, y1: Float, x2: Float, y2: Float): Float = hypot(x2 - x1, y2 - y1)

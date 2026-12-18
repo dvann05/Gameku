@@ -413,12 +413,14 @@ class GameViewModel(
                         val speed = if (state.sprinting) 325f else 220f
                         val nextX = (px + ax * speed * dt).coerceIn(70f, WorldBounds.WIDTH - 70f)
                         val nextY = (py + ay * speed * dt).coerceIn(90f, WorldBounds.HEIGHT - 70f)
-                        if (!WorldLayout.isBlockedByLake(nextX, nextY)) {
+                        val builtStructs = state.save.structures
+                        val currentlyStuck = WorldLayout.isBlockedByWorld(px, py, state.nodes, builtStructs)
+                        if (currentlyStuck || !WorldLayout.isBlockedByWorld(nextX, nextY, state.nodes, builtStructs)) {
                             px = nextX
                             py = nextY
-                        } else if (!WorldLayout.isBlockedByLake(nextX, py)) {
+                        } else if (!WorldLayout.isBlockedByWorld(nextX, py, state.nodes, builtStructs)) {
                             px = nextX
-                        } else if (!WorldLayout.isBlockedByLake(px, nextY)) {
+                        } else if (!WorldLayout.isBlockedByWorld(px, nextY, state.nodes, builtStructs)) {
                             py = nextY
                         }
                         fx = ax / mag
@@ -474,15 +476,25 @@ class GameViewModel(
                         updatedSave = updatedSave.copy(farmPlots = newPlots)
                     }
 
-                    // Resource node respawn & shake decay
-                    val updatedNodes = state.nodes.map { node ->
-                        val nextShake = max(0f, node.shakeTimer - dt)
-                        if (node.isDepleted && node.respawnAtMs > 0L && nowMs >= node.respawnAtMs) {
-                            node.copy(hp = node.maxHp, respawnAtMs = 0L, shakeTimer = 0f)
-                        } else if (nextShake != node.shakeTimer) {
-                            node.copy(shakeTimer = nextShake)
-                        } else node
+                    // Resource node respawn & shake decay (skip allocation when idle!)
+                    var nodesDirty = false
+                    for (i in state.nodes.indices) {
+                        val n = state.nodes[i]
+                        if (n.shakeTimer > 0f || (n.isDepleted && n.respawnAtMs > 0L && nowMs >= n.respawnAtMs)) {
+                            nodesDirty = true
+                            break
+                        }
                     }
+                    val updatedNodes = if (nodesDirty) {
+                        state.nodes.map { node ->
+                            val nextShake = max(0f, node.shakeTimer - dt)
+                            if (node.isDepleted && node.respawnAtMs > 0L && nowMs >= node.respawnAtMs) {
+                                node.copy(hp = node.maxHp, respawnAtMs = 0L, shakeTimer = 0f)
+                            } else if (nextShake != node.shakeTimer) {
+                                node.copy(shakeTimer = nextShake)
+                            } else node
+                        }
+                    } else state.nodes
 
                     // Monster AI: patrol, aggro chase, windup attack & respawn
                     val updatedMonsters = state.monsters.map { m ->
