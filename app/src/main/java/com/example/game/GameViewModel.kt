@@ -8,6 +8,7 @@ import com.example.data.CombatCatalog
 import com.example.data.FarmPlotState
 import com.example.data.GameCatalog
 import com.example.data.GameRepository
+import com.example.data.ItemCategory
 import com.example.data.LivestockState
 import com.example.data.NpcDef
 import com.example.data.PartyGroup
@@ -1295,8 +1296,10 @@ class GameViewModel(
             return
         }
         val updated = save.copy(gold = save.gold - total).addItem(itemId, qty).withRecomputedPower()
-        _uiState.update { it.copy(save = updated) }
-        showBanner("Membeli $qty ${def.name}.")
+        val nextSeed = if (def.category == ItemCategory.SEED) itemId else _uiState.value.selectedSeedId
+        emitSfx(SfxType.COIN, volume = 0.72f)
+        _uiState.update { it.copy(save = updated, selectedSeedId = nextSeed) }
+        showBanner("Membeli $qty ${def.name} (Stok Toko: ∞).")
         saveImmediately()
     }
 

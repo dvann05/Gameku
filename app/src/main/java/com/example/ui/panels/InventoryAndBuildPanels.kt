@@ -2,8 +2,12 @@ package com.example.ui.panels
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.data.ItemCategory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -270,26 +274,36 @@ fun InventoryPanel(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
+                                            val iconRes = itemIconRes(item.id)
                                             Box(
                                                 modifier = Modifier
-                                                    .size(34.dp)
-                                                    .background(item.color.copy(alpha = 0.25f), CircleShape),
+                                                    .size(44.dp)
+                                                    .background(item.color.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(
-                                                    text = "$qty",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = item.color
-                                                )
+                                                if (iconRes != null) {
+                                                    Image(
+                                                        painter = painterResource(id = iconRes),
+                                                        contentDescription = item.name,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(36.dp)
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = "$qty",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = item.color
+                                                    )
+                                                }
                                             }
                                             Column {
                                                 Text(
-                                                    text = "${item.name} (${item.category.label})",
+                                                    text = "${item.name} ×$qty",
                                                     style = MaterialTheme.typography.titleSmall,
                                                     color = ParchmentText
                                                 )
                                                 Text(
-                                                    text = item.description,
+                                                    text = "${item.category.label} • ${item.description}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MutedSageText
                                                 )
@@ -375,90 +389,171 @@ fun InventoryPanel(
                     }
                 }
                 else -> {
-                    val shopItems = GameCatalog.items.filter { it.buyPrice != null }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            Text("Benih & Perbekalan", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                    var shopSubTab by remember { mutableIntStateOf(0) }
+                    val seedItems = remember { GameCatalog.items.filter { it.category == ItemCategory.SEED && it.buyPrice != null } }
+                    val weaponItems = remember { GameCatalog.items.filter { it.category == ItemCategory.WEAPON && it.buyPrice != null } }
+                    val supplyItems = remember {
+                        GameCatalog.items.filter {
+                            it.buyPrice != null && it.category != ItemCategory.SEED && it.category != ItemCategory.WEAPON
                         }
-                        items(shopItems, key = { it.id }) { item ->
-                            val price = item.buyPrice ?: 0
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = ForestCardSurface,
-                                border = BorderStroke(1.dp, ForestBorder)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                    }
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        PanelTabRow(
+                            tabs = listOf("Benih ∞ (${seedItems.size})", "Senjata ∞ (${weaponItems.size})", "Umum & Ternak"),
+                            selectedIndex = shopSubTab,
+                            onSelect = { shopSubTab = it }
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val displayItems = when (shopSubTab) {
+                            0 -> seedItems
+                            1 -> weaponItems
+                            else -> supplyItems
+                        }
+
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp)
+                        ) {
+                            item {
+                                Text(
+                                    text = when (shopSubTab) {
+                                        0 -> "Pasar Benih Sayuran & Buah (Stok Toko: ∞ Unlimited)"
+                                        1 -> "Gudang Senjata & Pedang Legendaris (Stok Toko: ∞ Unlimited)"
+                                        else -> "Perbekalan Petualang (Stok Toko: ∞ Unlimited)"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = SovereignGold
+                                )
+                            }
+                            items(displayItems, key = { it.id }) { item ->
+                                val price = item.buyPrice ?: 0
+                                val iconRes = itemIconRes(item.id)
+                                val ownedCount = save.countOf(item.id)
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = ForestCardSurface,
+                                    border = BorderStroke(1.dp, if (shopSubTab == 1) SovereignGold.copy(alpha = 0.45f) else ForestBorder)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("${item.name} (Stok: ${save.countOf(item.id)})", style = MaterialTheme.typography.titleSmall, color = ParchmentText)
-                                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Button(
-                                            onClick = { onBuyItem(item.id, 1) },
-                                            enabled = save.gold >= price,
-                                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                            modifier = Modifier.height(48.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Text("1x (${price}G)")
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(46.dp)
+                                                    .background(item.color.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (iconRes != null) {
+                                                    Image(
+                                                        painter = painterResource(id = iconRes),
+                                                        contentDescription = item.name,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(38.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = "${item.name}  •  Di Tas: $ownedCount",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = ParchmentText
+                                                )
+                                                Text(
+                                                    text = item.description,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MutedSageText
+                                                )
+                                            }
                                         }
-                                        OutlinedButton(
-                                            onClick = { onBuyItem(item.id, 5) },
-                                            enabled = save.gold >= price * 5,
-                                            border = BorderStroke(1.dp, SovereignGold),
-                                            modifier = Modifier.height(48.dp)
-                                        ) {
-                                            Text("5x", color = SovereignGold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Button(
+                                                onClick = { onBuyItem(item.id, 1) },
+                                                enabled = save.gold >= price,
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(44.dp)
+                                            ) {
+                                                Text("1x (${price}G)")
+                                            }
+                                            if (shopSubTab == 0) {
+                                                OutlinedButton(
+                                                    onClick = { onBuyItem(item.id, 10) },
+                                                    enabled = save.gold >= price * 10,
+                                                    border = BorderStroke(1.dp, SovereignGold),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(44.dp)
+                                                ) {
+                                                    Text("10x", color = SovereignGold)
+                                                }
+                                            } else {
+                                                OutlinedButton(
+                                                    onClick = { onBuyItem(item.id, 5) },
+                                                    enabled = save.gold >= price * 5,
+                                                    border = BorderStroke(1.dp, SovereignGold),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(44.dp)
+                                                ) {
+                                                    Text("5x", color = SovereignGold)
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        item {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("Ternak Padang (${save.animals.size}/8)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
-                        }
-                        items(GameCatalog.animals, key = { it.type }) { anim ->
-                            val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = ForestCardSurface,
-                                border = BorderStroke(1.dp, ForestBorder)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
+                            if (shopSubTab == 2) {
+                                item {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("Ternak Padang (${save.animals.size}/8)", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
+                                }
+                                items(GameCatalog.animals, key = { it.type }) { anim ->
+                                    val prod = GameCatalog.itemById[anim.productItemId]?.name ?: anim.productItemId
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = ForestCardSurface,
+                                        border = BorderStroke(1.dp, ForestBorder)
                                     ) {
-                                        Icon(Icons.Filled.Pets, contentDescription = null, tint = Color(anim.colorHex))
-                                        Column {
-                                            Text(anim.name, style = MaterialTheme.typography.titleSmall, color = ParchmentText)
-                                            Text(
-                                                "Hasil: $prod tiap ${anim.produceSeconds} dtk • +${anim.powerBonus} Kekuasaan",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MutedSageText
-                                            )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Filled.Pets, contentDescription = null, tint = Color(anim.colorHex))
+                                                Column {
+                                                    Text(anim.name, style = MaterialTheme.typography.titleSmall, color = ParchmentText)
+                                                    Text(
+                                                        "Hasil: $prod tiap ${anim.produceSeconds} dtk • +${anim.powerBonus} Kekuasaan",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MutedSageText
+                                                    )
+                                                }
+                                            }
+                                            Button(
+                                                onClick = { onBuyAnimal(anim.type) },
+                                                enabled = save.gold >= anim.buyPrice && save.animals.size < 8,
+                                                colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                                modifier = Modifier.height(48.dp)
+                                            ) {
+                                                Text("${anim.buyPrice}G")
+                                            }
                                         }
-                                    }
-                                    Button(
-                                        onClick = { onBuyAnimal(anim.type) },
-                                        enabled = save.gold >= anim.buyPrice && save.animals.size < 8,
-                                        colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
-                                        modifier = Modifier.height(48.dp)
-                                    ) {
-                                        Text("${anim.buyPrice}G")
                                     }
                                 }
                             }

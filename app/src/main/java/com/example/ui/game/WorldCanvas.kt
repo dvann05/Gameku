@@ -487,14 +487,38 @@ private fun addWorldDecorProps(
         drawSprite(atlas.mineCrate, cx = 1655f, bottomY = 228f, targetHeight = 64f)
     })
 
-    // 2. Village Plaza Stone Well & Barrels
+    // 2. Village Plaza Specialty Market Stalls, Caravan Wagon, Quest Board & Stone Well
     depthQueue.add(682f to {
         drawGroundedShadow(1180f, 676f, 68f, 24f, alpha = 0.42f)
         drawSprite(atlas.propWell, cx = 1180f, bottomY = 682f, targetHeight = 86f)
     })
+    depthQueue.add(715f to {
+        drawBuildingFoundation(1315f, 700f, width = 120f, height = 40f)
+        drawSprite(atlas.stallWeapon, cx = 1315f, bottomY = 715f, targetHeight = 122f)
+    })
+    depthQueue.add(715f to {
+        drawBuildingFoundation(1475f, 700f, width = 120f, height = 40f)
+        drawSprite(atlas.stallMagic, cx = 1475f, bottomY = 715f, targetHeight = 122f)
+    })
+    depthQueue.add(898f to {
+        drawBuildingFoundation(1265f, 884f, width = 120f, height = 40f)
+        drawSprite(atlas.stallProduce, cx = 1265f, bottomY = 898f, targetHeight = 120f)
+    })
+    depthQueue.add(915f to {
+        drawGroundedShadow(1460f, 906f, 118f, 36f, alpha = 0.42f)
+        drawSprite(atlas.propWagon, cx = 1460f, bottomY = 915f, targetHeight = 104f)
+    })
+    depthQueue.add(660f to {
+        drawGroundedShadow(1055f, 654f, 68f, 22f, alpha = 0.38f)
+        drawSprite(atlas.propNoticeBoard, cx = 1055f, bottomY = 660f, targetHeight = 92f)
+    })
+    depthQueue.add(868f to {
+        drawGroundedShadow(1165f, 862f, 72f, 24f, alpha = 0.38f)
+        drawSprite(atlas.propProduceCrates, cx = 1165f, bottomY = 868f, targetHeight = 68f)
+    })
     depthQueue.add(858f to {
-        drawGroundedShadow(1455f, 852f, 64f, 22f, alpha = 0.40f)
-        drawSprite(atlas.propBarrels, cx = 1455f, bottomY = 858f, targetHeight = 62f)
+        drawGroundedShadow(1545f, 852f, 64f, 22f, alpha = 0.40f)
+        drawSprite(atlas.propBarrels, cx = 1545f, bottomY = 858f, targetHeight = 62f)
     })
 
     // 3. Pasture Water Trough
@@ -841,21 +865,7 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         }
     }
 
-    val idleBreathe = sin(state.worldTime * 3.0f)
-    val isWalking = state.moving && !swingActive && !state.fishing.active
-    val walkBob = if (isWalking) kotlin.math.abs(sin(state.walkPhase * 1.15f)) * 5.5f else 0f
-    val walkTilt = if (isWalking) sin(state.walkPhase * 1.15f) * 3.2f else 0f
-    val scaleY = when {
-        isWalking -> 1f + sin(state.walkPhase * 2.3f) * 0.032f
-        !swingActive -> 1f + idleBreathe * 0.02f
-        else -> 1f
-    }
-    val scaleX = when {
-        isWalking -> 1f - sin(state.walkPhase * 2.3f) * 0.024f
-        !swingActive -> 1f - idleBreathe * 0.015f
-        else -> 1f
-    }
-
+    // Rock-steady upright walk (zero wobbly tilt/bounce, crisp 4-frame leg stride only!)
     val cx = baseX + lungeX
     val cy = baseY + lungeY
 
@@ -883,18 +893,15 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.5f))
     }
 
-    // True 4-Directional & Context-Action Animated Hero Sprite
+    // True 4-Directional & Context-Action Animated Hero Sprite (steady upright posture)
     val targetH = if (swingActive && state.heroAction == HeroActionKind.SKILL) 114f else 104f
     drawSprite(
         bitmap = currentHeroSprite,
         cx = cx,
-        bottomY = cy + 26f - walkBob,
+        bottomY = cy + 26f,
         targetHeight = targetH,
         flipX = flipSprite,
-        hitFlash = state.playerHitFlash > 0f,
-        rotationDegrees = walkTilt,
-        scaleX = scaleX,
-        scaleY = scaleY
+        hitFlash = state.playerHitFlash > 0f
     )
 
     drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)

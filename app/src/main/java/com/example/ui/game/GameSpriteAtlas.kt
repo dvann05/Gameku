@@ -61,6 +61,12 @@ class GameSpriteAtlas(private val resources: Resources) {
     val structWatchtower: ImageBitmap = load(R.drawable.spr_struct_watchtower)
     val structMonument: ImageBitmap = load(R.drawable.spr_struct_monument)
     val structMarket: ImageBitmap = load(R.drawable.spr_struct_market)
+    val stallWeapon: ImageBitmap = load(R.drawable.spr_stall_weapon)
+    val stallMagic: ImageBitmap = load(R.drawable.spr_stall_magic)
+    val stallProduce: ImageBitmap = load(R.drawable.spr_stall_produce)
+    val propWagon: ImageBitmap = load(R.drawable.spr_prop_wagon)
+    val propNoticeBoard: ImageBitmap = load(R.drawable.spr_prop_notice_board)
+    val propProduceCrates: ImageBitmap = load(R.drawable.spr_prop_produce_crates)
     val candiAltar: ImageBitmap = load(R.drawable.spr_candi_altar)
 
     // Lake, Quarry & Village Atmospheric Props
