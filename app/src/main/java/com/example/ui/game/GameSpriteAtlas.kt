@@ -69,8 +69,20 @@ class GameSpriteAtlas(private val resources: Resources) {
     val cropPumpkin: ImageBitmap = load(R.drawable.spr_crop_pumpkin)
     val farmBarn: ImageBitmap = load(R.drawable.spr_farm_barn)
 
-    // Hero & NPCs
-    val hero: ImageBitmap = load(R.drawable.spr_hero)
+    // Hero & NPCs (with real 4-frame Walk & 4-frame Chop/Slash animations!)
+    val hero: ImageBitmap = load(R.drawable.spr_hero_idle)
+    val heroWalkFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_walk_0),
+        load(R.drawable.spr_hero_walk_1),
+        load(R.drawable.spr_hero_walk_2),
+        load(R.drawable.spr_hero_walk_3)
+    )
+    val heroActFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_hero_act_0),
+        load(R.drawable.spr_hero_act_1),
+        load(R.drawable.spr_hero_act_2),
+        load(R.drawable.spr_hero_act_3)
+    )
     val npcElder: ImageBitmap = load(R.drawable.spr_npc_elder)
     val npcSmith: ImageBitmap = load(R.drawable.spr_npc_smith)
     val npcMerchant: ImageBitmap = load(R.drawable.spr_npc_merchant)

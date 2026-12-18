@@ -683,29 +683,28 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     val facingLeft = state.facingX < -0.15f
     val dir = if (facingLeft) -1f else 1f
 
-    // Swing lunge & lean physics when chopping, mining, or attacking
+    // Real 4-frame Chop/Slash Action vs Real 4-frame Walk Cycle vs Idle
     val swingActive = state.swingTimer > 0f
-    val swingProgress = if (swingActive) (1f - (state.swingTimer / 0.26f).coerceIn(0f, 1f)) else 0f
+    val swingProgress = if (swingActive) (1f - (state.swingTimer / 0.30f).coerceIn(0f, 1f)) else 0f
     val swingPeak = if (swingActive) sin(swingProgress * PI.toFloat()) else 0f
-    val lungeX = state.facingX * 15f * swingPeak
-    val lungeY = state.facingY * 10f * swingPeak
+    val lungeX = state.facingX * 10f * swingPeak
+    val lungeY = state.facingY * 6f * swingPeak
 
-    // Dynamic walk bounce, rock tilt, and squash-stretch (eliminates flat paper feel!)
-    val walkBounce = if (state.moving) kotlin.math.abs(sin(state.walkPhase)) * (if (state.sprinting) 9f else 6.5f) else 0f
-    val walkTilt = if (state.moving) sin(state.walkPhase) * (if (state.sprinting) 8.5f else 6f) else 0f
-    val swingTilt = dir * 18f * swingPeak
+    val currentHeroSprite = when {
+        swingActive -> {
+            val actIdx = (swingProgress * 4f).toInt().coerceIn(0, atlas.heroActFrames.lastIndex)
+            atlas.heroActFrames[actIdx]
+        }
+        state.moving -> {
+            val walkIdx = (kotlin.math.abs((state.walkPhase * 1.45f).toInt())) % atlas.heroWalkFrames.size
+            atlas.heroWalkFrames[walkIdx]
+        }
+        else -> atlas.hero
+    }
+
     val idleBreathe = sin(state.worldTime * 3.0f)
-
-    val scaleY = when {
-        swingActive -> 1f - 0.08f * swingPeak
-        state.moving -> 1f + sin(state.walkPhase * 2f) * 0.06f
-        else -> 1f + idleBreathe * 0.028f
-    }
-    val scaleX = when {
-        swingActive -> 1f + 0.09f * swingPeak
-        state.moving -> 1f - sin(state.walkPhase * 2f) * 0.045f
-        else -> 1f - idleBreathe * 0.02f
-    }
+    val scaleY = if (!swingActive && !state.moving) 1f + idleBreathe * 0.02f else 1f
+    val scaleX = if (!swingActive && !state.moving) 1f - idleBreathe * 0.015f else 1f
 
     val cx = baseX + lungeX
     val cy = baseY + lungeY
@@ -718,15 +717,14 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
             val trailDist = 14f + puffPhase * 26f * dustScale
             val px = baseX - state.facingX * trailDist + sin(state.worldTime * 9f + i * 2f) * 4f
             val py = baseY + 18f - state.facingY * trailDist - puffPhase * 7f
-            val alpha = (1f - puffPhase) * 0.48f
-            val radius = (4f + puffPhase * 6.5f) * dustScale
+            val alpha = (1f - puffPhase) * 0.45f
+            val radius = (4f + puffPhase * 6f) * dustScale
             drawCircle(Color(0xFFE8DFC8).copy(alpha = alpha), radius, Offset(px, py))
         }
     }
 
-    // Grounded contact shadow (scales subtly with jump/bounce height)
-    val shadowScale = (1f - walkBounce * 0.022f).coerceIn(0.75f, 1.05f)
-    drawGroundedShadow(cx, cy + 18f, 48f * shadowScale, 16f * shadowScale, alpha = 0.48f)
+    // Grounded contact shadow right under feet
+    drawGroundedShadow(cx, cy + 20f, 50f, 16f, alpha = 0.48f)
 
     // Cosmetic Aura Ring underneath hero
     when (state.save.appearance.auraId) {
@@ -735,42 +733,41 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.5f))
     }
 
-    // HD Hand-Painted Hero Sprite with lively motion
+    // Real Frame-by-Frame Animated Hero Sprite (uniform 256x256 foot-aligned canvas!)
     drawSprite(
-        bitmap = atlas.hero,
+        bitmap = currentHeroSprite,
         cx = cx,
-        bottomY = cy + 24f - walkBounce,
-        targetHeight = 86f,
+        bottomY = cy + 26f,
+        targetHeight = 104f,
         flipX = facingLeft,
         hitFlash = state.playerHitFlash > 0f,
-        rotationDegrees = walkTilt + swingTilt,
         scaleX = scaleX,
         scaleY = scaleY
     )
 
-    // Vibrant Double-Layered Chop / Sword Swing Arc + Impact Spark
-    if (swingActive) {
-        val slashAlpha = (state.swingTimer / 0.26f).coerceIn(0f, 1f)
-        val arcTopLeft = Offset(cx - 56f + dir * 20f, cy - 62f)
+    // Crescent Slash Trail synced to mid-swing/impact frames (Frames 1 & 2)
+    if (swingActive && swingProgress in 0.20f..0.82f) {
+        val slashAlpha = (1f - kotlin.math.abs(swingProgress - 0.50f) / 0.32f).coerceIn(0f, 1f)
+        val arcTopLeft = Offset(cx - 56f + dir * 24f, cy - 62f)
         val arcSize = Size(112f, 96f)
-        val startAngle = if (dir > 0f) -75f + swingProgress * 28f else 105f - swingProgress * 28f
+        val startAngle = if (dir > 0f) -75f + swingProgress * 30f else 105f - swingProgress * 30f
         drawArc(
-            color = Color(0xFFFFC845).copy(alpha = slashAlpha * 0.55f),
+            color = Color(0xFFFFC845).copy(alpha = slashAlpha * 0.52f),
             startAngle = startAngle,
-            sweepAngle = 140f,
+            sweepAngle = 135f,
             useCenter = false,
             topLeft = arcTopLeft,
             size = arcSize,
-            style = Stroke(width = 16f * slashAlpha + 4f, cap = StrokeCap.Round)
+            style = Stroke(width = 14f * slashAlpha + 3f, cap = StrokeCap.Round)
         )
         drawArc(
-            color = Color(0xFFFFFBE0).copy(alpha = slashAlpha * 0.95f),
+            color = Color(0xFFFFFBE0).copy(alpha = slashAlpha * 0.92f),
             startAngle = startAngle + 8f,
-            sweepAngle = 124f,
+            sweepAngle = 120f,
             useCenter = false,
             topLeft = arcTopLeft,
             size = arcSize,
-            style = Stroke(width = 6f * slashAlpha + 2f, cap = StrokeCap.Round)
+            style = Stroke(width = 5f * slashAlpha + 2f, cap = StrokeCap.Round)
         )
     }
 
