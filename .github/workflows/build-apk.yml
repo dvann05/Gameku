@@ -32,35 +32,29 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restore google-services.json and release keystore
+      - name: Restore google-services.json and release keystore from Secrets
         env:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
         run: |
+          if [ -z "$RELEASE_KEYSTORE_B64" ] || [ -z "$KEYSTORE_STORE_PASSWORD" ] || [ -z "$KEYSTORE_KEY_PASSWORD" ]; then
+            echo "::error::Missing required keystore secrets (RELEASE_KEYSTORE_B64, KEYSTORE_STORE_PASSWORD, KEYSTORE_KEY_PASSWORD)."
+            exit 1
+          fi
           if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
             echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/google-services.json
-            echo "google-services.json restored ($(wc -c < app/google-services.json) bytes)"
+            chmod 600 app/google-services.json
           fi
-          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
-            echo "$RELEASE_KEYSTORE_B64" | base64 -d > my-upload-key.jks
-            echo "release keystore restored ($(wc -c < my-upload-key.jks) bytes)"
-          else
-            keytool -genkeypair -v \
-              -keystore my-upload-key.jks \
-              -storepass "LembahAgung2026!" \
-              -keypass "LembahAgung2026!" \
-              -alias upload \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Lembah Agung, OU=Game, O=Gameku, L=Jakarta, S=DKI, C=ID"
-          fi
+          echo "$RELEASE_KEYSTORE_B64" | base64 -d > my-upload-key.jks
+          chmod 600 my-upload-key.jks
 
       - name: Build signed Release APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: LembahAgung2026!
-          KEY_PASSWORD: LembahAgung2026!
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Prepare LembahAgung.apk
@@ -74,3 +68,7 @@ jobs:
           name: LembahAgung-APK
           path: LembahAgung.apk
           retention-days: 30
+
+      - name: Clean up sensitive signing files
+        if: always()
+        run: rm -f my-upload-key.jks app/google-services.json

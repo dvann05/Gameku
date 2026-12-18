@@ -16,7 +16,13 @@
 local.properties
 .env
 debug.keystore
+*.keystore
 *.jks
+*.p12
+*.pfx
+*.pem
+key.properties
+.keystore-credentials.local
 google-services.json
 .android-preview/
 *-debug.log
