@@ -752,7 +752,7 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     val lungeX = if (state.heroAction == HeroActionKind.SWORD) state.facingX * 9f * swingPeak else 0f
     val lungeY = if (state.heroAction == HeroActionKind.SWORD) state.facingY * 5f * swingPeak else 0f
 
-    val walkIdx = (kotlin.math.abs((state.walkPhase * 1.45f).toInt())) % 4
+    val walkIdx = (kotlin.math.abs((state.walkPhase * 1.15f).toInt())) % 4
     var flipSprite = false
 
     val currentHeroSprite = when {
@@ -842,8 +842,19 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     }
 
     val idleBreathe = sin(state.worldTime * 3.0f)
-    val scaleY = if (!swingActive && !state.moving) 1f + idleBreathe * 0.02f else 1f
-    val scaleX = if (!swingActive && !state.moving) 1f - idleBreathe * 0.015f else 1f
+    val isWalking = state.moving && !swingActive && !state.fishing.active
+    val walkBob = if (isWalking) kotlin.math.abs(sin(state.walkPhase * 1.15f)) * 5.5f else 0f
+    val walkTilt = if (isWalking) sin(state.walkPhase * 1.15f) * 3.2f else 0f
+    val scaleY = when {
+        isWalking -> 1f + sin(state.walkPhase * 2.3f) * 0.032f
+        !swingActive -> 1f + idleBreathe * 0.02f
+        else -> 1f
+    }
+    val scaleX = when {
+        isWalking -> 1f - sin(state.walkPhase * 2.3f) * 0.024f
+        !swingActive -> 1f - idleBreathe * 0.015f
+        else -> 1f
+    }
 
     val cx = baseX + lungeX
     val cy = baseY + lungeY
@@ -877,10 +888,11 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     drawSprite(
         bitmap = currentHeroSprite,
         cx = cx,
-        bottomY = cy + 26f,
+        bottomY = cy + 26f - walkBob,
         targetHeight = targetH,
         flipX = flipSprite,
         hitFlash = state.playerHitFlash > 0f,
+        rotationDegrees = walkTilt,
         scaleX = scaleX,
         scaleY = scaleY
     )

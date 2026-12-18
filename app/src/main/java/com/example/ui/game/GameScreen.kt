@@ -111,18 +111,7 @@ fun GameScreen(
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
     val audio = rememberGameAudioManager()
 
-    // Footstep sound loop while walking/sprinting (with organic pitch variation)
-    LaunchedEffect(state.moving, state.sprinting, state.loading) {
-        if (!state.loading && state.moving) {
-            while (true) {
-                val rate = if (state.sprinting) 1.15f else 0.96f
-                audio.playSfx(SfxType.STEP, volume = 0.42f, rate = rate, pitchJitter = 0.08f)
-                delay(if (state.sprinting) 215L else 320L)
-            }
-        }
-    }
-
-    // Direct Event-Driven RPG SFX Collector (zero missed rapid taps, zero 60fps thrashing)
+    // Direct Event-Driven RPG SFX Collector (zero missed rapid taps, zero noisy footsteps)
     LaunchedEffect(viewModel, audio) {
         viewModel.sfxEvents.collect { ev ->
             audio.playSfx(ev.type, volume = ev.volume, pitchJitter = ev.pitchJitter)
