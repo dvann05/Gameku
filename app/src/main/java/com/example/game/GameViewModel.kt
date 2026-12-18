@@ -349,13 +349,23 @@ class GameViewModel(
     }
 
     fun cycleSelectedSeed() {
-        val seeds = GameCatalog.crops.map { it.seedId }
+        val save = _uiState.value.save
+        val ownedSeeds = GameCatalog.crops.map { it.seedId }.filter { save.countOf(it) > 0 }
+        if (ownedSeeds.isEmpty()) {
+            showBanner("Tidak ada benih di Tas! Beli benih di Pengurus Nara atau Kios Benih.")
+            return
+        }
         val cur = _uiState.value.selectedSeedId
-        val nextIdx = (seeds.indexOf(cur) + 1) % seeds.size
-        val nextSeed = seeds[nextIdx]
+        val curIdx = ownedSeeds.indexOf(cur)
+        val nextSeed = ownedSeeds[(curIdx + 1) % ownedSeeds.size]
         val name = GameCatalog.itemById[nextSeed]?.name ?: nextSeed
-        val count = _uiState.value.save.countOf(nextSeed)
-        _uiState.update { it.copy(selectedSeedId = nextSeed) }
+        val count = save.countOf(nextSeed)
+        _uiState.update {
+            it.copy(
+                selectedSeedId = nextSeed,
+                heldItemId = if (it.heldItemId == null || GameCatalog.cropBySeedId.containsKey(it.heldItemId)) nextSeed else it.heldItemId
+            )
+        }
         showBanner("Benih aktif: $name ($count)")
     }
 
@@ -1381,14 +1391,15 @@ class GameViewModel(
 
         when (plot.stage) {
             0 -> {
-                // Plant selected seed (or fallback to any seed in inventory)
-                val seedId = if (state.save.countOf(state.selectedSeedId) > 0) {
-                    state.selectedSeedId
+                // Strictly plant the held/selected seed — NEVER silently swap to another seed!
+                val intendedSeedId = if (state.heldItemId != null && GameCatalog.cropBySeedId.containsKey(state.heldItemId)) {
+                    state.heldItemId
                 } else {
-                    GameCatalog.crops.map { it.seedId }.firstOrNull { state.save.countOf(it) > 0 }
+                    state.selectedSeedId
                 }
-                if (seedId == null) {
-                    showBanner("Benih habis! Beli benih di Sari (Pedagang) atau menu Tas.")
+                if (state.save.countOf(intendedSeedId) <= 0) {
+                    val seedLabel = GameCatalog.itemById[intendedSeedId]?.name ?: intendedSeedId
+                    showBanner("$seedLabel habis! Pilih benih lain atau beli di Pengurus Nara.")
                     return
                 }
                 if (state.save.energy < 3L) {
@@ -1397,19 +1408,21 @@ class GameViewModel(
                 }
                 val newPlots = state.save.farmPlots.map {
                     if (it.plotIndex == plotIndex) {
-                        it.copy(cropId = seedId, stage = 1, watered = false, plantedAtMs = nowMs)
+                        it.copy(cropId = intendedSeedId, stage = 1, watered = false, plantedAtMs = nowMs)
                     } else it
                 }
                 val updated = state.save
-                    .removeItem(seedId, 1)
+                    .removeItem(intendedSeedId, 1)
                     .copy(farmPlots = newPlots, energy = (state.save.energy - 3L).coerceAtLeast(0L))
                     .withRecomputedPower()
-                val cropName = GameCatalog.cropBySeedId[seedId]?.name ?: "Tanaman"
+                val left = updated.countOf(intendedSeedId)
+                val cropName = GameCatalog.cropBySeedId[intendedSeedId]?.name ?: "Tanaman"
                 emitSfx(SfxType.CHOP, volume = 0.52f, pitchJitter = 0.08f)
                 _uiState.update {
                     it.copy(
                         save = updated,
-                        selectedSeedId = seedId,
+                        selectedSeedId = intendedSeedId,
+                        heldItemId = if (left == 0 && it.heldItemId == intendedSeedId) null else it.heldItemId,
                         swingTimer = 0.30f,
                         heroAction = HeroActionKind.FARM_HOE,
                         popups = it.popups + createPopup("Tanam $cropName", px, py - 26f, 0xFF3CCB7F)
