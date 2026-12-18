@@ -152,13 +152,17 @@ data class FloatingPopup(
 
 data class FishingMinigameState(
     val active: Boolean = false,
+    val waitRemainingSec: Float = 0f,
+    val totalWaitSec: Float = 5f,
     val cursorPos: Float = 0.1f,
     val cursorDir: Float = 1f,
     val zoneStart: Float = 0.36f,
     val zoneWidth: Float = 0.28f,
     val speed: Float = 1.05f,
     val targetFishId: String = "tilapia"
-)
+) {
+    val isWaitingForBite: Boolean get() = active && waitRemainingSec > 0f
+}
 
 sealed interface NearbyTarget {
     val label: String
@@ -286,36 +290,36 @@ object WorldLayout {
     )
 
     fun createInitialNodes(): List<ResourceNode> = listOf(
-        // Forest (North-West)
-        ResourceNode("t1", ResourceNodeKind.PINE_TREE, 195f, 185f, 3, 3),
-        ResourceNode("t2", ResourceNodeKind.PINE_TREE, 325f, 155f, 3, 3),
-        ResourceNode("t3", ResourceNodeKind.OAK_TREE, 470f, 200f, 4, 4),
-        ResourceNode("t4", ResourceNodeKind.PINE_TREE, 215f, 315f, 3, 3),
-        ResourceNode("t5", ResourceNodeKind.OAK_TREE, 375f, 295f, 4, 4),
-        ResourceNode("t6", ResourceNodeKind.IRONWOOD_TREE, 555f, 290f, 5, 5),
-        ResourceNode("t7", ResourceNodeKind.PINE_TREE, 170f, 435f, 3, 3),
-        ResourceNode("t8", ResourceNodeKind.IRONWOOD_TREE, 580f, 155f, 5, 5),
-        ResourceNode("t9", ResourceNodeKind.OAK_TREE, 710f, 190f, 4, 4),
+        // Forest (North-West) — Higher HP scaled by tree tier (auto-chop supported!)
+        ResourceNode("t1", ResourceNodeKind.PINE_TREE, 195f, 185f, 8, 8),
+        ResourceNode("t2", ResourceNodeKind.PINE_TREE, 325f, 155f, 8, 8),
+        ResourceNode("t3", ResourceNodeKind.OAK_TREE, 470f, 200f, 12, 12),
+        ResourceNode("t4", ResourceNodeKind.PINE_TREE, 215f, 315f, 8, 8),
+        ResourceNode("t5", ResourceNodeKind.OAK_TREE, 375f, 295f, 12, 12),
+        ResourceNode("t6", ResourceNodeKind.IRONWOOD_TREE, 555f, 290f, 16, 16),
+        ResourceNode("t7", ResourceNodeKind.PINE_TREE, 170f, 435f, 8, 8),
+        ResourceNode("t8", ResourceNodeKind.IRONWOOD_TREE, 580f, 155f, 16, 16),
+        ResourceNode("t9", ResourceNodeKind.OAK_TREE, 710f, 190f, 12, 12),
 
-        // Crystal Quarry (North-East Valley)
-        ResourceNode("m1", ResourceNodeKind.STONE_ROCK, 1485f, 205f, 3, 3),
-        ResourceNode("m2", ResourceNodeKind.STONE_ROCK, 1630f, 175f, 3, 3),
-        ResourceNode("m3", ResourceNodeKind.IRON_VEIN, 1795f, 210f, 4, 4),
-        ResourceNode("m4", ResourceNodeKind.STONE_ROCK, 1530f, 345f, 3, 3),
-        ResourceNode("m5", ResourceNodeKind.IRON_VEIN, 1690f, 325f, 4, 4),
-        ResourceNode("m6", ResourceNodeKind.GOLD_VEIN, 1860f, 340f, 5, 5),
-        ResourceNode("m7", ResourceNodeKind.GOLD_VEIN, 1980f, 230f, 5, 5),
-        ResourceNode("m8", ResourceNodeKind.CRYSTAL_VEIN, 1975f, 405f, 6, 6),
-        ResourceNode("m9", ResourceNodeKind.CRYSTAL_VEIN, 1780f, 475f, 6, 6),
+        // Crystal Quarry (North-East Valley) — Higher HP scaled by ore tier (auto-mine supported!)
+        ResourceNode("m1", ResourceNodeKind.STONE_ROCK, 1485f, 205f, 8, 8),
+        ResourceNode("m2", ResourceNodeKind.STONE_ROCK, 1630f, 175f, 8, 8),
+        ResourceNode("m3", ResourceNodeKind.IRON_VEIN, 1795f, 210f, 12, 12),
+        ResourceNode("m4", ResourceNodeKind.STONE_ROCK, 1530f, 345f, 8, 8),
+        ResourceNode("m5", ResourceNodeKind.IRON_VEIN, 1690f, 325f, 12, 12),
+        ResourceNode("m6", ResourceNodeKind.GOLD_VEIN, 1860f, 340f, 16, 16),
+        ResourceNode("m7", ResourceNodeKind.GOLD_VEIN, 1980f, 230f, 16, 16),
+        ResourceNode("m8", ResourceNodeKind.CRYSTAL_VEIN, 1975f, 405f, 22, 22),
+        ResourceNode("m9", ResourceNodeKind.CRYSTAL_VEIN, 1780f, 475f, 22, 22),
 
         // Expanded Frontier Rich Nodes (Rimba Goblin & Reruntuhan Golem)
-        ResourceNode("ft1", ResourceNodeKind.IRONWOOD_TREE, 2380f, 240f, 5, 5),
-        ResourceNode("ft2", ResourceNodeKind.IRONWOOD_TREE, 3180f, 290f, 5, 5),
-        ResourceNode("ft3", ResourceNodeKind.OAK_TREE, 3360f, 760f, 4, 4),
-        ResourceNode("fm1", ResourceNodeKind.GOLD_VEIN, 360f, 1650f, 5, 5),
-        ResourceNode("fm2", ResourceNodeKind.CRYSTAL_VEIN, 450f, 2140f, 6, 6),
-        ResourceNode("fm3", ResourceNodeKind.GOLD_VEIN, 1520f, 2180f, 5, 5),
-        ResourceNode("fm4", ResourceNodeKind.CRYSTAL_VEIN, 2260f, 2180f, 6, 6)
+        ResourceNode("ft1", ResourceNodeKind.IRONWOOD_TREE, 2380f, 240f, 16, 16),
+        ResourceNode("ft2", ResourceNodeKind.IRONWOOD_TREE, 3180f, 290f, 16, 16),
+        ResourceNode("ft3", ResourceNodeKind.OAK_TREE, 3360f, 760f, 12, 12),
+        ResourceNode("fm1", ResourceNodeKind.GOLD_VEIN, 360f, 1650f, 16, 16),
+        ResourceNode("fm2", ResourceNodeKind.CRYSTAL_VEIN, 450f, 2140f, 22, 22),
+        ResourceNode("fm3", ResourceNodeKind.GOLD_VEIN, 1520f, 2180f, 16, 16),
+        ResourceNode("fm4", ResourceNodeKind.CRYSTAL_VEIN, 2260f, 2180f, 22, 22)
     )
 
     fun createInitialMonsters(): List<WorldMonster> {

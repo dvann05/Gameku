@@ -654,7 +654,6 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
 
     if (node.isTree) {
         val sway = sin(t * 1.8f + node.x * 0.01f) * 2.2f
-        drawGroundedShadow(node.x, y + 20f, 68f, 24f, alpha = 0.42f)
         val (treeSprite, treeH) = when (node.kind) {
             ResourceNodeKind.PINE_TREE -> atlas.treePine to 126f
             ResourceNodeKind.OAK_TREE -> atlas.treeOak to 124f
@@ -685,7 +684,6 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
             }
         }
     } else {
-        drawGroundedShadow(node.x, y + 18f, 64f, 22f, alpha = 0.44f)
         val rockSprite = when (node.kind) {
             ResourceNodeKind.STONE_ROCK -> atlas.rockStone
             ResourceNodeKind.GOLD_VEIN -> atlas.rockGold

@@ -242,6 +242,8 @@ class GameViewModel(
     private var lastSyncedY = 0f
     private var bossPulseTimer = 0f
     private var lastRaidAttackMs = 0L
+    private var autoGatherNodeId: String? = null
+    private var autoGatherCooldown: Float = 0f
     private val inFlightCloudActions = mutableSetOf<String>()
 
     init {
@@ -394,6 +396,7 @@ class GameViewModel(
                 lastTickMs = nowMs
 
                 var wasDefeatedThisTick = false
+                var triggerAutoGatherId: String? = null
                 _uiState.update { state ->
                     if (state.loading) return@update state
 
@@ -632,18 +635,55 @@ class GameViewModel(
                         }
                     }
 
-                    // Fishing minigame bar movement
-                    val nextFishing = if (state.fishing.active) {
-                        var c = state.fishing.cursorPos + state.fishing.cursorDir * state.fishing.speed * dt
-                        var dir = state.fishing.cursorDir
-                        if (c >= 1f) {
-                            c = 1f
-                            dir = -1f
-                        } else if (c <= 0f) {
-                            c = 0f
-                            dir = 1f
+                    // Interrupt auto-chop/mine or fishing immediately if attacked by a monster/boss or player moves!
+                    val tookDamageThisTick = hitFlash > state.playerHitFlash + 0.05f
+                    if (tookDamageThisTick) {
+                        if (autoGatherNodeId != null) {
+                            autoGatherNodeId = null
+                            showBanner("Menebang/menambang dibatalkan karena diserang monster!")
                         }
-                        state.fishing.copy(cursorPos = c, cursorDir = dir)
+                    }
+                    if (isMoving || state.activePanel != ActivePanel.NONE) {
+                        autoGatherNodeId = null
+                    }
+                    val activeGatherId = autoGatherNodeId
+                    if (activeGatherId != null) {
+                        val targetNode = updatedNodes.firstOrNull { it.id == activeGatherId && !it.isDepleted }
+                        if (targetNode == null || WorldLayout.distance(px, py, targetNode.x, targetNode.y) > 130f) {
+                            autoGatherNodeId = null
+                        } else {
+                            autoGatherCooldown -= dt
+                            if (autoGatherCooldown <= 0f) {
+                                autoGatherCooldown = 0.56f
+                                triggerAutoGatherId = activeGatherId
+                            }
+                        }
+                    }
+
+                    // Fishing minigame: 5s-14s wait phase based on fish tier/price, then active catch bar!
+                    val nextFishing = if (state.fishing.active && !tookDamageThisTick) {
+                        if (state.fishing.waitRemainingSec > 0f) {
+                            val nextWait = max(0f, state.fishing.waitRemainingSec - dt)
+                            if (nextWait <= 0f) {
+                                emitSfx(SfxType.WATER, volume = 0.85f)
+                                newPopups += createPopup("IKAN MENYAMBAR!", WorldBounds.PIER_X + 24f, WorldBounds.PIER_Y - 40f, 0xFF3BB8D8)
+                            }
+                            state.fishing.copy(waitRemainingSec = nextWait)
+                        } else {
+                            var c = state.fishing.cursorPos + state.fishing.cursorDir * state.fishing.speed * dt
+                            var dir = state.fishing.cursorDir
+                            if (c >= 1f) {
+                                c = 1f
+                                dir = -1f
+                            } else if (c <= 0f) {
+                                c = 0f
+                                dir = 1f
+                            }
+                            state.fishing.copy(cursorPos = c, cursorDir = dir)
+                        }
+                    } else if (state.fishing.active && tookDamageThisTick) {
+                        showBanner("Memancing dibatalkan karena diserang monster!")
+                        FishingMinigameState()
                     } else state.fishing
 
                     // Popups aging
@@ -701,6 +741,9 @@ class GameViewModel(
                 if (wasDefeatedThisTick) {
                     showBanner("Kamu pingsan saat bertarung dan diselamatkan kembali ke Rumah dengan HP penuh!")
                 }
+                if (triggerAutoGatherId != null) {
+                    hitResourceNode(triggerAutoGatherId!!)
+                }
             }
         }
     }
@@ -711,9 +754,13 @@ class GameViewModel(
         val state = _uiState.value
         if (state.loading || state.activePanel != ActivePanel.NONE) return
 
-        // If fishing minigame is running, attempt catch!
+        // If fishing minigame is running, wait for bite or attempt catch!
         if (state.fishing.active) {
-            resolveFishingCatch()
+            if (state.fishing.isWaitingForBite) {
+                showBanner("Sabar! Menunggu ikan menyambar kail...")
+            } else {
+                resolveFishingCatch()
+            }
             return
         }
 
@@ -729,8 +776,16 @@ class GameViewModel(
             is NearbyTarget.Monster -> attackMonster(target.monster.id, isSkill = false)
             is NearbyTarget.RaidBoss -> attackRaidBoss(target.raidId, isSkill = false)
             is NearbyTarget.RaidAltar -> openPanel(ActivePanel.RAID)
-            is NearbyTarget.TreeNode -> hitResourceNode(target.node.id)
-            is NearbyTarget.MineNode -> hitResourceNode(target.node.id)
+            is NearbyTarget.TreeNode -> {
+                autoGatherNodeId = target.node.id
+                autoGatherCooldown = 0.56f
+                hitResourceNode(target.node.id)
+            }
+            is NearbyTarget.MineNode -> {
+                autoGatherNodeId = target.node.id
+                autoGatherCooldown = 0.56f
+                hitResourceNode(target.node.id)
+            }
             is NearbyTarget.FarmPlot -> interactFarmPlot(target.plotIndex)
             is NearbyTarget.Animal -> interactAnimal(target.animalId)
             is NearbyTarget.FishingPier -> startFishingMinigame()
@@ -919,8 +974,9 @@ class GameViewModel(
         val state = _uiState.value
         val node = state.nodes.firstOrNull { it.id == nodeId } ?: return
         if (node.isDepleted) return
-        val energyCost = 4L
+        val energyCost = 1L
         if (state.save.energy < energyCost) {
+            autoGatherNodeId = null
             showBanner("Energi habis! Makan Roti (tombol Y) atau istirahat dekat rumah.")
             return
         }
@@ -929,7 +985,10 @@ class GameViewModel(
         val newHp = (node.hp - toolPower).coerceAtLeast(0)
         val nowMs = System.currentTimeMillis()
         val destroyed = newHp == 0
-        val respawnMs = if (destroyed) nowMs + 18_000L else 0L
+        if (destroyed) {
+            autoGatherNodeId = null
+        }
+        val respawnMs = if (destroyed) nowMs + 28_000L else 0L
 
         var updatedSave = state.save.copy(energy = (state.save.energy - energyCost).coerceAtLeast(0L))
         val newPopups = mutableListOf<FloatingPopup>()
@@ -939,12 +998,12 @@ class GameViewModel(
             val bonusYield = (toolPower - 1) + if (!node.isTree && hasForge) 1 else 0
             val drop: Pair<String, Int> = when (node.kind) {
                 ResourceNodeKind.PINE_TREE -> "wood" to (3 + bonusYield)
-                ResourceNodeKind.OAK_TREE -> "wood" to (5 + bonusYield)
-                ResourceNodeKind.IRONWOOD_TREE -> "hardwood" to (2 + (bonusYield / 2))
+                ResourceNodeKind.OAK_TREE -> "wood" to (4 + bonusYield)
+                ResourceNodeKind.IRONWOOD_TREE -> "hardwood" to (3 + (bonusYield / 2))
                 ResourceNodeKind.STONE_ROCK -> "stone" to (3 + bonusYield)
-                ResourceNodeKind.IRON_VEIN -> "iron_ore" to (2 + (bonusYield / 2))
-                ResourceNodeKind.GOLD_VEIN -> "gold_ore" to (1 + (bonusYield / 2))
-                ResourceNodeKind.CRYSTAL_VEIN -> "crystal" to (1 + (bonusYield / 3))
+                ResourceNodeKind.IRON_VEIN -> "iron_ore" to (3 + (bonusYield / 2))
+                ResourceNodeKind.GOLD_VEIN -> "gold_ore" to (3 + (bonusYield / 2))
+                ResourceNodeKind.CRYSTAL_VEIN -> "crystal" to (3 + (bonusYield / 3))
             }
             val itemName = GameCatalog.itemById[drop.first]?.name ?: drop.first
             val statKey = if (node.isTree) "trees_chopped" else "ores_mined"
@@ -1135,11 +1194,19 @@ class GameViewModel(
             "golden_koi" -> 1.15f
             else -> 0.95f
         }
+        val waitSec = when (fishId) {
+            "aether_carp" -> 14.0f   // Elite / Legendaris (180G)
+            "spark_eel" -> 10.5f     // Epik (95G)
+            "golden_koi" -> 7.5f     // Langka (65G)
+            else -> 5.0f             // Ikan Nila Biasa (28G) — minimal 5 detik!
+        }
         emitSfx(SfxType.FISH_CAST, volume = 0.80f)
         _uiState.update {
             it.copy(
                 fishing = FishingMinigameState(
                     active = true,
+                    waitRemainingSec = waitSec,
+                    totalWaitSec = waitSec,
                     cursorPos = 0.08f,
                     cursorDir = 1f,
                     zoneStart = zoneStart,
