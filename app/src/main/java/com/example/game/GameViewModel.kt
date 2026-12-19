@@ -303,6 +303,7 @@ class GameViewModel(
                         it.copy(
                             loading = false,
                             save = loaded,
+                            equippedWeaponId = resolveEquippedWeapon(it.equippedWeaponId, loaded),
                             playerHp = maxHp,
                             maxPlayerHp = maxHp,
                             playerMp = maxMp,
@@ -1302,9 +1303,18 @@ class GameViewModel(
         }
     }
 
+    /** Keeps the current weapon if still owned, otherwise auto-equips the strongest owned sword. */
+    private fun resolveEquippedWeapon(current: String?, save: PlayerSave): String? {
+        if (current != null && save.countOf(current) > 0) return current
+        return GameCatalog.itemById.values
+            .filter { it.category == ItemCategory.WEAPON && save.countOf(it.id) > 0 }
+            .maxByOrNull { it.powerValue }
+            ?.id
+    }
+
     private fun computeCombatDamage(save: PlayerSave, isSkill: Boolean, isBoss: Boolean = false): Triple<Int, Boolean, com.example.data.WeaponEffectDef?> {
         val base = CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
-        val eqId = _uiState.value.equippedWeaponId
+        val eqId = _uiState.value.equippedWeaponId?.takeIf { save.countOf(it) > 0 }
         val eqWeaponBonus = (GameCatalog.itemById[eqId]?.powerValue ?: 0) / 4
         val wFx = GameCatalog.weaponEffectById[eqId]
         val weaponElemMult = 1f + ((wFx?.bonusDamagePercent ?: 0) / 100f)
