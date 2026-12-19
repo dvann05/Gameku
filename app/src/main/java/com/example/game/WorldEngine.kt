@@ -209,8 +209,13 @@ data class FloatingPopup(
     val worldX: Float,
     val worldY: Float,
     val colorHex: Long,
-    val ageSeconds: Float = 0f
-)
+    val ageSeconds: Float = 0f,
+    /** When set, renders as a monster loot drop (item icon popping out on the ground). */
+    val iconItemId: String? = null
+) {
+    val lifetime: Float get() = if (iconItemId != null) LOOT_POPUP_LIFETIME else 1.45f
+    companion object { const val LOOT_POPUP_LIFETIME = 2.6f }
+}
 
 data class FishingMinigameState(
     val active: Boolean = false,

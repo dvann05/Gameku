@@ -58,7 +58,7 @@ service cloud.firestore {
              data.pickaxeLevel is int && data.pickaxeLevel >= 1 && data.pickaxeLevel <= 5 &&
              data.rodLevel is int && data.rodLevel >= 1 && data.rodLevel <= 5 &&
              (!('swordLevel' in data) || (data.swordLevel is int && data.swordLevel >= 1 && data.swordLevel <= 5)) &&
-             data.inventory is map && data.inventory.size() <= 80 &&
+             data.inventory is map && data.inventory.size() <= 300 &&
              data.structures is list && data.structures.size() <= 10 &&
              (data.structures.size() == 0 || data.structures[0] is string) &&
              (!('estateUnlocked' in data) || data.estateUnlocked is bool) &&

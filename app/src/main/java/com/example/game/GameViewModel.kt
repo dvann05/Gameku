@@ -9,6 +9,7 @@ import com.example.data.FarmPlotState
 import com.example.data.GameCatalog
 import com.example.data.GameRepository
 import com.example.data.ItemCategory
+import com.example.data.MonsterLoot
 import com.example.data.LivestockState
 import com.example.data.NpcDef
 import com.example.data.PartyGroup
@@ -1117,7 +1118,7 @@ class GameViewModel(
                     // Popups aging
                     val updatedPopups = state.popups.mapNotNull { pop ->
                         val nextAge = pop.ageSeconds + dt
-                        if (nextAge >= 1.45f) null else pop.copy(ageSeconds = nextAge)
+                        if (nextAge >= pop.lifetime) null else pop.copy(ageSeconds = nextAge)
                     } + newPopups
 
                     // Auto-clear waypoint when player arrives nearby
@@ -1369,14 +1370,22 @@ class GameViewModel(
             val xpGain = (scaledBaseXp * partyLootMult).toLong()
             updatedSave = updatedSave
                 .copy(gold = updatedSave.gold + goldGain)
-                .addItem(sp.primaryDropId, 1)
                 .incrementQuest("monsters_slain", 1)
                 .addXp(xpGain)
+            newPopups += createPopup("+$goldGain Emas • +$xpGain XP", mon.x, mon.y - 62f, sp.accentHex)
 
-            val dropName = GameCatalog.itemById[sp.primaryDropId]?.name ?: sp.primaryDropId
-            newPopups += createPopup("+$goldGain Emas • +$xpGain XP • +1 $dropName", mon.x, mon.y - 62f, sp.accentHex)
-            if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
-                updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
+            // Item drops: only 20% of kills drop loot (80% nothing). Each species has its own signature loot.
+            if (Random.nextFloat() < MonsterLoot.DROP_CHANCE) {
+                val lootId = MonsterLoot.rollSignature(sp)
+                updatedSave = updatedSave.addItem(sp.primaryDropId, 1)
+                if (lootId != null) updatedSave = updatedSave.addItem(lootId, 1)
+                if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
+                    updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
+                }
+                val shownId = lootId ?: sp.primaryDropId
+                val lootName = GameCatalog.itemById[shownId]?.name ?: shownId
+                val matName = GameCatalog.itemById[sp.primaryDropId]?.name ?: sp.primaryDropId
+                newPopups += createPopup("DROP! $lootName + $matName", mon.x, mon.y + 6f, 0xFFF2C14E, iconItemId = shownId)
             }
             updatedSave = updatedSave.withRecomputedPower()
         }
@@ -2508,9 +2517,9 @@ class GameViewModel(
         }
     }
 
-    private fun createPopup(text: String, x: Float, y: Float, colorHex: Long): FloatingPopup {
+    private fun createPopup(text: String, x: Float, y: Float, colorHex: Long, iconItemId: String? = null): FloatingPopup {
         popupIdCounter += 1
-        return FloatingPopup(popupIdCounter, text, x, y, colorHex, 0f)
+        return FloatingPopup(popupIdCounter, text, x, y, colorHex, 0f, iconItemId)
     }
 
     private fun buildAnimalWorldPositions(

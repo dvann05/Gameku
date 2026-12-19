@@ -39,6 +39,56 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "dragon_scale" -> R.drawable.ico_drop_dragon_scale
     "boss_relic" -> R.drawable.ico_drop_boss_relic
 
+    // Signature Monster Loot
+    "loot_slime_glob" -> R.drawable.ico_loot_slime_glob
+    "loot_venom_vial" -> R.drawable.ico_loot_venom_vial
+    "loot_spore_cap" -> R.drawable.ico_loot_spore_cap
+    "loot_fairy_dust" -> R.drawable.ico_loot_fairy_dust
+    "loot_thief_dagger" -> R.drawable.ico_loot_thief_dagger
+    "loot_coin_pouch" -> R.drawable.ico_loot_coin_pouch
+    "loot_bat_wing" -> R.drawable.ico_loot_bat_wing
+    "loot_phantom_fang" -> R.drawable.ico_loot_phantom_fang
+    "loot_spiked_club" -> R.drawable.ico_loot_spiked_club
+    "loot_patched_hide" -> R.drawable.ico_loot_patched_hide
+    "loot_hornet_stinger" -> R.drawable.ico_loot_hornet_stinger
+    "loot_honey_drop" -> R.drawable.ico_loot_honey_drop
+    "loot_frog_spear" -> R.drawable.ico_loot_frog_spear
+    "loot_toxic_emerald" -> R.drawable.ico_loot_toxic_emerald
+    "loot_boar_tusk" -> R.drawable.ico_loot_boar_tusk
+    "loot_moss_rune" -> R.drawable.ico_loot_moss_rune
+    "loot_wolf_pelt" -> R.drawable.ico_loot_wolf_pelt
+    "loot_shadow_claw" -> R.drawable.ico_loot_shadow_claw
+    "loot_cobra_fang" -> R.drawable.ico_loot_cobra_fang
+    "loot_cracked_bone" -> R.drawable.ico_loot_cracked_bone
+    "loot_skull_helm" -> R.drawable.ico_loot_skull_helm
+    "loot_spider_silk" -> R.drawable.ico_loot_spider_silk
+    "loot_tide_orb" -> R.drawable.ico_loot_tide_orb
+    "loot_spirit_flame" -> R.drawable.ico_loot_spirit_flame
+    "loot_golem_heart" -> R.drawable.ico_loot_golem_heart
+    "loot_rusted_shield" -> R.drawable.ico_loot_rusted_shield
+    "loot_treant_heartwood" -> R.drawable.ico_loot_treant_heartwood
+    "loot_wyvern_wing" -> R.drawable.ico_loot_wyvern_wing
+    "loot_wyvern_scale" -> R.drawable.ico_loot_wyvern_scale
+    "loot_orc_war_totem" -> R.drawable.ico_loot_orc_war_totem
+    "loot_fang_necklace" -> R.drawable.ico_loot_fang_necklace
+    "loot_scorpion_tail" -> R.drawable.ico_loot_scorpion_tail
+    "loot_scorpion_pincer" -> R.drawable.ico_loot_scorpion_pincer
+    "loot_cursed_scarab" -> R.drawable.ico_loot_cursed_scarab
+    "loot_tomb_key" -> R.drawable.ico_loot_tomb_key
+    "loot_griffin_feather" -> R.drawable.ico_loot_griffin_feather
+    "loot_arcane_tablet" -> R.drawable.ico_loot_arcane_tablet
+    "loot_minotaur_horn" -> R.drawable.ico_loot_minotaur_horn
+    "loot_yeti_horn" -> R.drawable.ico_loot_yeti_horn
+    "loot_frost_crystal" -> R.drawable.ico_loot_frost_crystal
+    "loot_amethyst_cluster" -> R.drawable.ico_loot_amethyst_cluster
+    "loot_polar_plate" -> R.drawable.ico_loot_polar_plate
+    "loot_void_orb" -> R.drawable.ico_loot_void_orb
+    "loot_dusk_orb" -> R.drawable.ico_loot_dusk_orb
+    "loot_dark_ingot" -> R.drawable.ico_loot_dark_ingot
+    "loot_demon_horn" -> R.drawable.ico_loot_demon_horn
+    "loot_ember_heart" -> R.drawable.ico_loot_ember_heart
+    "loot_magma_claw" -> R.drawable.ico_loot_magma_claw
+
     // 32 Seeds
     "wheat_seed" -> R.drawable.ico_seed_wheat
     "carrot_seed" -> R.drawable.ico_seed_carrot

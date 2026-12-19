@@ -319,8 +319,12 @@ fun WorldCanvas(
             // 13. Biome-Localized Ambient Atmosphere (Fireflies, Snow, Crystal Sparkles & Embers)
             drawLocalizedAtmosphere(t, camX, camY, visibleW, visibleH)
 
-            // 14. Floating Reward Popups
+            // 14. Floating Reward Popups (+ monster loot drops popping out)
             for (pop in state.popups) {
+                if (pop.iconItemId != null) {
+                    drawLootDrop(pop, atlas, popupPaint)
+                    continue
+                }
                 val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)
                 val alpha = ((1f - progress) * 255).toInt().coerceIn(0, 255)
                 val rise = progress * 55f
@@ -1405,4 +1409,27 @@ private fun DrawScope.drawEquippedWeapon(
         rotationDegrees = slashAngle,
         hitFlash = state.playerHitFlash > 0f
     )
+}
+
+/** Monster loot: icon pops out of the defeated monster with a bounce, glows on the ground, then fades. */
+private fun DrawScope.drawLootDrop(pop: com.example.game.FloatingPopup, atlas: GameSpriteAtlas, paint: Paint) {
+    val bmp = atlas.getItemBitmap(pop.iconItemId) ?: return
+    val life = com.example.game.FloatingPopup.LOOT_POPUP_LIFETIME
+    val age = pop.ageSeconds
+    val p = (age / life).coerceIn(0f, 1f)
+    // 0..0.45s: arc out sideways with a hop; afterwards rest with a gentle bob
+    val hopT = (age / 0.45f).coerceIn(0f, 1f)
+    val side = if (pop.id % 2L == 0L) 1f else -1f
+    val x = pop.worldX + side * 26f * hopT
+    val hop = sin(hopT * PI.toFloat()) * 46f
+    val bob = if (hopT >= 1f) sin(age * 6f) * 3f else 0f
+    val y = pop.worldY - hop + bob
+    val fade = if (p > 0.75f) (1f - (p - 0.75f) / 0.25f) else 1f
+    val pulse = 0.75f + 0.25f * sin(age * 9f)
+    drawOval(Color.Black.copy(alpha = 0.28f * fade), Offset(x - 16f, pop.worldY + 10f), Size(32f, 10f))
+    drawCircle(Color(pop.colorHex).copy(alpha = 0.35f * fade * pulse), 24f, Offset(x, y - 16f))
+    drawSprite(bitmap = bmp, cx = x, bottomY = y + 4f, targetHeight = 40f, alpha = fade)
+    paint.color = pop.colorHex.toInt()
+    paint.alpha = (fade * 255).toInt().coerceIn(0, 255)
+    drawContext.canvas.nativeCanvas.drawText(pop.text, x, y - 46f - p * 18f, paint)
 }
