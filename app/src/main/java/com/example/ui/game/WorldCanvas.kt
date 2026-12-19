@@ -74,6 +74,8 @@ fun WorldCanvas(
     }
 
     val depthQueue = remember { ArrayList<Pair<Float, DrawScope.() -> Unit>>(96) }
+    val ambientBirds = remember { createAmbientBirds() }
+    val lastBirdTime = remember { floatArrayOf(0f) }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val viewW = size.width
@@ -253,6 +255,17 @@ fun WorldCanvas(
                         drawEstateStructureSingle(struct.id, struct.name, struct.worldX, struct.worldY, t, labelPaint, atlas)
                     })
                 }
+            }
+
+            // Ambient Wild Birds (non-targetable, scattered moderately across world, flee when approached)
+            val birdDt = (t - lastBirdTime[0]).coerceIn(0f, 0.08f)
+            lastBirdTime[0] = t
+            updateAmbientBirds(ambientBirds, state.playerX, state.playerY, birdDt)
+            for (b in ambientBirds) {
+                if (!inView(b.x, b.y)) continue
+                depthQueue.add((b.y + if (b.isFlying) 42f else 8f) to {
+                    drawAmbientBird(b, t, atlas)
+                })
             }
 
             // Expanded Grand Village Plaza Landmarks & Interactive Kiosks
@@ -786,13 +799,12 @@ private fun DrawScope.drawEstateStructureSingle(
     val bottomY = y + 34f
     drawBuildingFoundation(x, bottomY - 18f, width = 94f, height = 34f)
     val sprite = when (id) {
-        "windmill" -> atlas.structWindmill
-        "forge" -> atlas.structForge
-        "watchtower" -> atlas.structWatchtower
+        "windmill" -> atlas.windmillFrames[(t * 8f).toInt() and 7]
+        "forge" -> atlas.forgeFrames[(t * 6f).toInt() and 7]
+        "watchtower" -> atlas.watchtowerFrames[(t * 7f).toInt() and 7]
         else -> atlas.structMonument
     }
-    val sway = if (id == "windmill") sin(t * 1.4f) * 1.2f else 0f
-    drawSprite(sprite, cx = x, bottomY = bottomY, targetHeight = 126f, rotationDegrees = sway)
+    drawSprite(sprite, cx = x, bottomY = bottomY, targetHeight = 134f)
     if (id == "monument") {
         drawCircle(Color(0xFFE0C8FF).copy(alpha = 0.30f + 0.25f * sin(t * 4f)), 32f, Offset(x, y - 34f))
     }
@@ -967,11 +979,28 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
     val y = node.y
 
     if (node.isTree) {
-        val sway = sin(t * 1.8f + node.x * 0.01f) * 2.2f
+        val sway = sin(t * 1.8f + node.x * 0.01f) * 2.0f
         val (treeSprite, treeH) = when (node.kind) {
-            ResourceNodeKind.PINE_TREE -> atlas.treePine to 126f
-            ResourceNodeKind.OAK_TREE -> atlas.treeOak to 124f
-            else -> atlas.treeBanyan to 136f
+            ResourceNodeKind.PINE_TREE -> {
+                val bmp = if (node.y < 1800f && node.x > 8500f) atlas.newBiomeTrees[6] else atlas.newBiomeTrees[2]
+                bmp to 144f
+            }
+            ResourceNodeKind.OAK_TREE -> {
+                val bmp = when {
+                    node.x < 3400f && node.y in 2500f..4400f -> atlas.newBiomeTrees[3] // Sakura
+                    node.y > 7200f -> atlas.newBiomeTrees[8] // Palm
+                    else -> if (((node.x + node.y).toInt() and 3) == 0) atlas.newBiomeTrees[1] else atlas.newBiomeTrees[0]
+                }
+                bmp to 142f
+            }
+            else -> {
+                val bmp = when {
+                    node.x > 9200f && node.y > 4600f -> atlas.newBiomeTrees[11] // Ember tree
+                    node.x > 7500f && node.y > 7000f -> atlas.newBiomeTrees[10] // Giant mushroom
+                    else -> atlas.newBiomeTrees[5] // Willow / Banyan
+                }
+                bmp to 156f
+            }
         }
         drawSprite(
             bitmap = treeSprite,
@@ -1449,4 +1478,160 @@ private fun DrawScope.drawLootDrop(pop: com.example.game.FloatingPopup, atlas: G
     paint.color = pop.colorHex.toInt()
     paint.alpha = (fade * 255).toInt().coerceIn(0, 255)
     drawContext.canvas.nativeCanvas.drawText(pop.text, x, y - 46f - p * 18f, paint)
+}
+
+private class AmbientBird(
+    var x: Float,
+    var y: Float,
+    var vx: Float = 0f,
+    var vy: Float = 0f,
+    var altitude: Float = 0f,
+    var isFlying: Boolean = false,
+    var facingRight: Boolean = true,
+    var flyTimer: Float = 0f,
+    var hopTimer: Float = 0f,
+    val seed: Float = 0f
+)
+
+private fun createAmbientBirds(): List<AmbientBird> {
+    val ox = WorldBounds.OX
+    val oy = WorldBounds.OY
+    val spots = listOf(
+        // Village & Meadow
+        Offset(1050f + ox, 780f + oy),
+        Offset(1460f + ox, 860f + oy),
+        Offset(1290f + ox, 1140f + oy),
+        Offset(880f + ox, 1020f + oy),
+        // Sakura & Western Woods
+        Offset(1950f, 3150f),
+        Offset(2480f, 3420f),
+        Offset(1420f, 2240f),
+        Offset(2860f, 1620f),
+        // North Highlands & Windmill Hills
+        Offset(3750f, 1850f),
+        Offset(4620f, 1680f),
+        Offset(5480f, 1320f),
+        Offset(6420f, 2140f),
+        // Flower Fields & South Plains
+        Offset(1080f + ox, 2120f + oy),
+        Offset(1820f + ox, 2460f + oy),
+        Offset(3420f, 5280f),
+        Offset(4860f, 5620f),
+        // Eastern Emerald River & Crystal Highlands
+        Offset(7420f, 3180f),
+        Offset(8260f, 3680f),
+        Offset(9140f, 2480f),
+        Offset(10240f, 3120f),
+        // Savanna, Tundra & Frontier
+        Offset(6120f, 7420f),
+        Offset(4240f, 7960f),
+        Offset(2240f, 7680f),
+        Offset(8680f, 6240f),
+        Offset(10980f, 1860f),
+        Offset(12140f, 2860f)
+    )
+    return spots.mapIndexed { idx, p ->
+        AmbientBird(
+            x = p.x,
+            y = p.y,
+            facingRight = (idx % 2 == 0),
+            hopTimer = (idx % 5) * 0.7f + 0.8f,
+            seed = idx * 1.37f
+        )
+    }
+}
+
+private fun updateAmbientBirds(
+    birds: List<AmbientBird>,
+    playerX: Float,
+    playerY: Float,
+    dt: Float
+) {
+    if (dt <= 0f) return
+    for (i in birds.indices) {
+        val b = birds[i]
+        val dx = b.x - playerX
+        val dy = b.y - playerY
+        val distSq = dx * dx + dy * dy
+
+        if (!b.isFlying) {
+            // If bird is on the ground and player approaches, fly away!
+            if (distSq < 175f * 175f) {
+                val dist = kotlin.math.sqrt(distSq).coerceAtLeast(1f)
+                val angleOffset = ((i % 5) - 2) * 0.22f
+                val baseAngle = kotlin.math.atan2(dy.toDouble(), dx.toDouble()) + angleOffset
+                val speed = 165f + (i % 4) * 14f
+                b.vx = (kotlin.math.cos(baseAngle) * speed).toFloat()
+                b.vy = (kotlin.math.sin(baseAngle) * speed).toFloat()
+                b.facingRight = b.vx >= 0f
+                b.isFlying = true
+                b.flyTimer = 3.2f + (i % 3) * 0.65f
+                b.altitude = 4f
+            } else {
+                // Calm ground behavior: gentle idle & occasional short hop
+                b.hopTimer -= dt
+                if (b.hopTimer <= 0f) {
+                    b.hopTimer = 2.4f + ((i * 7) % 5) * 0.6f
+                    val hopDir = if ((i + b.x.toInt()) % 2 == 0) 1f else -1f
+                    b.facingRight = hopDir > 0f
+                    val nx = (b.x + hopDir * 14f).coerceIn(220f, 13500f)
+                    if (!WorldLayout.isBlockedByLake(nx, b.y)) {
+                        b.x = nx
+                    }
+                }
+            }
+        } else {
+            b.x = (b.x + b.vx * dt).coerceIn(220f, 13500f)
+            b.y = (b.y + b.vy * dt).coerceIn(220f, 8850f)
+            b.flyTimer -= dt
+            if (b.flyTimer > 1.1f) {
+                b.altitude = (b.altitude + 75f * dt).coerceAtMost(62f)
+            } else {
+                // Only descend to land if not over water and not right next to player
+                val overWater = WorldLayout.isBlockedByLake(b.x, b.y)
+                if (overWater || distSq < 190f * 190f) {
+                    b.flyTimer = 0.9f
+                    b.altitude = (b.altitude + 30f * dt).coerceAtMost(62f)
+                } else {
+                    b.altitude = (b.altitude - 62f * dt).coerceAtLeast(0f)
+                    if (b.flyTimer <= 0f && b.altitude <= 0.5f) {
+                        b.isFlying = false
+                        b.altitude = 0f
+                        b.vx = 0f
+                        b.vy = 0f
+                        b.hopTimer = 2.0f
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawAmbientBird(
+    b: AmbientBird,
+    t: Float,
+    atlas: GameSpriteAtlas
+) {
+    val shadowScale = (1f - b.altitude / 110f).coerceIn(0.45f, 1f)
+    drawGroundedShadow(
+        cx = b.x,
+        footY = b.y + 8f,
+        width = 24f * shadowScale,
+        height = 9f * shadowScale,
+        alpha = 0.34f * shadowScale
+    )
+    val frame = if (b.isFlying) {
+        atlas.birdFlyFrames[((t * 11f + b.seed).toInt()) and 3]
+    } else if (b.hopTimer < 0.45f) {
+        atlas.birdHopFrames[((t * 8f + b.seed).toInt()) and 3]
+    } else {
+        atlas.birdIdleFrames[((t * 3.2f + b.seed).toInt()) and 3]
+    }
+    drawSprite(
+        bitmap = frame,
+        cx = b.x,
+        bottomY = b.y + 10f - b.altitude,
+        targetHeight = 36f,
+        flipX = !b.facingRight
+    )
 }

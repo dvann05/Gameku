@@ -93,22 +93,22 @@ fun PanelModalFrame(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF24160A).copy(alpha = 0.56f))
+            .background(Color(0xFF24160A).copy(alpha = 0.34f))
             .clickable(onClick = onClose)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxHeight(0.95f)
-                .fillMaxWidth()
-                .widthIn(max = 780.dp)
+                .fillMaxHeight(0.86f)
+                .fillMaxWidth(0.58f)
+                .widthIn(min = 340.dp, max = 500.dp)
                 .clickable(enabled = false, onClick = {}),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = ForestPanelSurface,
-            border = BorderStroke(2.5.dp, SovereignGold),
-            shadowElevation = 16.dp
+            border = BorderStroke(2.2.dp, SovereignGold),
+            shadowElevation = 14.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Royal Parchment & Burnished Gold Header Banner
@@ -120,30 +120,30 @@ fun PanelModalFrame(
                                 colors = listOf(Color(0xFFEED59B), Color(0xFFFAF0D4), Color(0xFFEED59B))
                             )
                         )
-                        .padding(horizontal = 18.dp, vertical = 11.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = DeepForestBg,
-                            border = BorderStroke(1.8.dp, SovereignGold),
-                            shadowElevation = 3.dp,
-                            modifier = Modifier.size(40.dp)
+                            border = BorderStroke(1.6.dp, SovereignGold),
+                            shadowElevation = 2.dp,
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(icon, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(21.dp))
+                                Icon(icon, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(18.dp))
                             }
                         }
                         Column {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = ParchmentText,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -151,7 +151,7 @@ fun PanelModalFrame(
                             )
                             Text(
                                 text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MutedSageText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -159,33 +159,33 @@ fun PanelModalFrame(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = DeepForestBg,
-                            border = BorderStroke(1.5.dp, SovereignGold),
+                            border = BorderStroke(1.4.dp, SovereignGold),
                             shadowElevation = 2.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(16.dp))
-                                Text("$gold", style = MaterialTheme.typography.labelLarge, color = ParchmentText, fontWeight = FontWeight.Bold)
+                                Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(14.dp))
+                                Text("$gold", style = MaterialTheme.typography.labelMedium, color = ParchmentText, fontWeight = FontWeight.Bold)
                             }
                         }
                         Surface(
                             onClick = onClose,
                             shape = CircleShape,
                             color = CrimsonAlert,
-                            border = BorderStroke(1.5.dp, Color(0xFFFFE4D6)),
+                            border = BorderStroke(1.4.dp, Color(0xFFFFE4D6)),
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(34.dp)
                                 .testTag("close_panel_button")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Close, contentDescription = "Tutup Panel", tint = Color.White, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.Close, contentDescription = "Tutup Panel", tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -203,7 +203,7 @@ fun PanelModalFrame(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     content()
                 }
@@ -282,23 +282,21 @@ fun InventoryPanel(
             when (tab) {
                 0 -> {
                     val owned = GameCatalog.items.filter { save.countOf(it.id) > 0 }
-                    var selectedId by remember(owned.size) { mutableStateOf(heldItemId ?: equippedWeaponId ?: owned.firstOrNull()?.id) }
-                    val selected = owned.firstOrNull { it.id == selectedId } ?: owned.firstOrNull()
+                    var inspectedId by remember { mutableStateOf<String?>(null) }
+                    val selected = owned.firstOrNull { it.id == inspectedId }
 
                     if (owned.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("Tas masih kosong. Beli benih/senjata di Kios Alun-Alun atau panen!", color = MutedSageText)
                         }
                     } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 84.dp),
+                                columns = GridCells.Adaptive(minSize = 76.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(bottom = 8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
+                                modifier = Modifier.fillMaxSize()
                             ) {
                                 items(owned, key = { it.id }) { item ->
                                     val qty = save.countOf(item.id)
@@ -307,7 +305,7 @@ fun InventoryPanel(
                                     val iconRes = itemIconRes(item.id)
 
                                     Surface(
-                                        onClick = { selectedId = item.id },
+                                        onClick = { inspectedId = item.id },
                                         shape = RoundedCornerShape(14.dp),
                                         color = if (isSelected) DeepForestBg else Color(0xFFF6E9CC),
                                         border = BorderStroke(
@@ -327,7 +325,7 @@ fun InventoryPanel(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(54.dp)
+                                                    .size(50.dp)
                                                     .background(item.color.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -336,7 +334,7 @@ fun InventoryPanel(
                                                         painter = painterResource(id = iconRes),
                                                         contentDescription = item.name,
                                                         contentScale = ContentScale.Fit,
-                                                        modifier = Modifier.size(44.dp)
+                                                        modifier = Modifier.size(40.dp)
                                                     )
                                                 } else {
                                                     Text(
@@ -394,85 +392,120 @@ fun InventoryPanel(
                             if (selected != null) {
                                 val qty = save.countOf(selected.id)
                                 val iconRes = itemIconRes(selected.id)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = DeepForestBg,
-                                    border = BorderStroke(1.8.dp, SovereignGold),
-                                    shadowElevation = 4.dp,
-                                    modifier = Modifier.fillMaxWidth()
+                                val wFx = GameCatalog.weaponEffectById[selected.id]
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF1A1006).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                        .clickable { inspectedId = null },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = DeepForestBg,
+                                        border = BorderStroke(2.dp, SovereignGold),
+                                        shadowElevation = 10.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.92f)
+                                            .widthIn(max = 340.dp)
+                                            .clickable(enabled = false, onClick = {})
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .background(selected.color.copy(alpha = 0.24f), RoundedCornerShape(10.dp)),
-                                            contentAlignment = Alignment.Center
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            if (iconRes != null) {
-                                                Image(
-                                                    painter = painterResource(id = iconRes),
-                                                    contentDescription = selected.name,
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier = Modifier.size(40.dp)
-                                                )
-                                            }
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "${selected.name} (×$qty)",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = ParchmentText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "${selected.category.label} • ${selected.description}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MutedSageText,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Button(
-                                                onClick = { onSelectItem(selected.id) },
-                                                colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(44.dp)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                Text(if (selected.category == ItemCategory.WEAPON) "Pakai" else "Pilih")
-                                            }
-                                            if (selected.energyRestore > 0 || selected.id == "health_potion") {
-                                                val isPotion = selected.id == "health_potion" || selected.id == "hero_elixir"
-                                                OutlinedButton(
-                                                    onClick = { onEatItem(selected.id) },
-                                                    border = BorderStroke(1.dp, if (isPotion) CrimsonAlert else LakeTurquoise),
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                                    modifier = Modifier.height(44.dp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .background(selected.color.copy(alpha = 0.24f), RoundedCornerShape(10.dp)),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(if (isPotion) "Minum" else "Makan", color = if (isPotion) CrimsonAlert else LakeTurquoise)
+                                                    if (iconRes != null) {
+                                                        Image(
+                                                            painter = painterResource(id = iconRes),
+                                                            contentDescription = selected.name,
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.size(40.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "${selected.name} (×$qty)",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = ParchmentText,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = "${selected.category.label} • Harga Jual: ${selected.sellPrice}G",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = SovereignGold
+                                                    )
+                                                }
+                                                Surface(
+                                                    onClick = { inspectedId = null },
+                                                    shape = CircleShape,
+                                                    color = CrimsonAlert,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(Icons.Filled.Close, contentDescription = "Tutup", tint = Color.White, modifier = Modifier.size(16.dp))
+                                                    }
                                                 }
                                             }
-                                            Button(
-                                                onClick = { onSellItem(selected.id, 1) },
-                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(44.dp)
+                                            Text(
+                                                text = if (wFx != null) "${selected.description}\nEfek ${wFx.effectType.label}: ${wFx.summary} (+${selected.powerValue / 4} ATK)" else selected.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MutedSageText
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                Text("Jual ${selected.sellPrice}G")
-                                            }
-                                            OutlinedButton(
-                                                onClick = { onDiscardItem(selected.id, 1) },
-                                                border = BorderStroke(1.dp, Color(0xFFE85D5D)),
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(44.dp)
-                                            ) {
-                                                Text("Buang", color = Color(0xFFE85D5D))
+                                                Button(
+                                                    onClick = {
+                                                        onSelectItem(selected.id)
+                                                        inspectedId = null
+                                                    },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.weight(1f).height(38.dp)
+                                                ) {
+                                                    Text(if (selected.category == ItemCategory.WEAPON) "Pakai" else "Pilih", style = MaterialTheme.typography.labelMedium)
+                                                }
+                                                if (selected.energyRestore > 0 || selected.id == "health_potion") {
+                                                    val isPotion = selected.id == "health_potion" || selected.id == "hero_elixir"
+                                                    OutlinedButton(
+                                                        onClick = { onEatItem(selected.id) },
+                                                        border = BorderStroke(1.dp, if (isPotion) CrimsonAlert else LakeTurquoise),
+                                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                                        modifier = Modifier.height(38.dp)
+                                                    ) {
+                                                        Text(if (isPotion) "Minum" else "Makan", color = if (isPotion) CrimsonAlert else LakeTurquoise, style = MaterialTheme.typography.labelMedium)
+                                                    }
+                                                }
+                                                Button(
+                                                    onClick = { onSellItem(selected.id, 1) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(38.dp)
+                                                ) {
+                                                    Text("Jual", style = MaterialTheme.typography.labelMedium)
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onDiscardItem(selected.id, 1) },
+                                                    border = BorderStroke(1.dp, Color(0xFFE85D5D)),
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(38.dp)
+                                                ) {
+                                                    Text("Buang", color = Color(0xFFE85D5D), style = MaterialTheme.typography.labelMedium)
+                                                }
                                             }
                                         }
                                     }

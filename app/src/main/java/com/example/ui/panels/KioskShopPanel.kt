@@ -3,6 +3,7 @@ package com.example.ui.panels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Storefront
@@ -105,18 +108,16 @@ fun ShopItemGridContent(
     isSeedShop: Boolean,
     onBuyItem: (String, Int) -> Unit
 ) {
-    var selectedId by remember(items) { mutableStateOf(items.firstOrNull()?.id) }
-    val selected = items.firstOrNull { it.id == selectedId } ?: items.firstOrNull()
+    var inspectedId by remember(items) { mutableStateOf<String?>(null) }
+    val selected = items.firstOrNull { it.id == inspectedId }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 86.dp),
+            columns = GridCells.Adaptive(minSize = 78.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+            modifier = Modifier.fillMaxSize()
         ) {
             items(items, key = { it.id }) { item ->
                 val price = item.buyPrice ?: 0
@@ -126,7 +127,7 @@ fun ShopItemGridContent(
                 val wFx = GameCatalog.weaponEffectById[item.id]
 
                 Surface(
-                    onClick = { selectedId = item.id },
+                    onClick = { inspectedId = item.id },
                     shape = RoundedCornerShape(14.dp),
                     color = if (isSelected) DeepForestBg else Color(0xFFF6E9CC),
                     border = BorderStroke(
@@ -136,13 +137,13 @@ fun ShopItemGridContent(
                     shadowElevation = if (isSelected) 4.dp else 1.dp
                 ) {
                     Column(
-                        modifier = Modifier.padding(7.dp),
+                        modifier = Modifier.padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
+                                .size(50.dp)
                                 .background(item.color.copy(alpha = 0.20f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -151,7 +152,7 @@ fun ShopItemGridContent(
                                     painter = painterResource(id = iconRes),
                                     contentDescription = item.name,
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(44.dp)
+                                    modifier = Modifier.size(40.dp)
                                 )
                             }
                             if (wFx != null) {
@@ -221,72 +222,101 @@ fun ShopItemGridContent(
             val price = selected.buyPrice ?: 0
             val owned = save.countOf(selected.id)
             val iconRes = itemIconRes(selected.id)
-            Spacer(modifier = Modifier.height(6.dp))
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = DeepForestBg,
-                border = BorderStroke(1.8.dp, SovereignGold),
-                shadowElevation = 4.dp,
-                modifier = Modifier.fillMaxWidth()
+            val selWfx = GameCatalog.weaponEffectById[selected.id]
+            val bulkQty = if (isSeedShop) 10 else 5
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF1A1006).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .clickable { inspectedId = null },
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = DeepForestBg,
+                    border = BorderStroke(2.dp, SovereignGold),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .widthIn(max = 340.dp)
+                        .clickable(enabled = false, onClick = {})
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .background(selected.color.copy(alpha = 0.24f), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (iconRes != null) {
-                            Image(
-                                painter = painterResource(id = iconRes),
-                                contentDescription = selected.name,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(42.dp)
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(selected.color.copy(alpha = 0.24f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (iconRes != null) {
+                                    Image(
+                                        painter = painterResource(id = iconRes),
+                                        contentDescription = selected.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(40.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (selWfx != null) "${selected.name} [${selWfx.quality.label}]" else selected.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = ParchmentText,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Harga: ${price}G  •  Di Tas: ×$owned",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SovereignGold
+                                )
+                            }
+                            Surface(
+                                onClick = { inspectedId = null },
+                                shape = CircleShape,
+                                color = Color(0xFFC83E3E),
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("×", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
-                    }
-                    val selWfx = GameCatalog.weaponEffectById[selected.id]
-                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (selWfx != null) "${selected.name} [${selWfx.quality.label}] • Tas: $owned" else "${selected.name}  •  Di Tas: $owned",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = ParchmentText,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (selWfx != null) "Efek ${selWfx.effectType.label}: ${selWfx.summary} • +${selected.powerValue / 4} ATK" else selected.description,
+                            text = if (selWfx != null) "Efek ${selWfx.effectType.label}: ${selWfx.summary} • +${selected.powerValue / 4} ATK\n${selected.description}" else selected.description,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (selWfx != null) Color(selWfx.quality.colorHex) else MutedSageText,
-                            fontWeight = if (selWfx != null) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            color = if (selWfx != null) Color(selWfx.quality.colorHex) else MutedSageText
                         )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(
-                            onClick = { onBuyItem(selected.id, 1) },
-                            enabled = save.gold >= price,
-                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.height(44.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Beli 1 (${price}G)")
-                        }
-                        val bulkQty = if (isSeedShop) 10 else 5
-                        OutlinedButton(
-                            onClick = { onBuyItem(selected.id, bulkQty) },
-                            enabled = save.gold >= price * bulkQty,
-                            border = BorderStroke(1.dp, SovereignGold),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(44.dp)
-                        ) {
-                            Text("${bulkQty}x", color = SovereignGold)
+                            Button(
+                                onClick = { onBuyItem(selected.id, 1) },
+                                enabled = save.gold >= price,
+                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f).height(38.dp)
+                            ) {
+                                Text("Beli 1 (${price}G)", style = MaterialTheme.typography.labelMedium)
+                            }
+                            OutlinedButton(
+                                onClick = { onBuyItem(selected.id, bulkQty) },
+                                enabled = save.gold >= price * bulkQty,
+                                border = BorderStroke(1.dp, SovereignGold),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Text("Beli ${bulkQty}x", color = SovereignGold, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }

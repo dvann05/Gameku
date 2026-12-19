@@ -123,10 +123,72 @@ class GameSpriteAtlas(private val resources: Resources) {
     val houseVilla: ImageBitmap = load(R.drawable.spr_house_villa)
     val housePalace: ImageBitmap = load(R.drawable.spr_house_palace)
 
-    // Estate & Village Structures
-    val structWindmill: ImageBitmap = load(R.drawable.spr_struct_windmill)
-    val structForge: ImageBitmap = load(R.drawable.spr_struct_forge)
-    val structWatchtower: ImageBitmap = load(R.drawable.spr_struct_watchtower)
+    // Estate & Village Structures (Animated 8-frame spritesheets!)
+    val windmillFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_bldg_windmill_f0),
+        load(R.drawable.spr_bldg_windmill_f1),
+        load(R.drawable.spr_bldg_windmill_f2),
+        load(R.drawable.spr_bldg_windmill_f3),
+        load(R.drawable.spr_bldg_windmill_f4),
+        load(R.drawable.spr_bldg_windmill_f5),
+        load(R.drawable.spr_bldg_windmill_f6),
+        load(R.drawable.spr_bldg_windmill_f7)
+    )
+    val forgeFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_bldg_forge_f0),
+        load(R.drawable.spr_bldg_forge_f1),
+        load(R.drawable.spr_bldg_forge_f2),
+        load(R.drawable.spr_bldg_forge_f3),
+        load(R.drawable.spr_bldg_forge_f4),
+        load(R.drawable.spr_bldg_forge_f5),
+        load(R.drawable.spr_bldg_forge_f6),
+        load(R.drawable.spr_bldg_forge_f7)
+    )
+    val watchtowerFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_bldg_watchtower_f0),
+        load(R.drawable.spr_bldg_watchtower_f1),
+        load(R.drawable.spr_bldg_watchtower_f2),
+        load(R.drawable.spr_bldg_watchtower_f3),
+        load(R.drawable.spr_bldg_watchtower_f4),
+        load(R.drawable.spr_bldg_watchtower_f5),
+        load(R.drawable.spr_bldg_watchtower_f6),
+        load(R.drawable.spr_bldg_watchtower_f7)
+    )
+    val birdIdleFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_bird_idle_0),
+        load(R.drawable.spr_bird_idle_1),
+        load(R.drawable.spr_bird_idle_2),
+        load(R.drawable.spr_bird_idle_3)
+    )
+    val birdHopFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_bird_hop_0),
+        load(R.drawable.spr_bird_hop_1),
+        load(R.drawable.spr_bird_hop_2),
+        load(R.drawable.spr_bird_hop_3)
+    )
+    val birdFlyFrames: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_bird_fly_0),
+        load(R.drawable.spr_bird_fly_1),
+        load(R.drawable.spr_bird_fly_2),
+        load(R.drawable.spr_bird_fly_3)
+    )
+    val newBiomeTrees: List<ImageBitmap> = listOf(
+        load(R.drawable.spr_tree_new_0),
+        load(R.drawable.spr_tree_new_1),
+        load(R.drawable.spr_tree_new_2),
+        load(R.drawable.spr_tree_new_3),
+        load(R.drawable.spr_tree_new_4),
+        load(R.drawable.spr_tree_new_5),
+        load(R.drawable.spr_tree_new_6),
+        load(R.drawable.spr_tree_new_7),
+        load(R.drawable.spr_tree_new_8),
+        load(R.drawable.spr_tree_new_9),
+        load(R.drawable.spr_tree_new_10),
+        load(R.drawable.spr_tree_new_11)
+    )
+    val structWindmill: ImageBitmap = windmillFrames[0]
+    val structForge: ImageBitmap = forgeFrames[0]
+    val structWatchtower: ImageBitmap = watchtowerFrames[0]
     val structMonument: ImageBitmap = load(R.drawable.spr_struct_monument)
     val structMarket: ImageBitmap = load(R.drawable.spr_struct_market)
     val stallWeapon: ImageBitmap = load(R.drawable.spr_stall_weapon)

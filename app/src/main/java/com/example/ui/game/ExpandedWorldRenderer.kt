@@ -924,7 +924,8 @@ fun addExpandedContinentProps(
         if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
             drawBuildingFoundation(p.x, p.y - 16f, width = 104f, height = 36f)
-            drawSprite(atlas.structWindmill, cx = p.x, bottomY = p.y, targetHeight = 146f, rotationDegrees = sin(t * 1.4f) * 1.2f)
+            val wmFrame = atlas.windmillFrames[((t * 8f + p.x * 0.01f).toInt()) and 7]
+            drawSprite(wmFrame, cx = p.x, bottomY = p.y, targetHeight = 152f)
         })
     }
 
@@ -957,7 +958,8 @@ fun addExpandedContinentProps(
         if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
             drawBuildingFoundation(p.x, p.y - 14f, width = 94f, height = 34f)
-            drawSprite(atlas.structWatchtower, cx = p.x, bottomY = p.y, targetHeight = 136f)
+            val wtFrame = atlas.watchtowerFrames[((t * 7f + p.y * 0.01f).toInt()) and 7]
+            drawSprite(wtFrame, cx = p.x, bottomY = p.y, targetHeight = 144f)
         })
     }
 

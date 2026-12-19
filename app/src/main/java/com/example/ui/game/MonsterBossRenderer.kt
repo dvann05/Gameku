@@ -170,24 +170,18 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
     val windupDuration = if (m.species.level >= 8) 0.50f else 0.42f
     val windupRatio = (m.windupTimer / windupDuration).coerceIn(0f, 1f)
 
-    // Movement bob / flying hover physics
+    // Movement bob / flying hover physics (ground monsters stay firmly planted on the ground!)
     val phase = t * (if (m.isMoving) 6.2f else 3.4f) + seed
     val hoverLift = when (m.species) {
         MonsterSpecies.CAVE_BAT -> 14f + sin(t * 7.2f + seed) * 6f
         MonsterSpecies.GIANT_HORNET -> 16f + sin(t * 9.5f + seed) * 5f
+        MonsterSpecies.FLAME_WYVERN -> 14f + sin(t * 5.8f + seed) * 5.5f
         MonsterSpecies.WATER_ELEMENTAL -> 6f + sin(t * 4.5f + seed) * 4.5f
         MonsterSpecies.SKY_GRIFFIN -> 16f + sin(t * 6.4f + seed) * 6f
         MonsterSpecies.ICE_ELEMENTAL -> 12f + sin(t * 4.2f + seed) * 5f
-        MonsterSpecies.SHADOW_NECROMANCER -> 10f + sin(t * 3.8f + seed) * 4.5f
         else -> 0f
     }
-    val bounce = if (m.species.isFlying) {
-        hoverLift
-    } else if (m.isMoving) {
-        kotlin.math.abs(sin(phase)) * 5.5f
-    } else {
-        kotlin.math.abs(sin(phase)) * 1.5f
-    }
+    val bounce = if (m.species.isFlying) hoverLift else 0f
 
     val x = m.x + lungeDx
     val y = m.y - bounce + lungeDy
@@ -318,7 +312,7 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
     drawSprite(
         bitmap = sprite,
         cx = x,
-        bottomY = y + 20f,
+        bottomY = if (m.species.isFlying) y + 20f else y + 26f,
         targetHeight = targetHeight,
         flipX = if (directionalSheet != null) false else !m.facingRight,
         hitFlash = m.hitFlashTimer > 0f,

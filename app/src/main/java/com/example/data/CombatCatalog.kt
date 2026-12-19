@@ -513,7 +513,7 @@ enum class MonsterSpecies(
         biomeLabel = "Rawa Aether",
         attackRange = 82f,
         attackInterval = 1.50f,
-        isFlying = true
+        isFlying = false
     ),
     DARK_KNIGHT(
         id = "dark_knight",

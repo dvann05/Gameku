@@ -226,7 +226,9 @@ data class FishingMinigameState(
     val zoneStart: Float = 0.36f,
     val zoneWidth: Float = 0.28f,
     val speed: Float = 1.05f,
-    val targetFishId: String = "tilapia"
+    val targetFishId: String = "tilapia",
+    val castX: Float = WorldBounds.PIER_X,
+    val castY: Float = WorldBounds.PIER_Y
 ) {
     val isWaitingForBite: Boolean get() = active && waitRemainingSec > 0f
 }
@@ -296,8 +298,12 @@ sealed interface NearbyTarget {
         override val actionVerb = if (ready) "Ambil Hasil" else "Elus Ternak"
     }
 
-    data class FishingPier(override val worldX: Float = WorldBounds.PIER_X, override val worldY: Float = WorldBounds.PIER_Y) : NearbyTarget {
-        override val label = "Dermaga Danau"
+    data class FishingPier(
+        override val worldX: Float = WorldBounds.PIER_X,
+        override val worldY: Float = WorldBounds.PIER_Y,
+        val spotLabel: String = "Dermaga Danau"
+    ) : NearbyTarget {
+        override val label = spotLabel
         override val actionVerb = "Pancing"
     }
 
@@ -1103,6 +1109,25 @@ object WorldLayout {
         return false
     }
 
+    /**
+     * Checks if there is any water body (lake, pond, river, oasis, or ocean) within fishing range
+     * around (px, py), without needing a bridge or pier. Returns Triple(waterX, waterY, dist) or null.
+     */
+    fun findNearbyWaterPoint(px: Float, py: Float): Triple<Float, Float, Float>? {
+        val radii = floatArrayOf(46f, 76f, 108f)
+        for (r in radii) {
+            for (i in 0 until 12) {
+                val angle = (i * 30.0) * Math.PI / 180.0
+                val wx = px + (kotlin.math.cos(angle) * r).toFloat()
+                val wy = py + (kotlin.math.sin(angle) * r).toFloat()
+                if (isBlockedByLake(wx, wy)) {
+                    return Triple(wx, wy, r)
+                }
+            }
+        }
+        return null
+    }
+
     private fun hitBox(x: Float, y: Float, cx: Float, minY: Float, halfW: Float, maxY: Float): Boolean =
         x >= cx - halfW && x <= cx + halfW && y >= minY && y <= maxY
 
@@ -1151,10 +1176,22 @@ object WorldLayout {
             for (i in GameCatalog.structures.indices) {
                 val st = GameCatalog.structures[i]
                 if (builtStructures.contains(st.id)) {
-                    if (hitBox(x, y, st.worldX, st.worldY - 14f, 44f, st.worldY + 30f)) return true
+                    if (hitBox(x, y, st.worldX, st.worldY - 22f, 48f, st.worldY + 32f)) return true
                 }
             }
         }
+
+        // 4b. World Animated Windmills & Watchtowers (solid, cannot walk through!)
+        if (hitBox(x, y, 3620f, 1680f, 52f, 1744f)) return true
+        if (hitBox(x, y, 4860f, 1660f, 52f, 1724f)) return true
+        if (hitBox(x, y, 2440f, 4600f, 52f, 4664f)) return true
+        if (hitBox(x, y, 1560f, 3004f, 46f, 3064f)) return true
+        if (hitBox(x, y, 1520f, 1044f, 46f, 1104f)) return true
+        if (hitBox(x, y, 6650f, 3004f, 46f, 3064f)) return true
+        if (hitBox(x, y, 7920f, 2984f, 46f, 3044f)) return true
+        if (hitBox(x, y, 7940f, 5384f, 46f, 5444f)) return true
+        if (hitBox(x, y, 11820f, 5424f, 46f, 5484f)) return true
+        if (hitBox(x, y, 11260f, 1064f, 46f, 1124f)) return true
 
         // 5. Non-depleted Resource Nodes (Trees & Ore Rocks — walkable once chopped/mined!)
         for (i in nodes.indices) {

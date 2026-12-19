@@ -1122,7 +1122,7 @@ class GameViewModel(
                             val nextWait = max(0f, workingFishing.waitRemainingSec - dt)
                             if (nextWait <= 0f) {
                                 emitSfx(SfxType.WATER, volume = 0.85f)
-                                newPopups += createPopup("IKAN MENYAMBAR!", WorldBounds.PIER_X + 24f, WorldBounds.PIER_Y - 40f, 0xFF3BB8D8)
+                                newPopups += createPopup("IKAN MENYAMBAR!", workingFishing.castX, workingFishing.castY - 40f, 0xFF3BB8D8)
                             }
                             workingFishing.copy(waitRemainingSec = nextWait)
                         } else {
@@ -1280,7 +1280,7 @@ class GameViewModel(
             }
             is NearbyTarget.FarmPlot -> interactFarmPlot(target.plotIndex)
             is NearbyTarget.Animal -> interactAnimal(target.animalId)
-            is NearbyTarget.FishingPier -> startFishingMinigame()
+            is NearbyTarget.FishingPier -> startFishingMinigame(target.worldX, target.worldY)
             is NearbyTarget.HousePortal -> openPanel(ActivePanel.BUILD)
             is NearbyTarget.EstateGate -> if (target.unlocked) enterEstate() else openPanel(ActivePanel.ESTATE_GATE)
             is NearbyTarget.EstateExitGate -> exitEstate()
@@ -1732,7 +1732,7 @@ class GameViewModel(
         }
     }
 
-    private fun startFishingMinigame() {
+    private fun startFishingMinigame(castX: Float = WorldBounds.PIER_X, castY: Float = WorldBounds.PIER_Y) {
         val state = _uiState.value
         if (state.save.energy < 6L) {
             showBanner("STA (Tenaga) terlalu rendah untuk memancing! Makan terlebih dahulu.")
@@ -1772,7 +1772,9 @@ class GameViewModel(
                     zoneStart = zoneStart,
                     zoneWidth = zoneWidth,
                     speed = speed,
-                    targetFishId = fishId
+                    targetFishId = fishId,
+                    castX = castX,
+                    castY = castY
                 )
             )
         }
@@ -1807,7 +1809,7 @@ class GameViewModel(
                     fishing = FishingMinigameState(),
                     swingTimer = 0.52f,
                     heroAction = HeroActionKind.FISH_CATCH,
-                    popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", WorldBounds.PIER_X + 35f, WorldBounds.PIER_Y - 35f, fishDef?.accentHex ?: 0xFF3BB8D8)
+                    popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", f.castX, f.castY - 35f, fishDef?.accentHex ?: 0xFF3BB8D8)
                 )
             }
             scheduleCloudSave()
@@ -1818,7 +1820,7 @@ class GameViewModel(
                 it.copy(
                     save = updated,
                     fishing = FishingMinigameState(),
-                    popups = it.popups + createPopup("Ikan Lepas!", WorldBounds.PIER_X + 20f, WorldBounds.PIER_Y - 35f, 0xFFE85D5D)
+                    popups = it.popups + createPopup("Ikan Lepas!", f.castX, f.castY - 35f, 0xFFE85D5D)
                 )
             }
         }
@@ -2913,11 +2915,21 @@ class GameViewModel(
                 best = if (node.isTree) NearbyTarget.TreeNode(node) else NearbyTarget.MineNode(node)
             }
         }
-        // 2. Fishing pier
+        // 2. Fishing pier (existing) & any nearby water tile (lakes, rivers, ponds, oasis, ocean)
         val pierDist = WorldLayout.distance(px, py, WorldBounds.PIER_X, WorldBounds.PIER_Y)
         if (pierDist < 120f && pierDist < bestDist) {
             bestDist = pierDist
             best = NearbyTarget.FishingPier()
+        } else {
+            val waterSpot = WorldLayout.findNearbyWaterPoint(px, py)
+            if (waterSpot != null && waterSpot.third < bestDist) {
+                bestDist = waterSpot.third
+                best = NearbyTarget.FishingPier(
+                    worldX = waterSpot.first,
+                    worldY = waterSpot.second,
+                    spotLabel = "Tepi Air"
+                )
+            }
         }
         // 3. Gerbang Wilayahku (House Building Entrance)
         val houseDist = WorldLayout.distance(px, py, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y + 75f)
