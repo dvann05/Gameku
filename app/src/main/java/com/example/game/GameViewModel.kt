@@ -765,7 +765,8 @@ class GameViewModel(
                     val hasWindmill = updatedSave.structures.contains("windmill")
                     val speedMult = if (hasWindmill) 1.25f else 1.0f
                     var cropsChanged = false
-                    val newPlots = updatedSave.farmPlots.map { plot ->
+                    val cropTick = ((state.worldTime + dt) * 4f).toInt() != (state.worldTime * 4f).toInt()
+                    val newPlots = if (!cropTick) updatedSave.farmPlots else updatedSave.farmPlots.map { plot ->
                         if (plot.cropId.isNotBlank() && plot.stage in 1..2) {
                             val cropDef = GameCatalog.cropBySeedId[plot.cropId]
                             if (cropDef != null) {
@@ -828,6 +829,12 @@ class GameViewModel(
                                     attackLungeTimer = 0f
                                 )
                             } else m
+                        } else if (
+                            m.hitFlashTimer <= 0f && m.windupTimer <= 0f && m.attackLungeTimer <= 0f &&
+                            (kotlin.math.abs(m.x - px) > FAR_AI_SKIP_DIST || kotlin.math.abs(m.y - py) > FAR_AI_SKIP_DIST)
+                        ) {
+                            // Far off-screen & idle: skip AI entirely this frame (no allocation)
+                            if (m.isMoving) m.copy(isMoving = false) else m
                         } else {
                             var mx = m.x
                             var my = m.y
@@ -1116,7 +1123,7 @@ class GameViewModel(
                     } else workingFishing
 
                     // Popups aging
-                    val updatedPopups = state.popups.mapNotNull { pop ->
+                    val updatedPopups = if (state.popups.isEmpty() && newPopups.isEmpty()) state.popups else state.popups.mapNotNull { pop ->
                         val nextAge = pop.ageSeconds + dt
                         if (nextAge >= pop.lifetime) null else pop.copy(ageSeconds = nextAge)
                     } + newPopups
@@ -1374,18 +1381,19 @@ class GameViewModel(
                 .addXp(xpGain)
             newPopups += createPopup("+$goldGain Emas • +$xpGain XP", mon.x, mon.y - 62f, sp.accentHex)
 
-            // Item drops: only 20% of kills drop loot (80% nothing). Each species has its own signature loot.
-            if (Random.nextFloat() < MonsterLoot.DROP_CHANCE) {
+            // Crafting materials always drop (progression safe)
+            updatedSave = updatedSave.addItem(sp.primaryDropId, 1)
+            if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
+                updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
+            }
+            // Signature loot: 20% base (80% nothing), LUK adds up to +10%
+            if (Random.nextFloat() < MonsterLoot.dropChance(updatedSave.statLuk)) {
                 val lootId = MonsterLoot.rollSignature(sp)
-                updatedSave = updatedSave.addItem(sp.primaryDropId, 1)
-                if (lootId != null) updatedSave = updatedSave.addItem(lootId, 1)
-                if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
-                    updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
+                if (lootId != null) {
+                    updatedSave = updatedSave.addItem(lootId, 1)
+                    val lootName = GameCatalog.itemById[lootId]?.name ?: lootId
+                    newPopups += createPopup("DROP! $lootName", mon.x, mon.y + 6f, 0xFFF2C14E, iconItemId = lootId)
                 }
-                val shownId = lootId ?: sp.primaryDropId
-                val lootName = GameCatalog.itemById[shownId]?.name ?: shownId
-                val matName = GameCatalog.itemById[sp.primaryDropId]?.name ?: sp.primaryDropId
-                newPopups += createPopup("DROP! $lootName + $matName", mon.x, mon.y + 6f, 0xFFF2C14E, iconItemId = shownId)
             }
             updatedSave = updatedSave.withRecomputedPower()
         }
@@ -2476,6 +2484,7 @@ class GameViewModel(
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingCloud = true) }
             val res = repository.savePlayerProgress(_uiState.value.save)
+            lastCloudSaveMs = System.currentTimeMillis()
             _uiState.update { it.copy(savingCloud = false) }
             res.onFailure { err ->
                 showBanner("Tersimpan lokal (Cloud: ${err.message?.take(45) ?: "gagal"})")
@@ -2498,12 +2507,19 @@ class GameViewModel(
         }
     }
 
+    private var lastCloudSaveMs = 0L
+
+    /** Local save instantly; cloud writes batched to at most one every 25s (saves Firestore quota). */
     private fun scheduleCloudSave() {
-        saveJob?.cancel()
+        val cur = _uiState.value
+        if (!cur.loading && cur.save.userId.isNotBlank()) repository.persistLocalSave(cur.save, sync = false)
+        if (saveJob?.isActive == true) return
+        val wait = (CLOUD_SAVE_INTERVAL_MS - (System.currentTimeMillis() - lastCloudSaveMs)).coerceAtLeast(1500L)
         saveJob = viewModelScope.launch {
-            delay(1500L)
+            delay(wait)
             _uiState.update { it.copy(savingCloud = true) }
             repository.savePlayerProgress(_uiState.value.save)
+            lastCloudSaveMs = System.currentTimeMillis()
             _uiState.update { it.copy(savingCloud = false) }
         }
     }
@@ -3000,6 +3016,8 @@ class GameViewModel(
     private fun PlayerSave.withRecomputedPower(): PlayerSave = copy(powerScore = computePowerScore())
 
     private companion object {
+        const val FAR_AI_SKIP_DIST = 1500f
+        const val CLOUD_SAVE_INTERVAL_MS = 25_000L
         const val TAG = "GameViewModel"
     }
 }

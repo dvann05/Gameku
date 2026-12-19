@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- Gameku: keep app models for Firestore reflection (toObjects) & enums ---
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+-keep class com.example.** { *; }
+-keepclassmembers class * {
+    @com.google.firebase.firestore.PropertyName <fields>;
+    @com.google.firebase.firestore.PropertyName <methods>;
+}
+-dontwarn org.jetbrains.annotations.**

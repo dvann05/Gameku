@@ -1064,12 +1064,12 @@ class GameRepository(
         ).let { it.copy(powerScore = it.computePowerScore()) }
     }
 
-    fun persistLocalSave(save: PlayerSave) {
+    fun persistLocalSave(save: PlayerSave, sync: Boolean = true) {
         val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
         try {
             val map = buildSaveUpdateMap(save).filterKeys { it != "updatedAt" } + ("userId" to save.userId)
             val json = toJsonValue(map) as JSONObject
-            prefs.edit().putString("save_${save.userId}", json.toString()).commit()
+            prefs.edit().putString("save_${save.userId}", json.toString()).also { if (sync) it.commit() else it.apply() }
         } catch (_: Exception) {
             // Ignore local storage errors
         }

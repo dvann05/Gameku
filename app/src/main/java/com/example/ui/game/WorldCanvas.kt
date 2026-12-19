@@ -319,10 +319,27 @@ fun WorldCanvas(
             // 13. Biome-Localized Ambient Atmosphere (Fireflies, Snow, Crystal Sparkles & Embers)
             drawLocalizedAtmosphere(t, camX, camY, visibleW, visibleH)
 
+            // 13b. Loot preview above targeted monster (common + rare signature drop)
+            (state.nearbyTarget as? NearbyTarget.Monster)?.let { tgt ->
+                val live = state.monsters.firstOrNull { it.id == tgt.monster.id }
+                if (live != null && live.isAlive) {
+                    val loot = com.example.data.MonsterLoot.lootFor(live.species)
+                    val startX = live.x - (loot.size - 1) * 17f
+                    for ((i, id) in loot.withIndex()) {
+                        val bmp = atlas.getItemBitmap(id) ?: continue
+                        val ix = startX + i * 34f
+                        val iy = live.y - 92f
+                        drawCircle(Color(0xCC14241A), 15f, Offset(ix, iy - 13f))
+                        drawCircle(if (i == 0) Color(0xFF9FB3A5) else Color(0xFFF2C14E), 15f, Offset(ix, iy - 13f), style = Stroke(1.6f))
+                        drawSprite(bitmap = bmp, cx = ix, bottomY = iy, targetHeight = 26f)
+                    }
+                }
+            }
+
             // 14. Floating Reward Popups (+ monster loot drops popping out)
             for (pop in state.popups) {
                 if (pop.iconItemId != null) {
-                    drawLootDrop(pop, atlas, popupPaint)
+                    if (inView(pop.worldX, pop.worldY)) drawLootDrop(pop, atlas, popupPaint)
                     continue
                 }
                 val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)

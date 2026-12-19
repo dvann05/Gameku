@@ -5,6 +5,11 @@ import kotlin.random.Random
 /** Signature loot per monster species. Each kill has a 20% chance to drop loot (80% nothing). */
 object MonsterLoot {
     const val DROP_CHANCE = 0.20f
+    const val MAX_LUK_BONUS = 0.10f
+
+    /** 20% base; every LUK point adds 0.1% up to +10% (max 30%). */
+    fun dropChance(statLuk: Number): Float =
+        DROP_CHANCE + (statLuk.toFloat() * 0.001f).coerceIn(0f, MAX_LUK_BONUS)
 
     /** First = common signature (75% of drops), second = rare signature (25% of drops). */
     private val table: Map<MonsterSpecies, Pair<String, String?>> = mapOf(
