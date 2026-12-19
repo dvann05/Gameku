@@ -106,8 +106,9 @@ class GameSpriteAtlas(private val resources: Resources) {
             4 -> R.drawable.spr_char_t4_run to R.drawable.spr_char_t4_fight
             else -> R.drawable.spr_char_t5_run to R.drawable.spr_char_t5_fight
         }
-        val runBmp = BitmapFactory.decodeResource(resources, runRes, opts)
-        val fightBmp = BitmapFactory.decodeResource(resources, fightRes, opts)
+        val decodeOpts = BitmapFactory.Options().apply { inScaled = false }
+        val runBmp = BitmapFactory.decodeResource(resources, runRes, decodeOpts)
+        val fightBmp = BitmapFactory.decodeResource(resources, fightRes, decodeOpts)
         fun sliceRow(sheet: android.graphics.Bitmap, row: Int): List<ImageBitmap> {
             val cw = sheet.width / 4
             val ch = sheet.height / 4
@@ -504,7 +505,6 @@ class GameSpriteAtlas(private val resources: Resources) {
     }
 }
 
-@Composable
 data class TierCharacterFrames(
     val down: List<ImageBitmap>,
     val up: List<ImageBitmap>,
@@ -518,6 +518,7 @@ data class TierCharacterFrames(
     val victory: ImageBitmap
 )
 
+@Composable
 fun rememberGameSpriteAtlas(): GameSpriteAtlas {
     val context = LocalContext.current
     return remember(context) { GameSpriteAtlas(context.resources) }
