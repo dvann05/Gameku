@@ -16,6 +16,7 @@ import com.example.data.CharacterAppearance
 import com.example.data.CombatCatalog
 import com.example.data.MonsterSpecies
 import com.example.data.PartyMemberInfo
+import com.example.game.AnimalFacing
 import com.example.game.WaypointTarget
 import com.example.game.WorldBounds
 import com.example.game.WorldLayout
@@ -150,57 +151,206 @@ fun DrawScope.drawExpandedFrontierBiomes(t: Float, labelPaint: Paint, atlas: Gam
 
 fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     if (!m.isAlive) return
-    val x = m.x
-    val phase = t * 5.2f + m.homeX * 0.02f
-    val bounce = kotlin.math.abs(sin(phase)) * 6f
-    val y = m.y - bounce
-    val tilt = sin(phase) * 4.5f
-    val stretchY = 1f + sin(phase * 2f) * 0.045f
-    val stretchX = 1f - sin(phase * 2f) * 0.03f
+    val seed = m.homeX * 0.017f + m.homeY * 0.013f
+    val directionalSheet = atlas.getDirectionalMonsterSheet(m.species)
 
-    // Attack windup warning ring
-    if (m.windupTimer > 0f) {
-        val ratio = (m.windupTimer / 0.45f).coerceIn(0f, 1f)
+    // Compute directional lunge offset when monster strikes
+    val lungeFactor = if (m.attackLungeTimer > 0f) {
+        val progress = (1f - (m.attackLungeTimer / 0.26f)).coerceIn(0f, 1f)
+        sin(progress * PI.toFloat())
+    } else 0f
+    val lungeDist = lungeFactor * 20f
+    val (lungeDx, lungeDy) = when (m.facingDir) {
+        AnimalFacing.RIGHT -> lungeDist to 0f
+        AnimalFacing.LEFT -> -lungeDist to 0f
+        AnimalFacing.DOWN -> 0f to lungeDist
+        AnimalFacing.UP -> 0f to -lungeDist
+    }
+
+    val windupDuration = if (m.species.level >= 8) 0.50f else 0.42f
+    val windupRatio = (m.windupTimer / windupDuration).coerceIn(0f, 1f)
+
+    // Movement bob / flying hover physics
+    val phase = t * (if (m.isMoving) 6.2f else 3.4f) + seed
+    val hoverLift = when (m.species) {
+        MonsterSpecies.CAVE_BAT -> 14f + sin(t * 7.2f + seed) * 6f
+        MonsterSpecies.GIANT_HORNET -> 16f + sin(t * 9.5f + seed) * 5f
+        MonsterSpecies.WATER_ELEMENTAL -> 6f + sin(t * 4.5f + seed) * 4.5f
+        MonsterSpecies.SKY_GRIFFIN -> 16f + sin(t * 6.4f + seed) * 6f
+        MonsterSpecies.ICE_ELEMENTAL -> 12f + sin(t * 4.2f + seed) * 5f
+        MonsterSpecies.SHADOW_NECROMANCER -> 10f + sin(t * 3.8f + seed) * 4.5f
+        else -> 0f
+    }
+    val bounce = if (m.species.isFlying) {
+        hoverLift
+    } else if (m.isMoving) {
+        kotlin.math.abs(sin(phase)) * 5.5f
+    } else {
+        kotlin.math.abs(sin(phase)) * 1.5f
+    }
+
+    val x = m.x + lungeDx
+    val y = m.y - bounce + lungeDy
+    val tilt = when {
+        m.attackLungeTimer > 0f -> when (m.facingDir) {
+            AnimalFacing.RIGHT -> 8f * lungeFactor
+            AnimalFacing.LEFT -> -8f * lungeFactor
+            else -> 0f
+        }
+        directionalSheet != null -> if (m.isMoving) sin(phase) * 2.2f else 0f
+        else -> sin(phase) * 4.5f
+    }
+    val coilSquash = if (m.windupTimer > 0f) 0.08f * windupRatio else 0f
+    val stretchY = (1f + sin(phase * 2f) * (if (directionalSheet != null) 0.025f else 0.045f)) - coilSquash + lungeFactor * 0.06f
+    val stretchX = (1f - sin(phase * 2f) * (if (directionalSheet != null) 0.02f else 0.03f)) + coilSquash * 1.1f + lungeFactor * 0.04f
+
+    // Subtle elite ground aura for apex Lv.20+ monsters
+    if (m.species.level >= 20) {
+        val auraPulse = 0.16f + 0.08f * sin(t * 3.4f + seed)
         drawCircle(
-            color = Color(0xFFFF5252).copy(alpha = 0.28f + ratio * 0.35f),
-            radius = 38f + ratio * 24f,
+            color = m.species.accentColor.copy(alpha = auraPulse),
+            radius = if (m.species.level >= 27) 48f else 40f,
             center = Offset(m.x, m.y + 10f)
         )
     }
 
-    // Grounded contact shadow (scales subtly with bounce)
-    val shadowW = when (m.species) {
-        MonsterSpecies.STONE_GOLEM, MonsterSpecies.FLAME_WYVERN -> 76f
-        else -> 54f
-    } * (1f - bounce * 0.015f)
-    drawGroundedShadow(m.x, m.y + 18f, shadowW, 20f, alpha = 0.46f)
+    // Attack windup telegraph ring
+    if (m.windupTimer > 0f) {
+        val ringR = m.species.attackRange * (0.48f + windupRatio * 0.52f)
+        drawCircle(
+            color = Color(0xFFFF5252).copy(alpha = 0.22f + windupRatio * 0.34f),
+            radius = ringR,
+            center = Offset(m.x, m.y + 8f)
+        )
+        drawCircle(
+            color = m.species.accentColor.copy(alpha = 0.55f + windupRatio * 0.35f),
+            radius = ringR,
+            center = Offset(m.x, m.y + 8f),
+            style = Stroke(width = 3f)
+        )
+    }
 
-    val walkFrame = if (((t * 3.8f + m.homeX * 0.01f).toInt() % 2) == 0) 0 else 1
-    val animIdx = when {
-        m.hitFlashTimer > 0.06f -> 3
-        m.windupTimer > 0f -> 2
-        else -> walkFrame
+    // Grounded contact shadow (shrinks subtly while flying or bouncing)
+    val shadowW = when (m.species) {
+        MonsterSpecies.INFERNAL_DEMON, MonsterSpecies.ARMORED_POLAR_BEAR,
+        MonsterSpecies.FROST_YETI, MonsterSpecies.MINOTAUR_BERSERKER -> 84f
+        MonsterSpecies.ANCIENT_TREANT, MonsterSpecies.ORC_WARLORD,
+        MonsterSpecies.DARK_KNIGHT, MonsterSpecies.STONE_GARGOYLE -> 78f
+        MonsterSpecies.STONE_GOLEM, MonsterSpecies.FLAME_WYVERN,
+        MonsterSpecies.SKY_GRIFFIN, MonsterSpecies.DESERT_SCORPION -> 74f
+        MonsterSpecies.MOSSY_BOAR, MonsterSpecies.VENOM_SPIDER,
+        MonsterSpecies.ICE_ELEMENTAL, MonsterSpecies.SHADOW_NECROMANCER -> 64f
+        MonsterSpecies.EMERALD_COBRA, MonsterSpecies.WATER_ELEMENTAL,
+        MonsterSpecies.CURSED_MUMMY -> 58f
+        MonsterSpecies.CAVE_BAT, MonsterSpecies.GIANT_HORNET -> 46f
+        else -> 52f
+    } * (1f - (bounce * 0.012f).coerceAtMost(0.24f))
+    drawGroundedShadow(m.x + lungeDx * 0.6f, m.y + 18f + lungeDy * 0.6f, shadowW, 20f, alpha = if (m.species.isFlying) 0.34f else 0.46f)
+
+    val targetHeight = when (m.species) {
+        MonsterSpecies.FOREST_SLIME -> 72f
+        MonsterSpecies.WILD_SHROOM -> 74f
+        MonsterSpecies.BANDIT_RAT -> 82f
+        MonsterSpecies.CAVE_BAT -> 82f
+        MonsterSpecies.GOBLIN_RAIDER -> 86f
+        MonsterSpecies.GIANT_HORNET -> 84f
+        MonsterSpecies.FROG_WARRIOR -> 92f
+        MonsterSpecies.MOSSY_BOAR -> 92f
+        MonsterSpecies.SHADOW_WOLF -> 74f
+        MonsterSpecies.EMERALD_COBRA -> 88f
+        MonsterSpecies.ANCIENT_SKELETON -> 82f
+        MonsterSpecies.VENOM_SPIDER -> 86f
+        MonsterSpecies.WATER_ELEMENTAL -> 96f
+        MonsterSpecies.STONE_GOLEM -> 108f
+        MonsterSpecies.ANCIENT_TREANT -> 116f
+        MonsterSpecies.FLAME_WYVERN -> 102f
+        MonsterSpecies.ORC_WARLORD -> 112f
+        MonsterSpecies.DESERT_SCORPION -> 96f
+        MonsterSpecies.CURSED_MUMMY -> 102f
+        MonsterSpecies.SKY_GRIFFIN -> 114f
+        MonsterSpecies.STONE_GARGOYLE -> 110f
+        MonsterSpecies.MINOTAUR_BERSERKER -> 122f
+        MonsterSpecies.FROST_YETI -> 124f
+        MonsterSpecies.ICE_ELEMENTAL -> 114f
+        MonsterSpecies.ARMORED_POLAR_BEAR -> 122f
+        MonsterSpecies.SHADOW_NECROMANCER -> 112f
+        MonsterSpecies.DARK_KNIGHT -> 118f
+        MonsterSpecies.INFERNAL_DEMON -> 128f
     }
-    val (sprite, targetHeight) = when (m.species) {
-        MonsterSpecies.FOREST_SLIME -> atlas.slimeFrames[animIdx] to 72f
-        MonsterSpecies.GOBLIN_RAIDER -> atlas.goblinFrames[animIdx] to 86f
-        MonsterSpecies.SHADOW_WOLF -> atlas.monWolf to 74f
-        MonsterSpecies.ANCIENT_SKELETON -> atlas.monSkeleton to 82f
-        MonsterSpecies.STONE_GOLEM -> atlas.golemFrames[animIdx] to 108f
-        MonsterSpecies.FLAME_WYVERN -> atlas.monWyvern to 102f
+
+    val sprite = if (directionalSheet != null) {
+        val dirFrames = when (m.facingDir) {
+            AnimalFacing.DOWN -> directionalSheet.down
+            AnimalFacing.UP -> directionalSheet.up
+            AnimalFacing.LEFT -> directionalSheet.left
+            AnimalFacing.RIGHT -> directionalSheet.right
+        }
+        val frameIdx = when {
+            m.attackLungeTimer > 0f -> 3
+            m.windupTimer > 0f -> 2
+            m.species.isFlying -> ((t * (if (m.isMoving) 9.0f else 6.8f) + seed * 3f).toInt() and 3)
+            m.isMoving -> ((t * 7.2f + seed * 3f).toInt() and 3)
+            else -> 0
+        }
+        dirFrames[frameIdx]
+    } else {
+        val walkFrame = if (((t * 3.8f + m.homeX * 0.01f).toInt() % 2) == 0) 0 else 1
+        val animIdx = when {
+            m.hitFlashTimer > 0.06f -> 3
+            m.windupTimer > 0f || m.attackLungeTimer > 0f -> 2
+            else -> walkFrame
+        }
+        when (m.species) {
+            MonsterSpecies.FOREST_SLIME -> atlas.slimeFrames[animIdx]
+            MonsterSpecies.GOBLIN_RAIDER -> atlas.goblinFrames[animIdx]
+            MonsterSpecies.SHADOW_WOLF -> atlas.monWolf
+            MonsterSpecies.ANCIENT_SKELETON -> atlas.monSkeleton
+            MonsterSpecies.STONE_GOLEM -> atlas.golemFrames[animIdx]
+            MonsterSpecies.FLAME_WYVERN -> atlas.monWyvern
+            else -> atlas.slimeFrames[0]
+        }
     }
+
+    val windupTint = if (m.windupTimer > 0f) {
+        Color(0xFFFF5252).copy(alpha = 0.14f + windupRatio * 0.20f)
+    } else null
 
     drawSprite(
         bitmap = sprite,
         cx = x,
         bottomY = y + 20f,
         targetHeight = targetHeight,
-        flipX = !m.facingRight,
+        flipX = if (directionalSheet != null) false else !m.facingRight,
         hitFlash = m.hitFlashTimer > 0f,
+        tintOverlay = windupTint,
         rotationDegrees = tilt,
         scaleX = stretchX,
         scaleY = stretchY
     )
+
+    // Directional strike slash / impact wave when monster attacks
+    if (m.attackLungeTimer > 0f) {
+        val strikeAlpha = (m.attackLungeTimer / 0.26f).coerceIn(0f, 1f)
+        val strikeAngle = when (m.facingDir) {
+            AnimalFacing.RIGHT -> 0f
+            AnimalFacing.LEFT -> PI.toFloat()
+            AnimalFacing.DOWN -> (PI / 2.0).toFloat()
+            AnimalFacing.UP -> -(PI / 2.0).toFloat()
+        }
+        val impactX = x + cos(strikeAngle) * 32f
+        val impactY = y - 16f + sin(strikeAngle) * 28f
+        drawCircle(
+            color = m.species.accentColor.copy(alpha = strikeAlpha * 0.35f),
+            radius = 22f + (1f - strikeAlpha) * 22f,
+            center = Offset(impactX, impactY)
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = strikeAlpha * 0.72f),
+            radius = 14f + (1f - strikeAlpha) * 18f,
+            center = Offset(impactX, impactY),
+            style = Stroke(width = 4f * strikeAlpha + 1.5f)
+        )
+    }
 
     // Impact burst sparks when struck
     if (m.hitFlashTimer > 0f) {
@@ -218,10 +368,18 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
 
     // Monster HP Bar & Level Label
     val ratio = (m.hp.toFloat() / m.maxHp.toFloat()).coerceIn(0f, 1f)
+    val isElite = m.species.level >= 15
+    val barW = if (isElite) 76f else 64f
     val barY = y - targetHeight + 10f
-    drawRoundRect(Color(0xFF14181C), Offset(x - 30f, barY), Size(60f, 9f), CornerRadius(4f, 4f))
-    drawRoundRect(Color(0xFFE85D5D), Offset(x - 29f, barY + 1f), Size(58f * ratio, 7f), CornerRadius(3f, 3f))
-    drawContext.canvas.nativeCanvas.drawText("Lv.${m.species.level} ${m.species.displayName}", x, barY - 6f, labelPaint)
+    drawRoundRect(Color(0xFF14181C), Offset(x - barW / 2f, barY), Size(barW, 10f), CornerRadius(4f, 4f))
+    drawRoundRect(
+        color = if (m.species.level >= 25) Color(0xFFFF5252) else if (isElite) Color(0xFFFF7043) else Color(0xFFE85D5D),
+        topLeft = Offset(x - barW / 2f + 1f, barY + 1f),
+        size = Size((barW - 2f) * ratio, 8f),
+        cornerRadius = CornerRadius(3f, 3f)
+    )
+    val titlePrefix = if (m.species.level >= 25) "★ " else ""
+    drawContext.canvas.nativeCanvas.drawText("${titlePrefix}Lv.${m.species.level} ${m.species.displayName}", x, barY - 6f, labelPaint)
 }
 
 fun DrawScope.drawRaidBossEntity(

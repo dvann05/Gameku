@@ -99,8 +99,8 @@ data class GameWorldUiState(
     val loadError: String? = null,
     val save: PlayerSave = PlayerSave(),
     val inEstate: Boolean = false,
-    val playerX: Float = 1020f,
-    val playerY: Float = 560f,
+    val playerX: Float = 4220f,
+    val playerY: Float = 2960f,
     val facingX: Float = 0f,
     val facingY: Float = 1f,
     val walkPhase: Float = 0f,
@@ -806,7 +806,7 @@ class GameViewModel(
                         }
                     } else state.nodes
 
-                    // Monster AI: patrol, aggro chase, windup attack & respawn
+                    // Monster AI: 4-way patrol, aggro chase with obstacle sliding, windup & lunge attack, respawn
                     val updatedMonsters = state.monsters.map { m ->
                         if (!m.isAlive) {
                             if (m.respawnAtMs > 0L && nowMs >= m.respawnAtMs) {
@@ -816,10 +816,14 @@ class GameViewModel(
                                     patrolTargetX = m.homeX,
                                     patrolTargetY = m.homeY,
                                     hp = m.maxHp,
+                                    facingRight = true,
+                                    facingDir = AnimalFacing.DOWN,
+                                    isMoving = false,
                                     respawnAtMs = 0L,
                                     hitFlashTimer = 0f,
                                     attackCooldown = 0.8f,
-                                    windupTimer = 0f
+                                    windupTimer = 0f,
+                                    attackLungeTimer = 0f
                                 )
                             } else m
                         } else {
@@ -828,36 +832,75 @@ class GameViewModel(
                             var ptx = m.patrolTargetX
                             var pty = m.patrolTargetY
                             var facingRight = m.facingRight
+                            var facingDir = m.facingDir
+                            var moving = false
                             val nextFlash = max(0f, m.hitFlashTimer - dt)
                             var atkCd = max(0f, m.attackCooldown - dt)
                             var windup = m.windupTimer
+                            var lunge = max(0f, m.attackLungeTimer - dt)
+
+                            fun faceVector(dx: Float, dy: Float) {
+                                if (kotlin.math.abs(dx) < 0.5f && kotlin.math.abs(dy) < 0.5f) return
+                                facingRight = dx >= 0f
+                                facingDir = if (kotlin.math.abs(dx) >= kotlin.math.abs(dy)) {
+                                    if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                } else {
+                                    if (dy >= 0f) AnimalFacing.DOWN else AnimalFacing.UP
+                                }
+                            }
 
                             val distToPlayer = WorldLayout.distance(mx, my, px, py)
                             val distFromHome = WorldLayout.distance(mx, my, m.homeX, m.homeY)
+                            val playerInCombatZone = WorldLayout.isCombatZone(px, py)
+                            val atkRange = m.species.attackRange
+                            val windupDuration = if (m.species.level >= 8) 0.50f else 0.42f
 
-                            if (!state.inEstate && state.activePanel == ActivePanel.NONE && distToPlayer < m.species.aggroRange && distFromHome < 390f) {
-                                // Aggro chase & melee attack
-                                facingRight = px >= mx
-                                if (distToPlayer > 54f) {
+                            if (
+                                !state.inEstate &&
+                                state.activePanel == ActivePanel.NONE &&
+                                playerInCombatZone &&
+                                distToPlayer < m.species.aggroRange &&
+                                distFromHome < 410f
+                            ) {
+                                // Aggro chase & melee/strike attack
+                                val dx = px - mx
+                                val dy = py - my
+                                faceVector(dx, dy)
+                                if (distToPlayer > atkRange) {
                                     val step = m.species.speed * dt
-                                    val candX = mx + ((px - mx) / distToPlayer) * step
-                                    val candY = my + ((py - my) / distToPlayer) * step
+                                    val dirX = dx / distToPlayer.coerceAtLeast(1f)
+                                    val dirY = dy / distToPlayer.coerceAtLeast(1f)
+                                    val candX = (mx + dirX * step).coerceIn(80f, WorldBounds.WIDTH - 80f)
+                                    val candY = (my + dirY * step).coerceIn(80f, WorldBounds.HEIGHT - 80f)
                                     if (!WorldLayout.isBlockedByLake(candX, candY)) {
                                         mx = candX
                                         my = candY
+                                        moving = true
+                                    } else if (!WorldLayout.isBlockedByLake(candX, my)) {
+                                        mx = candX
+                                        moving = true
+                                    } else if (!WorldLayout.isBlockedByLake(mx, candY)) {
+                                        my = candY
+                                        moving = true
                                     }
                                     windup = 0f
                                 } else {
                                     if (atkCd <= 0f) {
                                         windup += dt
-                                        if (windup >= 0.45f) {
+                                        if (windup >= windupDuration) {
                                             windup = 0f
-                                            atkCd = 1.65f
+                                            atkCd = m.species.attackInterval
+                                            lunge = 0.26f
                                             val vitDef = (updatedSave.statVit * 0.0035f).coerceAtMost(0.30f)
                                             val agiDodge = (updatedSave.statAgi * 0.003f).coerceAtMost(0.18f)
                                             val defMult = (1f - (nextBuff.defBonusPercent / 100f) - vitDef).coerceIn(0.45f, 1f)
+                                            val variance = 0.92f + Random.nextFloat() * 0.16f
                                             val dodged = Random.nextFloat() < agiDodge
-                                            val dmgTaken = if (dodged) 0 else (m.species.attack * defMult).toInt().coerceAtLeast(1)
+                                            val dmgTaken = if (dodged) {
+                                                0
+                                            } else {
+                                                (m.species.attack * variance * defMult).toInt().coerceAtLeast(1)
+                                            }
                                             curHp = (curHp - dmgTaken).coerceAtLeast(0)
                                             if (!dodged) hitFlash = 0.35f
                                             newPopups += createPopup(
@@ -869,20 +912,56 @@ class GameViewModel(
                                         }
                                     }
                                 }
+                            } else if (distFromHome >= 360f) {
+                                // Smooth leash return to home territory
+                                windup = 0f
+                                val dx = m.homeX - mx
+                                val dy = m.homeY - my
+                                faceVector(dx, dy)
+                                val step = m.species.speed * 0.85f * dt
+                                val candX = mx + (dx / distFromHome.coerceAtLeast(1f)) * step
+                                val candY = my + (dy / distFromHome.coerceAtLeast(1f)) * step
+                                if (!WorldLayout.isBlockedByLake(candX, candY)) {
+                                    mx = candX
+                                    my = candY
+                                    moving = true
+                                } else if (!WorldLayout.isBlockedByLake(candX, my)) {
+                                    mx = candX
+                                    moving = true
+                                } else if (!WorldLayout.isBlockedByLake(mx, candY)) {
+                                    my = candY
+                                    moving = true
+                                }
+                                ptx = m.homeX
+                                pty = m.homeY
                             } else {
-                                // Gentle patrol near home spawn
+                                // Gentle 4-directional patrol near home spawn (with lake avoidance)
                                 windup = 0f
                                 val distToPatrol = WorldLayout.distance(mx, my, ptx, pty)
                                 if (distToPatrol < 12f) {
-                                    if (Random.nextFloat() < dt * 0.45f) {
-                                        ptx = (m.homeX + Random.nextFloat() * 190f - 95f).coerceIn(110f, WorldBounds.WIDTH - 110f)
-                                        pty = (m.homeY + Random.nextFloat() * 170f - 85f).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+                                    if (Random.nextFloat() < dt * 0.48f) {
+                                        val nextX = (m.homeX + Random.nextFloat() * 220f - 110f).coerceIn(110f, WorldBounds.WIDTH - 110f)
+                                        val nextY = (m.homeY + Random.nextFloat() * 200f - 100f).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+                                        if (!WorldLayout.isBlockedByLake(nextX, nextY) && WorldLayout.isCombatZone(nextX, nextY)) {
+                                            ptx = nextX
+                                            pty = nextY
+                                        }
                                     }
                                 } else {
-                                    val step = m.species.speed * 0.52f * dt
-                                    mx += ((ptx - mx) / distToPatrol) * step
-                                    my += ((pty - my) / distToPatrol) * step
-                                    facingRight = ptx >= mx
+                                    val dx = ptx - mx
+                                    val dy = pty - my
+                                    val step = m.species.speed * 0.54f * dt
+                                    val candX = mx + (dx / distToPatrol) * step
+                                    val candY = my + (dy / distToPatrol) * step
+                                    if (!WorldLayout.isBlockedByLake(candX, candY)) {
+                                        mx = candX
+                                        my = candY
+                                        faceVector(dx, dy)
+                                        moving = true
+                                    } else {
+                                        ptx = m.homeX
+                                        pty = m.homeY
+                                    }
                                 }
                             }
                             m.copy(
@@ -891,9 +970,12 @@ class GameViewModel(
                                 patrolTargetX = ptx,
                                 patrolTargetY = pty,
                                 facingRight = facingRight,
+                                facingDir = facingDir,
+                                isMoving = moving,
                                 hitFlashTimer = nextFlash,
                                 attackCooldown = atkCd,
-                                windupTimer = windup
+                                windupTimer = windup,
+                                attackLungeTimer = lunge
                             )
                         }
                     }

@@ -1,6 +1,7 @@
 package com.example.ui.game
 
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,8 +23,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.example.R
+import com.example.data.MonsterSpecies
 import com.example.ui.panels.itemIconRes
 import kotlin.math.roundToInt
+
+data class DirectionalSpriteSheet(
+    val down: List<ImageBitmap>,
+    val up: List<ImageBitmap>,
+    val left: List<ImageBitmap>,
+    val right: List<ImageBitmap>
+)
 
 class GameSpriteAtlas(private val resources: Resources) {
     private fun load(id: Int): ImageBitmap =
@@ -40,16 +49,39 @@ class GameSpriteAtlas(private val resources: Resources) {
         return bmp
     }
 
+    private fun loadTerrainTile(id: Int, targetSize: Int): ImageBitmap {
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val raw = BitmapFactory.decodeResource(resources, id, opts)
+        val scaled = if (raw.width != targetSize || raw.height != targetSize) {
+            android.graphics.Bitmap.createScaledBitmap(raw, targetSize, targetSize, true)
+        } else {
+            raw
+        }
+        return scaled.asImageBitmap()
+    }
+
     // Seamless Terrain Textures
     val texGrass: ImageBitmap = load(R.drawable.tex_grass_meadow)
     val texCobble: ImageBitmap = load(R.drawable.tex_cobblestone_path)
     val texWater: ImageBitmap = load(R.drawable.tex_water_lake)
     val texVolcanic: ImageBitmap = load(R.drawable.tex_volcanic_ruin)
 
+    private val tileRes: Int = texGrass.width.coerceIn(256, 512)
+    val texForestMoss: ImageBitmap = loadTerrainTile(R.drawable.tex_forest_moss_1797636982722, tileRes)
+    val texSnowTundra: ImageBitmap = loadTerrainTile(R.drawable.tex_snow_tundra_1797636982115, tileRes)
+    val texSavannaSand: ImageBitmap = loadTerrainTile(R.drawable.tex_savanna_sand_1797636983057, tileRes)
+    val texAncientRuins: ImageBitmap = loadTerrainTile(R.drawable.tex_ancient_ruins_1797636983700, tileRes)
+    val texCrystalSlate: ImageBitmap = loadTerrainTile(R.drawable.tex_crystal_slate_1797636984801, tileRes)
+
     val grassBrush: ShaderBrush = ShaderBrush(ImageShader(texGrass, TileMode.Repeated, TileMode.Repeated))
     val cobbleBrush: ShaderBrush = ShaderBrush(ImageShader(texCobble, TileMode.Repeated, TileMode.Repeated))
     val waterBrush: ShaderBrush = ShaderBrush(ImageShader(texWater, TileMode.Repeated, TileMode.Repeated))
     val volcanicBrush: ShaderBrush = ShaderBrush(ImageShader(texVolcanic, TileMode.Repeated, TileMode.Repeated))
+    val forestMossBrush: ShaderBrush = ShaderBrush(ImageShader(texForestMoss, TileMode.Repeated, TileMode.Repeated))
+    val snowTundraBrush: ShaderBrush = ShaderBrush(ImageShader(texSnowTundra, TileMode.Repeated, TileMode.Repeated))
+    val savannaSandBrush: ShaderBrush = ShaderBrush(ImageShader(texSavannaSand, TileMode.Repeated, TileMode.Repeated))
+    val ancientRuinsBrush: ShaderBrush = ShaderBrush(ImageShader(texAncientRuins, TileMode.Repeated, TileMode.Repeated))
+    val crystalSlateBrush: ShaderBrush = ShaderBrush(ImageShader(texCrystalSlate, TileMode.Repeated, TileMode.Repeated))
 
     // Nature & Resource Nodes
     val treePine: ImageBitmap = load(R.drawable.spr_tree_pine)
@@ -319,6 +351,59 @@ class GameSpriteAtlas(private val resources: Resources) {
     val monSkeleton: ImageBitmap = load(R.drawable.spr_mon_skeleton)
     val monWyvern: ImageBitmap = load(R.drawable.spr_mon_wyvern)
     val bossDragon: ImageBitmap = load(R.drawable.spr_boss_dragon)
+
+    // 4-Directional 4-Frame Monster Sprite Sheets (Row 0=Down, 1=Up, 2=Left, 3=Right)
+    private val directionalMonsterCache = HashMap<MonsterSpecies, DirectionalSpriteSheet>(24)
+
+    private fun loadSpriteSheet4x4(id: Int): DirectionalSpriteSheet {
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val raw = BitmapFactory.decodeResource(resources, id, opts)
+        val cellW = (raw.width / 4).coerceAtLeast(1)
+        val cellH = (raw.height / 4).coerceAtLeast(1)
+        fun sliceRow(row: Int): List<ImageBitmap> = List(4) { col ->
+            Bitmap.createBitmap(raw, col * cellW, row * cellH, cellW, cellH).asImageBitmap()
+        }
+        val sheet = DirectionalSpriteSheet(
+            down = sliceRow(0),
+            up = sliceRow(1),
+            left = sliceRow(2),
+            right = sliceRow(3)
+        )
+        raw.recycle()
+        return sheet
+    }
+
+    fun getDirectionalMonsterSheet(species: MonsterSpecies): DirectionalSpriteSheet? {
+        directionalMonsterCache[species]?.let { return it }
+        val resId = when (species) {
+            MonsterSpecies.WILD_SHROOM -> R.drawable.spr_sheet_shroom
+            MonsterSpecies.BANDIT_RAT -> R.drawable.spr_sheet_rat
+            MonsterSpecies.CAVE_BAT -> R.drawable.spr_sheet_bat
+            MonsterSpecies.GIANT_HORNET -> R.drawable.spr_sheet_hornet
+            MonsterSpecies.FROG_WARRIOR -> R.drawable.spr_sheet_frog
+            MonsterSpecies.MOSSY_BOAR -> R.drawable.spr_sheet_boar
+            MonsterSpecies.EMERALD_COBRA -> R.drawable.spr_sheet_cobra
+            MonsterSpecies.VENOM_SPIDER -> R.drawable.spr_sheet_spider
+            MonsterSpecies.WATER_ELEMENTAL -> R.drawable.spr_sheet_water_elem
+            MonsterSpecies.ANCIENT_TREANT -> R.drawable.spr_sheet_treant
+            MonsterSpecies.ORC_WARLORD -> R.drawable.spr_sheet_orc
+            MonsterSpecies.DESERT_SCORPION -> R.drawable.spr_sheet_scorpion
+            MonsterSpecies.CURSED_MUMMY -> R.drawable.spr_sheet_mummy
+            MonsterSpecies.SKY_GRIFFIN -> R.drawable.spr_sheet_griffin
+            MonsterSpecies.STONE_GARGOYLE -> R.drawable.spr_sheet_gargoyle
+            MonsterSpecies.MINOTAUR_BERSERKER -> R.drawable.spr_sheet_minotaur
+            MonsterSpecies.FROST_YETI -> R.drawable.spr_sheet_yeti
+            MonsterSpecies.ICE_ELEMENTAL -> R.drawable.spr_sheet_ice_elem
+            MonsterSpecies.ARMORED_POLAR_BEAR -> R.drawable.spr_sheet_polar_bear
+            MonsterSpecies.SHADOW_NECROMANCER -> R.drawable.spr_sheet_necromancer
+            MonsterSpecies.DARK_KNIGHT -> R.drawable.spr_sheet_dark_knight
+            MonsterSpecies.INFERNAL_DEMON -> R.drawable.spr_sheet_demon
+            else -> return null
+        }
+        val sheet = loadSpriteSheet4x4(resId)
+        directionalMonsterCache[species] = sheet
+        return sheet
+    }
 }
 
 @Composable

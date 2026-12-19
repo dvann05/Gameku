@@ -387,10 +387,10 @@ object GameCatalog {
     )
 
     val structures: List<StructureDef> = listOf(
-        StructureDef("windmill", "Kincir Angin", "Mempercepat tumbuh panen +25% & +260 Kekuasaan", 220, mapOf("wood" to 16, "stone" to 10), 260, 745f, 380f, 0xFFE8C85A),
-        StructureDef("forge", "Tungku Pandai Besi", "Bonus hasil tambang +1 & +420 Kekuasaan", 380, mapOf("stone" to 22, "iron_ore" to 10), 420, 1290f, 385f, 0xFFE07A52),
-        StructureDef("watchtower", "Menara Pengawas", "Simbol wibawa wilayah & +680 Kekuasaan", 620, mapOf("hardwood" to 14, "stone" to 24, "iron_ore" to 10), 680, 1020f, 200f, 0xFF7FA6C9),
-        StructureDef("monument", "Tugu Penguasa", "Monumen kristal abadi +1400 Kekuasaan", 1200, mapOf("stone" to 30, "gold_ore" to 12, "crystal" to 6), 1400, 1020f, 515f, 0xFFA77BFF)
+        StructureDef("windmill", "Kincir Angin", "Mempercepat tumbuh panen +25% & +260 Kekuasaan", 220, mapOf("wood" to 16, "stone" to 10), 260, 3945f, 2780f, 0xFFE8C85A),
+        StructureDef("forge", "Tungku Pandai Besi", "Bonus hasil tambang +1 & +420 Kekuasaan", 380, mapOf("stone" to 22, "iron_ore" to 10), 420, 4490f, 2785f, 0xFFE07A52),
+        StructureDef("watchtower", "Menara Pengawas", "Simbol wibawa wilayah & +680 Kekuasaan", 620, mapOf("hardwood" to 14, "stone" to 24, "iron_ore" to 10), 680, 4220f, 2600f, 0xFF7FA6C9),
+        StructureDef("monument", "Tugu Penguasa", "Monumen kristal abadi +1400 Kekuasaan", 1200, mapOf("stone" to 30, "gold_ore" to 12, "crystal" to 6), 1400, 4220f, 2915f, 0xFFA77BFF)
     )
 
     val craftRecipes: List<CraftRecipe> = listOf(
@@ -490,11 +490,11 @@ object GameCatalog {
     )
 
     val npcs: List<NpcDef> = listOf(
-        NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 1075f, 825f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Alun-alun kini luas dengan Kios Senjata, Kios Benih, dan Kios Ramuan!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
-        NpcDef("smith_raka", "Raka", "Pandai Besi", 1355f, 650f, 0xFFD96B43, "Cek Kios Senjata di sebelahku! Tersedia 30 Pedang Legendaris dengan stok unlimited!", "iron_ore", "Pilih pedang di Tas agar langsung muncul di tangan karaktermu dan menambah serangan!"),
-        NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 1425f, 665f, 0xFF3CCB7F, "32 jenis benih sayur & buah segar tersedia unlimited di Kios Benih sebelahku!", "wool", "Pilih benih di Tas agar karaktermu langsung membawanya dan tinggal tekan A di ladang!"),
-        NpcDef("angler_laras", "Laras", "Master Nelayan", 1565f, 845f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat bar ikan masuk zona hijau, tekan tombol A tepat waktu!"),
-        NpcDef("commander_bima", "Komandan Bima", "Kapten Perbatasan", 2130f, 765f, 0xFFD84339, "Di timur terbentang Rimba Goblin, di selatan ada Reruntuhan Golem, dan jauh di tenggara ada Kawah Naga tempat Bos Raid!", "golem_core", "Bentuk Party bersama pemain lain agar serangan & hadiah berburu meningkat hingga +45%!")
+        NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 4275f, 3225f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Alun-alun kini luas dengan Kios Senjata, Kios Benih, dan Kios Ramuan!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
+        NpcDef("smith_raka", "Raka", "Pandai Besi", 4555f, 3050f, 0xFFD96B43, "Cek Kios Senjata di sebelahku! Tersedia 30 Pedang Legendaris dengan stok unlimited!", "iron_ore", "Pilih pedang di Tas agar langsung muncul di tangan karaktermu dan menambah serangan!"),
+        NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 4625f, 3065f, 0xFF3CCB7F, "32 jenis benih sayur & buah segar tersedia unlimited di Kios Benih sebelahku!", "wool", "Pilih benih di Tas agar karaktermu langsung membawanya dan tinggal tekan A di ladang!"),
+        NpcDef("angler_laras", "Laras", "Master Nelayan", 4765f, 3245f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat bar ikan masuk zona hijau, tekan tombol A tepat waktu!"),
+        NpcDef("commander_bima", "Komandan Bima", "Kapten Perbatasan", 5330f, 3165f, 0xFFD84339, "Di timur terbentang Rimba Goblin, di selatan ada Reruntuhan Golem, di barat dan utara membentang lembah baru yang luas!", "golem_core", "Bentuk Party bersama pemain lain agar serangan & hadiah berburu meningkat hingga +45%!")
     )
 
     fun toolUpgradeCost(currentLevel: Int): Pair<Int, Map<String, Int>>? {

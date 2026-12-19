@@ -229,8 +229,8 @@ data class PartyMemberInfo(
     val outfitId: String = "tunic_emerald",
     val hatId: String = "hat_explorer",
     val zone: String = "Alun-Alun Desa",
-    val posX: Float = 1020f,
-    val posY: Float = 560f
+    val posX: Float = 4220f,
+    val posY: Float = 2960f
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "displayName" to displayName.take(30),
@@ -252,8 +252,8 @@ data class PartyMemberInfo(
             outfitId = raw["outfitId"] as? String ?: "tunic_emerald",
             hatId = raw["hatId"] as? String ?: "hat_explorer",
             zone = raw["zone"] as? String ?: "Alun-Alun Desa",
-            posX = (raw["posX"] as? Number)?.toFloat() ?: 1020f,
-            posY = (raw["posY"] as? Number)?.toFloat() ?: 560f
+            posX = (raw["posX"] as? Number)?.toFloat() ?: 4220f,
+            posY = (raw["posY"] as? Number)?.toFloat() ?: 2960f
         )
     }
 }

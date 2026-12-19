@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ import com.example.data.PartyMemberInfo
 import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
 import com.example.game.WorldBounds
+import com.example.game.WorldLayout
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.DeepForestBg
 import com.example.ui.theme.ForestBorder
@@ -135,56 +137,76 @@ fun MinimapHud(
                 val sx = size.width / WorldBounds.WIDTH
                 val sy = size.height / WorldBounds.HEIGHT
 
-                // 1. Base valley biome
+                // 1. Base valley meadow biome (Alun-Alun Heart + Bukit Kincir + Padang Bunga)
                 drawRoundRect(
-                    color = Color(0xFF3E7848),
+                    color = Color(0xFF47854E),
                     size = size,
                     cornerRadius = CornerRadius(10f, 10f)
                 )
 
-                // Forest (NW)
-                drawRect(
-                    color = Color(0xFF235935),
-                    topLeft = Offset(0f, 0f),
-                    size = Size(820f * sx, 480f * sy)
-                )
-                // Quarry (N-Center)
-                drawRect(
-                    color = Color(0xFF6B7785),
-                    topLeft = Offset(1460f * sx, 0f),
-                    size = Size(720f * sx, 540f * sy)
-                )
+                // New North Belt (y: 0..2400)
+                drawRect(Color(0xFF1E5238), Offset.Zero, Size(3200f * sx, 2400f * sy)) // Hutan Pinus Utara
+                drawRect(Color(0xFF5FA658), Offset(3200f * sx, 1050f * sy), Size(2400f * sx, 1350f * sy)) // Bukit Kincir Utara
+                drawRect(Color(0xFF8F7B58), Offset(3200f * sx, 0f), Size(2400f * sx, 1050f * sy)) // Tambang Emas Purba
+                drawRect(Color(0xFF285858), Offset(5600f * sx, 0f), Size(2600f * sx, 2400f * sy)) // Hutan Salju Utara
+                drawRect(Color(0xFFCDE7F5), Offset(8200f * sx, 0f), Size(5800f * sx, 2400f * sy)) // Gletser Utara
 
-                // Expanded Biome 1: Rimba Goblin (East: x 2180..3600, y 0..1200)
-                drawRect(
-                    color = Color(0xFF1D4D3D),
-                    topLeft = Offset(2180f * sx, 0f),
-                    size = Size(1420f * sx, 1200f * sy)
-                )
-                // Expanded Biome 2: Reruntuhan Golem (South-West: x 0..1900, y 1380..2400)
-                drawRect(
-                    color = Color(0xFF6E6254),
-                    topLeft = Offset(0f, 1380f * sy),
-                    size = Size(1900f * sx, 1020f * sy)
-                )
-                // Expanded Biome 3: Kawah Naga (South-East Raid Zone: x 1900..3600, y 1200..2400)
-                drawRect(
-                    color = Color(0xFF4D2326),
-                    topLeft = Offset(1900f * sx, 1200f * sy),
-                    size = Size(1700f * sx, 1200f * sy)
-                )
+                // New West Belt (x: 0..3200, y: 2400..5500)
+                drawRect(Color(0xFF1A4B33), Offset(0f, 2400f * sy), Size(1760f * sx, 3100f * sy)) // Hutan Purba Barat
+                drawRect(Color(0xFF7CB66E), Offset(1760f * sx, 2400f * sy), Size(1440f * sx, 2050f * sy)) // Taman Sakura Barat
+                drawRect(Color(0xFFF48FB1).copy(alpha = 0.28f), Offset(1760f * sx, 2400f * sy), Size(1440f * sx, 2050f * sy))
 
-                // Lake (drawn on top matching WorldCanvas)
-                drawOval(
-                    color = Color(0xFF28A4C4),
-                    topLeft = Offset(1530f * sx, 850f * sy),
-                    size = Size(640f * sx, 480f * sy)
-                )
+                // Central-East Heartlands (y: 2400..7050)
+                drawRect(Color(0xFF7B7E85), Offset(4660f * sx, 2400f * sy), Size(720f * sx, 540f * sy)) // Starter Quarry
+                drawRect(Color(0xFF1D4F3C), Offset(5380f * sx, 2400f * sy), Size(2740f * sx, 2150f * sy)) // Rimba Goblin
+                drawRect(Color(0xFF475775), Offset(8100f * sx, 2400f * sy), Size(3000f * sx, 2350f * sy)) // Dataran Kristal
+                drawRect(Color(0xFFC4DFEE), Offset(11100f * sx, 2400f * sy), Size(2900f * sx, 2500f * sy)) // Puncak Salju
+                drawRect(Color(0xFF1A4645), Offset(5450f * sx, 4550f * sy), Size(2680f * sx, 2450f * sy)) // Hutan Kabut
+                drawRect(Color(0xFFC6994C), Offset(8100f * sx, 4750f * sy), Size(3000f * sx, 2300f * sy)) // Sabana Emas
+                drawRect(Color(0xFF3A303B), Offset(11100f * sx, 4900f * sy), Size(2900f * sx, 2200f * sy)) // Ngarai Obsidian
+
+                // Southern Frontiers (y: 5500..9600)
+                drawRect(Color(0xFF6E6254), Offset(0f, 5500f * sy), Size(6650f * sx, 2200f * sy)) // Reruntuhan Golem
+                drawRect(Color(0xFFDDBB78), Offset(0f, 7700f * sy), Size(7100f * sx, 1900f * sy)) // Teluk Senja & Pantai Zamrud
+                drawRect(Color(0xFF2E2D52), Offset(7100f * sx, 7050f * sy), Size(3450f * sx, 2550f * sy)) // Rawa Aether
+                drawRect(Color(0xFF522326), Offset(10550f * sx, 7100f * sy), Size(3450f * sx, 2500f * sy)) // Kawah Naga
+
+                // Southern Emerald Ocean Strip
+                drawRect(Color(0xFF1F8BB0), Offset(0f, 9080f * sy), Size(7250f * sx, 520f * sy))
+
+                // Sungai Barat (Western River)
+                val westRiverPath = Path()
+                var wry = 0f
+                while (wry <= 6200f) {
+                    val wrx = WorldLayout.westRiverCenterX(wry) * sx
+                    if (wry == 0f) westRiverPath.moveTo(wrx, 0f) else westRiverPath.lineTo(wrx, wry * sy)
+                    wry += 400f
+                }
+                drawPath(westRiverPath, color = Color(0xFF28A4C4), style = Stroke(width = 1.9f, cap = StrokeCap.Round))
+
+                // Sungai Zamrud (Eastern Emerald River)
+                val riverPath = Path()
+                var ry = 0f
+                while (ry <= 7450f) {
+                    val rx = WorldLayout.riverCenterX(ry) * sx
+                    if (ry == 0f) riverPath.moveTo(rx, 0f) else riverPath.lineTo(rx, ry * sy)
+                    ry += 400f
+                }
+                drawPath(riverPath, color = Color(0xFF28A4C4), style = Stroke(width = 2.1f, cap = StrokeCap.Round))
+
+                // 7 Lakes & Oasis
+                drawOval(Color(0xFF28A4C4), Offset((WorldBounds.LAKE_CENTER_X - WorldBounds.LAKE_RADIUS_X) * sx, (WorldBounds.LAKE_CENTER_Y - WorldBounds.LAKE_RADIUS_Y) * sy), Size(WorldBounds.LAKE_RADIUS_X * 2f * sx, WorldBounds.LAKE_RADIUS_Y * 2f * sy))
+                drawOval(Color(0xFF39C5D8), Offset((WorldBounds.DEW_LAKE_X - WorldBounds.DEW_LAKE_RX) * sx, (WorldBounds.DEW_LAKE_Y - WorldBounds.DEW_LAKE_RY) * sy), Size(WorldBounds.DEW_LAKE_RX * 2f * sx, WorldBounds.DEW_LAKE_RY * 2f * sy))
+                drawOval(Color(0xFFA4E6FC), Offset((WorldBounds.GLACIER_LAKE_X - WorldBounds.GLACIER_LAKE_RX) * sx, (WorldBounds.GLACIER_LAKE_Y - WorldBounds.GLACIER_LAKE_RY) * sy), Size(WorldBounds.GLACIER_LAKE_RX * 2f * sx, WorldBounds.GLACIER_LAKE_RY * 2f * sy))
+                drawOval(Color(0xFF28A4C4), Offset((WorldBounds.LOTUS_POND_X - WorldBounds.LOTUS_POND_RX) * sx, (WorldBounds.LOTUS_POND_Y - WorldBounds.LOTUS_POND_RY) * sy), Size(WorldBounds.LOTUS_POND_RX * 2f * sx, WorldBounds.LOTUS_POND_RY * 2f * sy))
+                drawOval(Color(0xFF56B8E6), Offset((WorldBounds.AETHER_LAKE_X - WorldBounds.AETHER_LAKE_RX) * sx, (WorldBounds.AETHER_LAKE_Y - WorldBounds.AETHER_LAKE_RY) * sy), Size(WorldBounds.AETHER_LAKE_RX * 2f * sx, WorldBounds.AETHER_LAKE_RY * 2f * sy))
+                drawOval(Color(0xFF9DE3FA), Offset((WorldBounds.FROST_LAKE_X - WorldBounds.FROST_LAKE_RX) * sx, (WorldBounds.FROST_LAKE_Y - WorldBounds.FROST_LAKE_RY) * sy), Size(WorldBounds.FROST_LAKE_RX * 2f * sx, WorldBounds.FROST_LAKE_RY * 2f * sy))
+                drawOval(Color(0xFF28A4C4), Offset((WorldBounds.OASIS_X - WorldBounds.OASIS_RX) * sx, (WorldBounds.OASIS_Y - WorldBounds.OASIS_RY) * sy), Size(WorldBounds.OASIS_RX * 2f * sx, WorldBounds.OASIS_RY * 2f * sy))
 
                 // Raid Arena Ring
                 val arenaCenter = Offset(WorldBounds.RAID_ARENA_X * sx, WorldBounds.RAID_ARENA_Y * sy)
                 drawCircle(
-                    color = Color(0xFFFF6E40).copy(alpha = 0.55f),
+                    color = Color(0xFFFF6E40).copy(alpha = 0.65f),
                     radius = WorldBounds.RAID_ARENA_RADIUS * sx,
                     center = arenaCenter,
                     style = Stroke(width = 1.6f)

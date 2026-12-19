@@ -204,10 +204,17 @@ fun WorldCanvas(
                 return@withTransform
             }
 
-            // === MAIN WORLD (LEMBAH AGUNG) ===
-            // 1. Lush Valley Terrain Base & Expanded Frontier Biomes
+            // === MAIN WORLD (LEMBAH AGUNG — 14,000 x 9,600 EXPANDED CONTINENT) ===
+            val cullMinX = camX - 280f
+            val cullMaxX = camX + visibleW + 280f
+            val cullMinY = camY - 300f
+            val cullMaxY = camY + visibleH + 300f
+            fun inView(wx: Float, wy: Float): Boolean =
+                wx in cullMinX..cullMaxX && wy in cullMinY..cullMaxY
+
+            // 1. Lush Valley Terrain Base & Expanded 12-Biome Continent
             drawTerrainAndBiomes(t, atlas)
-            drawExpandedFrontierBiomes(t, labelPaint, atlas)
+            drawExpandedContinentTerrain(t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
 
             // 2. Cobblestone Village Paths & Courtyard
             drawVillageRoads(atlas)
@@ -225,12 +232,6 @@ fun WorldCanvas(
 
             // 5. Y-Depth Sorted World Entities (Reused queue + viewport culling for smooth 60fps!)
             depthQueue.clear()
-            val cullMinX = camX - 240f
-            val cullMaxX = camX + visibleW + 240f
-            val cullMinY = camY - 260f
-            val cullMaxY = camY + visibleH + 260f
-            fun inView(wx: Float, wy: Float): Boolean =
-                wx in cullMinX..cullMaxX && wy in cullMinY..cullMaxY
 
             // Gerbang Wilayahku (House Building Entrance in Main World)
             if (inView(WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y)) {
@@ -262,8 +263,9 @@ fun WorldCanvas(
                 depthQueue.add((WorldBounds.RANK_MONUMENT_Y + 32f) to { drawSovereignMonument(t, labelPaint, atlas) })
             }
 
-            // Interactive Kiosks & Atmospheric Village & Quarry Decor Props
+            // Interactive Kiosks & Atmospheric Village, Quarry & Expanded Continent Decor Props
             addWorldDecorProps(depthQueue, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
+            addExpandedContinentProps(depthQueue, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
 
             // Resource Nodes (Trees & Crystal Quarry Rocks — culled off-screen)
             for (node in state.nodes) {
@@ -314,8 +316,8 @@ fun WorldCanvas(
                 drawWaypointGuideArrow(state.playerX, state.playerY, wp, t, labelPaint)
             }
 
-            // 13. Ambient Sunbeams & Fireflies
-            drawAmbientAtmosphere(t)
+            // 13. Biome-Localized Ambient Atmosphere (Fireflies, Snow, Crystal Sparkles & Embers)
+            drawLocalizedAtmosphere(t, camX, camY, visibleW, visibleH)
 
             // 14. Floating Reward Popups
             for (pop in state.popups) {
@@ -336,6 +338,9 @@ fun WorldCanvas(
 }
 
 private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
+    val ox = WorldBounds.OX
+    val oy = WorldBounds.OY
+
     // Rich hand-painted sunlit meadow base (seamless tiled texture — clean ground under trees & mining!)
     drawRect(
         brush = atlas.grassBrush,
@@ -343,24 +348,24 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
         size = Size(WorldBounds.WIDTH, WorldBounds.HEIGHT)
     )
 
-    // Homestead warm sunlit highlight (Center-North)
+    // Homestead warm sunlit highlight (Heart of Lembah Agung)
     drawRoundRect(
         color = Color(0xFF9BE06A).copy(alpha = 0.14f),
-        topLeft = Offset(775f, 145f),
+        topLeft = Offset(775f + ox, 145f + oy),
         size = Size(510f, 405f),
         cornerRadius = CornerRadius(48f, 48f)
     )
 
-    // Decorative wildflower tufts scattered deterministically
+    // Decorative wildflower tufts scattered deterministically around Alun-Alun
     val flowers = listOf(
-        Offset(830f, 640f) to Color(0xFFF6D55C),
-        Offset(860f, 665f) to Color(0xFFFF8A65),
-        Offset(910f, 940f) to Color(0xFFF7F2E4),
-        Offset(1140f, 975f) to Color(0xFFF6D55C),
-        Offset(1460f, 700f) to Color(0xFF80DEEA),
-        Offset(770f, 1080f) to Color(0xFFFF8A65),
-        Offset(1320f, 1150f) to Color(0xFFF6D55C),
-        Offset(660f, 420f) to Color(0xFFF7F2E4)
+        Offset(830f + ox, 640f + oy) to Color(0xFFF6D55C),
+        Offset(860f + ox, 665f + oy) to Color(0xFFFF8A65),
+        Offset(910f + ox, 940f + oy) to Color(0xFFF7F2E4),
+        Offset(1140f + ox, 975f + oy) to Color(0xFFF6D55C),
+        Offset(1460f + ox, 700f + oy) to Color(0xFF80DEEA),
+        Offset(770f + ox, 1080f + oy) to Color(0xFFFF8A65),
+        Offset(1320f + ox, 1150f + oy) to Color(0xFFF6D55C),
+        Offset(660f + ox, 420f + oy) to Color(0xFFF7F2E4)
     )
     val sway = sin(t * 2.2f) * 2.5f
     for ((pos, col) in flowers) {
@@ -379,27 +384,38 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
 }
 
 private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
+    val ox = WorldBounds.OX
+    val oy = WorldBounds.OY
     val roadBorder = Color(0xFF8C6E45)
 
     // Main North-South avenue from House to Village Plaza
-    drawRoundRect(roadBorder, Offset(972f, 420f), Size(96f, 460f), CornerRadius(30f, 30f))
-    drawRoundRect(atlas.cobbleBrush, Offset(980f, 426f), Size(80f, 448f), CornerRadius(26f, 26f))
+    drawRoundRect(roadBorder, Offset(972f + ox, 420f + oy), Size(96f, 460f), CornerRadius(30f, 30f))
+    drawRoundRect(atlas.cobbleBrush, Offset(980f + ox, 426f + oy), Size(80f, 448f), CornerRadius(26f, 26f))
 
-    // East-West road connecting Farm, Plaza, Trade Board, and Pier
-    drawRoundRect(roadBorder, Offset(540f, 760f), Size(1060f, 88f), CornerRadius(32f, 32f))
-    drawRoundRect(atlas.cobbleBrush, Offset(546f, 768f), Size(1048f, 72f), CornerRadius(26f, 26f))
+    // Northern scenic avenues looping left & right of Gerbang Wilayahku up into Bukit Kincir Utara
+    drawRoundRect(roadBorder, Offset(776f + ox, -40f + oy), Size(68f, 390f), CornerRadius(22f, 22f))
+    drawRoundRect(atlas.cobbleBrush, Offset(782f + ox, -34f + oy), Size(56f, 378f), CornerRadius(18f, 18f))
+    drawRoundRect(roadBorder, Offset(1210f + ox, -40f + oy), Size(68f, 390f), CornerRadius(22f, 22f))
+    drawRoundRect(atlas.cobbleBrush, Offset(1216f + ox, -34f + oy), Size(56f, 378f), CornerRadius(18f, 18f))
+
+    // East-West grand road connecting Taman Sakura Barat, Alun-Alun, Trade Board, and Pier
+    drawRoundRect(roadBorder, Offset(0f + ox, 760f + oy), Size(1600f, 88f), CornerRadius(32f, 32f))
+    drawRoundRect(atlas.cobbleBrush, Offset(6f + ox, 768f + oy), Size(1588f, 72f), CornerRadius(26f, 26f))
 
     // Expanded Grand Village Plaza Cobblestone Courtyard (spacious, non-crowded!)
-    drawRoundRect(roadBorder, Offset(860f, 550f), Size(770f, 575f), CornerRadius(52f, 52f))
-    drawRoundRect(atlas.cobbleBrush, Offset(872f, 562f), Size(746f, 551f), CornerRadius(46f, 46f))
-    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.55f), radius = 110f, center = Offset(1240f, 825f), style = Stroke(4f))
+    drawRoundRect(roadBorder, Offset(860f + ox, 550f + oy), Size(770f, 575f), CornerRadius(52f, 52f))
+    drawRoundRect(atlas.cobbleBrush, Offset(872f + ox, 562f + oy), Size(746f, 551f), CornerRadius(46f, 46f))
+    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.55f), radius = 110f, center = Offset(1240f + ox, 825f + oy), style = Stroke(4f))
 
     // Trail to Forest & Quarry
-    drawRoundRect(atlas.cobbleBrush, Offset(620f, 315f), Size(380f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
-    drawRoundRect(atlas.cobbleBrush, Offset(1040f, 315f), Size(430f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
+    drawRoundRect(atlas.cobbleBrush, Offset(620f + ox, 315f + oy), Size(380f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
+    drawRoundRect(atlas.cobbleBrush, Offset(1040f + ox, 315f + oy), Size(430f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
 }
 
 private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
+    val ox = WorldBounds.OX
+    val oy = WorldBounds.OY
+
     // Sandy shore rim
     drawOval(
         color = Color(0xFFD9C08B),
@@ -425,25 +441,25 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     drawCircle(
         color = Color.White.copy(alpha = a1),
         radius = r1,
-        center = Offset(1855f, 1020f),
+        center = Offset(1855f + ox, 1020f + oy),
         style = Stroke(3f)
     )
-    val fishX = 1860f + cos(t * 0.9f) * 75f
-    val fishY = 1120f + sin(t * 1.4f) * 40f
+    val fishX = 1860f + ox + cos(t * 0.9f) * 75f
+    val fishY = 1120f + oy + sin(t * 1.4f) * 40f
     drawOval(Color(0xFF104960).copy(alpha = 0.55f), Offset(fishX - 16f, fishY - 7f), Size(32f, 14f))
 
     // Floating Lily Pads & Cattails on the lake
     val lilyBob = sin(t * 1.8f) * 2.5f
-    drawSprite(atlas.lakeLily, cx = 2040f, bottomY = 1040f + lilyBob, targetHeight = 82f)
-    drawSprite(atlas.lakeLily, cx = 1790f, bottomY = 1235f - lilyBob, targetHeight = 74f, flipX = true)
+    drawSprite(atlas.lakeLily, cx = 2040f + ox, bottomY = 1040f + oy + lilyBob, targetHeight = 82f)
+    drawSprite(atlas.lakeLily, cx = 1790f + ox, bottomY = 1235f + oy - lilyBob, targetHeight = 74f, flipX = true)
 
     // Gently bobbing Wooden Rowboat on the turquoise lake
     val boatBob = sin(t * 2.1f) * 3.5f
     val boatTilt = sin(t * 1.6f) * 2.4f
-    drawSprite(atlas.lakeBoat, cx = 1955f, bottomY = 1175f + boatBob, targetHeight = 86f, rotationDegrees = boatTilt)
+    drawSprite(atlas.lakeBoat, cx = 1955f + ox, bottomY = 1175f + oy + boatBob, targetHeight = 86f, rotationDegrees = boatTilt)
 
     // Hand-Painted Wooden Fishing Dock extending onto the water
-    drawSprite(atlas.lakeDock, cx = 1665f, bottomY = 1048f, targetHeight = 148f)
+    drawSprite(atlas.lakeDock, cx = 1665f + ox, bottomY = 1048f + oy, targetHeight = 148f)
 }
 
 private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
@@ -781,27 +797,29 @@ private fun addWorldDecorProps(
     cullMinY: Float,
     cullMaxY: Float
 ) {
+    val ox = WorldBounds.OX
+    val oy = WorldBounds.OY
     fun vis(x: Float, y: Float) = x in cullMinX..cullMaxX && y in cullMinY..cullMaxY
 
-    // 1. Crystal Quarry Mine Entrance & Tool Crate (North-East)
-    if (vis(1760f, 185f)) {
-        depthQueue.add(185f to {
-            drawBuildingFoundation(1760f, 170f, width = 148f, height = 48f)
-            drawSprite(atlas.mineEntrance, cx = 1760f, bottomY = 185f, targetHeight = 148f)
+    // 1. Crystal Quarry Mine Entrance & Tool Crate (North-East of Village)
+    if (vis(1760f + ox, 185f + oy)) {
+        depthQueue.add((185f + oy) to {
+            drawBuildingFoundation(1760f + ox, 170f + oy, width = 148f, height = 48f)
+            drawSprite(atlas.mineEntrance, cx = 1760f + ox, bottomY = 185f + oy, targetHeight = 148f)
         })
     }
-    if (vis(1655f, 228f)) {
-        depthQueue.add(228f to {
-            drawGroundedShadow(1655f, 224f, 54f, 18f, alpha = 0.38f)
-            drawSprite(atlas.mineCrate, cx = 1655f, bottomY = 228f, targetHeight = 64f)
+    if (vis(1655f + ox, 228f + oy)) {
+        depthQueue.add((228f + oy) to {
+            drawGroundedShadow(1655f + ox, 224f + oy, 54f, 18f, alpha = 0.38f)
+            drawSprite(atlas.mineCrate, cx = 1655f + ox, bottomY = 228f + oy, targetHeight = 64f)
         })
     }
 
     // 2. Expanded Grand Village Plaza — Spacious Interactive Kiosks & Centerpiece Well
-    if (vis(1240f, 825f)) {
-        depthQueue.add(832f to {
-            drawGroundedShadow(1240f, 826f, 74f, 26f, alpha = 0.42f)
-            drawSprite(atlas.propWell, cx = 1240f, bottomY = 832f, targetHeight = 90f)
+    if (vis(1240f + ox, 825f + oy)) {
+        depthQueue.add((832f + oy) to {
+            drawGroundedShadow(1240f + ox, 826f + oy, 74f, 26f, alpha = 0.42f)
+            drawSprite(atlas.propWell, cx = 1240f + ox, bottomY = 832f + oy, targetHeight = 90f)
         })
     }
     if (vis(WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y)) {
@@ -840,21 +858,27 @@ private fun addWorldDecorProps(
             drawContext.canvas.nativeCanvas.drawText("Papan Misi", qx, qy + 22f, labelPaint)
         })
     }
-    if (vis(975f, 1080f)) {
-        depthQueue.add(1080f to {
-            drawGroundedShadow(975f, 1072f, 122f, 36f, alpha = 0.42f)
-            drawSprite(atlas.propWagon, cx = 975f, bottomY = 1080f, targetHeight = 106f)
+    if (vis(975f + ox, 1080f + oy)) {
+        depthQueue.add((1080f + oy) to {
+            drawGroundedShadow(975f + ox, 1072f + oy, 122f, 36f, alpha = 0.42f)
+            drawSprite(atlas.propWagon, cx = 975f + ox, bottomY = 1080f + oy, targetHeight = 106f)
         })
     }
-    if (vis(1375f, 1085f)) {
-        depthQueue.add(1085f to {
-            drawGroundedShadow(1375f, 1080f, 72f, 24f, alpha = 0.38f)
-            drawSprite(atlas.propProduceCrates, cx = 1375f, bottomY = 1085f, targetHeight = 68f)
+    if (vis(1375f + ox, 1085f + oy)) {
+        depthQueue.add((1085f + oy) to {
+            drawGroundedShadow(1375f + ox, 1080f + oy, 72f, 24f, alpha = 0.38f)
+            drawSprite(atlas.propProduceCrates, cx = 1375f + ox, bottomY = 1085f + oy, targetHeight = 68f)
         })
     }
 
-    // 3. Crossroads Wooden Signposts
-    val signposts = listOf(Offset(845f, 755f), Offset(1660f, 745f), Offset(1110f, 1170f))
+    // 3. Crossroads Wooden Signposts (including West & North expansion gateways!)
+    val signposts = listOf(
+        Offset(845f + ox, 755f + oy),
+        Offset(1660f + ox, 745f + oy),
+        Offset(1110f + ox, 1170f + oy),
+        Offset(160f + ox, 748f + oy),
+        Offset(748f + ox, 85f + oy)
+    )
     for (p in signposts) {
         if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
@@ -865,8 +889,8 @@ private fun addWorldDecorProps(
 
     // 5. Warm Glowing Street Lanterns framing the Expanded Plaza
     val lanterns = listOf(
-        Offset(910f, 575f), Offset(1105f, 575f), Offset(1395f, 575f),
-        Offset(895f, 975f), Offset(1395f, 995f)
+        Offset(910f + ox, 575f + oy), Offset(1105f + ox, 575f + oy), Offset(1395f + ox, 575f + oy),
+        Offset(895f + ox, 975f + oy), Offset(1395f + ox, 995f + oy)
     )
     val glowPulse = 0.22f + 0.10f * sin(t * 3.4f)
     for (p in lanterns) {
@@ -887,7 +911,7 @@ private fun addWorldDecorProps(
     }
 
     // 6. Decorative Berry Bushes & Village Treasure Chest
-    val bushes = listOf(Offset(825f, 455f), Offset(1220f, 460f), Offset(745f, 870f))
+    val bushes = listOf(Offset(825f + ox, 455f + oy), Offset(1220f + ox, 460f + oy), Offset(745f + ox, 870f + oy))
     for (p in bushes) {
         if (!vis(p.x, p.y)) continue
         depthQueue.add(p.y to {
@@ -895,10 +919,10 @@ private fun addWorldDecorProps(
             drawSprite(atlas.propBerryBush, cx = p.x, bottomY = p.y, targetHeight = 56f)
         })
     }
-    if (vis(1152f, 445f)) {
-        depthQueue.add(445f to {
-            drawGroundedShadow(1152f, 442f, 46f, 16f, alpha = 0.40f)
-            drawSprite(atlas.propChestOpen, cx = 1152f, bottomY = 445f, targetHeight = 52f)
+    if (vis(1152f + ox, 445f + oy)) {
+        depthQueue.add((445f + oy) to {
+            drawGroundedShadow(1152f + ox, 442f + oy, 46f, 16f, alpha = 0.40f)
+            drawSprite(atlas.propChestOpen, cx = 1152f + ox, bottomY = 445f + oy, targetHeight = 52f)
         })
     }
 }
