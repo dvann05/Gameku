@@ -1278,6 +1278,25 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.5f))
     }
 
+    // Equipped weapon / held item resolution (cached bitmaps, zero allocation per frame)
+    val isCombatSwing = swingActive && (state.heroAction == HeroActionKind.SWORD || state.heroAction == HeroActionKind.SKILL)
+    val isToolAction = swingActive && !isCombatSwing
+    val heldId = state.heldItemId
+    val heldBmp = if (heldId != null && state.save.countOf(heldId) > 0 && !state.fishing.active && !isToolAction) {
+        atlas.getItemBitmap(heldId)
+    } else null
+    val eqWeaponId = state.equippedWeaponId
+    val eqWeaponBmp = if (
+        heldBmp == null && eqWeaponId != null && !isMage && !state.fishing.active && !isToolAction &&
+        state.save.countOf(eqWeaponId) > 0
+    ) atlas.getItemBitmap(eqWeaponId) else null
+
+    // Facing up: weapon is behind the hero's body, so draw it before the sprite
+    val weaponBehind = facingUp && !isCombatSwing
+    if (eqWeaponBmp != null && weaponBehind) {
+        drawEquippedWeapon(eqWeaponBmp, eqWeaponId!!, state, cx, cy, facingLeft, facingUp, facingDown, swingProgress, isCombatSwing)
+    }
+
     // True 4-Directional & Context-Action Animated Hero Sprite (steady upright posture)
     val targetH = if (swingActive && state.heroAction == HeroActionKind.SKILL) 114f else 104f
     drawSprite(
@@ -1289,19 +1308,7 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         hitFlash = state.playerHitFlash > 0f
     )
 
-    // Render Equipped Weapon (30 Legendary Swords!) directly in Hero's hand!
-    val eqWeaponId = state.equippedWeaponId
-    val eqWeaponBmp = if (eqWeaponId != null && state.save.countOf(eqWeaponId) > 0 && !state.fishing.active) {
-        atlas.getItemBitmap(eqWeaponId)
-    } else null
-
-    val heldId = state.heldItemId
-    val heldBmp = if (heldId != null && state.save.countOf(heldId) > 0 && !state.fishing.active) {
-        atlas.getItemBitmap(heldId)
-    } else null
-
     if (heldBmp != null) {
-        // Character visibly carries the selected item (seed bag, fruit, potion, fish, etc.) in hand!
         val handX = when {
             facingLeft -> cx - 26f
             facingUp -> cx + 22f
@@ -1310,78 +1317,9 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         val handY = cy + 4f
         drawCircle(Color(0xFF14241A).copy(alpha = 0.55f), 19f, Offset(handX, handY - 14f))
         drawCircle(Color(0xFFF2C14E).copy(alpha = 0.80f), 19f, Offset(handX, handY - 14f), style = Stroke(2f))
-        drawSprite(
-            bitmap = heldBmp,
-            cx = handX,
-            bottomY = handY + 2f,
-            targetHeight = 32f
-        )
-    } else if (eqWeaponBmp != null) {
-        // Equipped Sword sits directly in the bare-handed Hero's grip (old weapon 100% gone!)
-        val slashAngle = if (swingActive && (state.heroAction == HeroActionKind.SWORD || state.heroAction == HeroActionKind.SKILL)) {
-            if (facingLeft) -115f + swingProgress * 165f else 115f - swingProgress * 165f
-        } else {
-            when {
-                facingLeft -> -22f
-                facingUp -> 24f
-                facingDown -> -18f
-                else -> 22f
-            }
-        }
-        val weapX = when {
-            facingLeft -> cx - 22f
-            facingUp -> cx + 22f
-            facingDown -> cx - 22f
-            else -> cx + 22f
-        }
-        val weapY = cy + 6f
-        val weaponFx = GameCatalog.weaponEffectById[eqWeaponId]
-        // Elemental & Quality Weapon Swing Trail + Sparks!
-        if (swingActive && (state.heroAction == HeroActionKind.SWORD || state.heroAction == HeroActionKind.SKILL) && weaponFx != null) {
-            val fxColor = Color(weaponFx.effectType.fxColorHex)
-            val qualityScale = when (weaponFx.quality) {
-                com.example.data.WeaponQuality.BIASA -> 0.85f
-                com.example.data.WeaponQuality.LANGKA -> 1.0f
-                com.example.data.WeaponQuality.EPIK -> 1.18f
-                com.example.data.WeaponQuality.LEGENDARIS -> 1.35f
-                com.example.data.WeaponQuality.MITOLOGI -> 1.55f
-            }
-            val arcR = 46f * qualityScale
-            val arcAlpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.95f)
-            val baseAngle = if (facingLeft) 135f else -45f
-            drawArc(
-                color = fxColor.copy(alpha = arcAlpha),
-                startAngle = baseAngle - 55f,
-                sweepAngle = 115f * swingProgress.coerceIn(0.25f, 1f),
-                useCenter = false,
-                topLeft = Offset(cx - arcR, cy - arcR),
-                size = Size(arcR * 2f, arcR * 2f),
-                style = Stroke(width = 7f * qualityScale, cap = StrokeCap.Round)
-            )
-            val sparkCount = when (weaponFx.quality) {
-                com.example.data.WeaponQuality.BIASA -> 3
-                com.example.data.WeaponQuality.LANGKA -> 4
-                com.example.data.WeaponQuality.EPIK -> 6
-                else -> 8
-            }
-            for (i in 0 until sparkCount) {
-                val a = ((baseAngle - 45f + i * (100f / sparkCount)) * PI.toFloat() / 180f)
-                val dist = (26f + swingProgress * 38f) * qualityScale
-                drawCircle(
-                    color = fxColor.copy(alpha = (1f - swingProgress) * 0.92f),
-                    radius = (4.5f * qualityScale) * (1f - swingProgress * 0.5f),
-                    center = Offset(cx + cos(a) * dist, cy + sin(a) * dist)
-                )
-            }
-        }
-        drawSprite(
-            bitmap = eqWeaponBmp,
-            cx = weapX,
-            bottomY = weapY,
-            targetHeight = if (swingActive) 64f else 54f,
-            flipX = facingLeft || facingDown,
-            rotationDegrees = slashAngle
-        )
+        drawSprite(bitmap = heldBmp, cx = handX, bottomY = handY + 2f, targetHeight = 32f)
+    } else if (eqWeaponBmp != null && !weaponBehind) {
+        drawEquippedWeapon(eqWeaponBmp, eqWeaponId!!, state, cx, cy, facingLeft, facingUp, facingDown, swingProgress, isCombatSwing)
     }
 
     drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)
@@ -1395,4 +1333,76 @@ private fun DrawScope.drawAmbientAtmosphere(t: Float) {
         val alpha = 0.25f + 0.35f * sin(t * 3.2f + i * 1.3f)
         drawCircle(Color(0xFFFFF5B8).copy(alpha = alpha), 4.5f, Offset(fx, fy))
     }
+}
+
+private fun DrawScope.drawEquippedWeapon(
+    bmp: androidx.compose.ui.graphics.ImageBitmap,
+    weaponId: String,
+    state: GameWorldUiState,
+    cx: Float,
+    cy: Float,
+    facingLeft: Boolean,
+    facingUp: Boolean,
+    facingDown: Boolean,
+    swingProgress: Float,
+    isCombatSwing: Boolean
+) {
+    // Mirror for left side; down-facing hero holds sword in screen-left hand
+    val mirrored = facingLeft || facingDown
+    val side = if (mirrored) -1f else 1f
+    val slashAngle = if (isCombatSwing) {
+        side * (115f - swingProgress * 165f)
+    } else {
+        side * if (facingUp) 24f else 20f
+    }
+    val weapX = cx + side * 22f
+    val weapY = cy + if (facingUp) 2f else 6f
+
+    val weaponFx = GameCatalog.weaponEffectById[weaponId]
+    if (isCombatSwing && weaponFx != null) {
+        val fxColor = Color(weaponFx.effectType.fxColorHex)
+        val qualityScale = when (weaponFx.quality) {
+            com.example.data.WeaponQuality.BIASA -> 0.85f
+            com.example.data.WeaponQuality.LANGKA -> 1.0f
+            com.example.data.WeaponQuality.EPIK -> 1.18f
+            com.example.data.WeaponQuality.LEGENDARIS -> 1.35f
+            com.example.data.WeaponQuality.MITOLOGI -> 1.55f
+        }
+        val arcR = 46f * qualityScale
+        val arcAlpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.95f)
+        // Arc centred on the real facing direction (works for up/down too)
+        val fx = if (state.facingX == 0f && state.facingY == 0f) 1f else state.facingX
+        val baseAngle = (kotlin.math.atan2(state.facingY, fx) * 180f / PI.toFloat())
+        drawArc(
+            color = fxColor.copy(alpha = arcAlpha),
+            startAngle = baseAngle - 57f,
+            sweepAngle = 115f * swingProgress.coerceIn(0.25f, 1f),
+            useCenter = false,
+            topLeft = Offset(cx - arcR, cy - arcR),
+            size = Size(arcR * 2f, arcR * 2f),
+            style = Stroke(width = 7f * qualityScale, cap = StrokeCap.Round)
+        )
+        val sparkCount = when (weaponFx.quality) {
+            com.example.data.WeaponQuality.BIASA -> 3
+            com.example.data.WeaponQuality.LANGKA -> 4
+            com.example.data.WeaponQuality.EPIK -> 6
+            else -> 8
+        }
+        val dist = (26f + swingProgress * 38f) * qualityScale
+        val sparkAlpha = (1f - swingProgress) * 0.92f
+        val sparkR = (4.5f * qualityScale) * (1f - swingProgress * 0.5f)
+        for (i in 0 until sparkCount) {
+            val a = ((baseAngle - 50f + i * (100f / sparkCount)) * PI.toFloat() / 180f)
+            drawCircle(fxColor.copy(alpha = sparkAlpha), sparkR, Offset(cx + cos(a) * dist, cy + sin(a) * dist))
+        }
+    }
+    drawSprite(
+        bitmap = bmp,
+        cx = weapX,
+        bottomY = weapY,
+        targetHeight = if (isCombatSwing) 64f else 54f,
+        flipX = mirrored,
+        rotationDegrees = slashAngle,
+        hitFlash = state.playerHitFlash > 0f
+    )
 }
