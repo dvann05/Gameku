@@ -10,6 +10,7 @@ import com.example.data.GameCatalog
 import com.example.data.GameRepository
 import com.example.data.ItemCategory
 import com.example.data.MonsterLoot
+import com.example.data.MultiplayerClient
 import com.example.data.LivestockState
 import com.example.data.NpcDef
 import com.example.data.PartyGroup
@@ -18,6 +19,7 @@ import com.example.data.PlacedPasturePen
 import com.example.data.PlayerSave
 import com.example.data.RaidBossDef
 import com.example.data.RealmProfile
+import com.example.data.RemotePlayer
 import com.example.data.TradeListing
 import com.example.data.UiState
 import com.example.data.VillageMessage
@@ -255,6 +257,14 @@ class GameViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
+    private val multiplayerClient = MultiplayerClient(
+        scope = viewModelScope,
+        selfUid = currentUserId
+    )
+    val mpConnected: StateFlow<Boolean> = multiplayerClient.connected
+    val mpOnlineCount: StateFlow<Int> = multiplayerClient.onlineCount
+    val mpRemotePlayers: StateFlow<List<RemotePlayer>> = multiplayerClient.remotePlayers
+
     @Volatile
     private var analogX: Float = 0f
 
@@ -313,6 +323,16 @@ class GameViewModel(
                             nearbyTarget = findNearestTarget(it.playerX, it.playerY, it.nodes, it.monsters, loaded, currentActiveRaid())
                         )
                     }
+                    val snap = _uiState.value
+                    multiplayerClient.start(
+                        displayName = loaded.displayName,
+                        level = loaded.level.toInt(),
+                        heroClass = if (snap.useMageClass) "MAGE" else "WARRIOR",
+                        weaponId = snap.equippedWeaponId.orEmpty(),
+                        x = snap.playerX,
+                        y = snap.playerY,
+                        roomId = if (snap.inEstate) "estate:$currentUserId" else "valley"
+                    )
                 },
                 onFailure = { err ->
                     _uiState.update {
@@ -1143,6 +1163,26 @@ class GameViewModel(
                         lastSyncedY = py
                         syncMyPartyLocationAsync(myParty.id, updatedSave, px, py, WorldLayout.zoneNameFor(px, py))
                     }
+
+                    // Companion VPS real-time multiplayer room & position sync (~12 Hz throttled)
+                    val mpRoom = if (state.inEstate) "estate:$currentUserId" else "valley"
+                    val mpFacing = when {
+                        kotlin.math.abs(fx) > kotlin.math.abs(fy) -> if (fx >= 0f) "right" else "left"
+                        fy < 0f -> "up"
+                        else -> "down"
+                    }
+                    val mpAction = if (state.swingTimer > 0f) "swing" else if (isMoving) "walk" else "idle"
+                    multiplayerClient.joinRoom(mpRoom)
+                    multiplayerClient.sendMoveIfNeeded(
+                        x = px,
+                        y = py,
+                        facing = mpFacing,
+                        action = mpAction,
+                        heroClass = if (state.useMageClass) "MAGE" else "WARRIOR",
+                        weaponId = state.equippedWeaponId.orEmpty(),
+                        level = updatedSave.level.toInt(),
+                        nowMs = nowMs
+                    )
 
                     val target = if (state.inEstate) {
                         findNearestTargetInEstate(px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals)
@@ -3026,6 +3066,11 @@ class GameViewModel(
     }
 
     private fun PlayerSave.withRecomputedPower(): PlayerSave = copy(powerScore = computePowerScore())
+
+    override fun onCleared() {
+        multiplayerClient.stop()
+        super.onCleared()
+    }
 
     private companion object {
         const val FAR_AI_SKIP_DIST = 1500f

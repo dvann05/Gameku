@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Izinkan WebSocket ws:// khusus ke IP dedicated VPS multiplayer Lembah Agung -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">191.222.39.82</domain>
+    </domain-config>
+</network-security-config>

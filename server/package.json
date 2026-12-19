@@ -1,0 +1,21 @@
+{
+  "name": "lembahagung-multiplayer-server",
+  "version": "1.0.0",
+  "description": "Real-time WebSocket multiplayer companion server for Gameku (Lembah Agung) with Firebase Auth verification",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "firebase-admin": "^13.1.0",
+    "ws": "^8.18.0"
+  }
+}

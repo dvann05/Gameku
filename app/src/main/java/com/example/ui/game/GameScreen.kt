@@ -113,6 +113,7 @@ fun GameScreen(
     val openPartiesState by viewModel.openPartiesState.collectAsStateWithLifecycle()
     val myPartiesState by viewModel.myPartiesState.collectAsStateWithLifecycle()
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
+    val mpRemotePlayers by viewModel.mpRemotePlayers.collectAsStateWithLifecycle()
     val audio = rememberGameAudioManager()
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
@@ -227,7 +228,16 @@ fun GameScreen(
     } ?: 0
 
     val myParty = (myPartiesState as? UiState.Success)?.data?.firstOrNull()
-    val partyTeammates = myParty?.members?.values?.filter { it.uid != viewModel.currentUserId }.orEmpty()
+    val partyTeammates = remember(myParty, mpRemotePlayers, viewModel.currentUserId) {
+        val merged = LinkedHashMap<String, com.example.data.PartyMemberInfo>()
+        myParty?.members?.values
+            ?.filter { it.uid != viewModel.currentUserId }
+            ?.forEach { merged[it.uid] = it }
+        mpRemotePlayers
+            .filter { it.uid != viewModel.currentUserId }
+            .forEach { merged[it.uid] = it.toPartyMemberInfo() }
+        merged.values.toList()
+    }
     val allRaids = (bossRaidsState as? UiState.Success)?.data.orEmpty()
     val activeRaid = allRaids.firstOrNull { it.status == "ACTIVE" && it.currentHp > 0L }
     val claimableRaidCount = allRaids.count {

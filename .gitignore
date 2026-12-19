@@ -26,3 +26,8 @@ key.properties
 google-services.json
 .android-preview/
 *-debug.log
+server/node_modules/
+server/.env
+server/logs/
+*service-account*.json
+firebase-service-account.json
