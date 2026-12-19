@@ -1761,8 +1761,13 @@ class GameViewModel(
             else -> 5.0f             // Ikan Nila Biasa (28G) — minimal 5 detik!
         }
         emitSfx(SfxType.FISH_CAST, volume = 0.80f)
+        val dx = castX - state.playerX
+        val dy = castY - state.playerY
+        val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
         _uiState.update {
             it.copy(
+                facingX = dx / dist,
+                facingY = dy / dist,
                 fishing = FishingMinigameState(
                     active = true,
                     waitRemainingSec = waitSec,
@@ -2452,7 +2457,49 @@ class GameViewModel(
         showBanner("Nama penguasa diperbarui menjadi $cleaned!")
     }
 
-    // --- CHARACTER COSTUME & APPEARANCE STUDIO ---
+    // --- CHARACTER CREATION & TIER COSTUME STUDIO ---
+
+    fun completeCharacterCreation(rawName: String) {
+        val cleaned = rawName.trim().take(24)
+        if (cleaned.length < 2) {
+            showBanner("Nama karakter minimal 2 huruf!")
+            return
+        }
+        val save = _uiState.value.save
+        val updated = save.copy(
+            displayName = cleaned,
+            appearance = save.appearance.copy(
+                equippedTier = 1,
+                characterCreated = true
+            )
+        )
+        _uiState.update { it.copy(save = updated) }
+        saveImmediately()
+        showBanner("Selamat datang di Lembah Agung, $cleaned!")
+    }
+
+    fun selectCharacterTier(tier: Int) {
+        val save = _uiState.value.save
+        val tierDef = com.example.data.CharacterTiers.byTier(tier)
+        if (!com.example.data.CharacterTiers.isUnlocked(tier, save.level)) {
+            showBanner("Butuh Level ${tierDef.minLevel} untuk membuka ${tierDef.name}!")
+            return
+        }
+        val updated = save.copy(
+            appearance = save.appearance.copy(equippedTier = tierDef.tier)
+        )
+        val newMaxHp = computeMaxHp(updated)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                maxPlayerHp = newMaxHp,
+                playerHp = it.playerHp.coerceAtMost(newMaxHp),
+                popups = it.popups + createPopup("Kostum: ${tierDef.name}", it.playerX, it.playerY - 46f, tierDef.accentHex)
+            )
+        }
+        showBanner("Mengenakan ${tierDef.name}! (+${tierDef.bonusAtk} ATK, +${tierDef.bonusHp} HP)")
+        scheduleCloudSave()
+    }
 
     fun setSkinTone(skinId: String) {
         if (!com.example.data.CosmeticCatalog.skinById.containsKey(skinId)) return
@@ -3025,7 +3072,9 @@ class GameViewModel(
     }
 
     private fun computeMaxHp(save: PlayerSave): Int =
-        CombatCatalog.maxPlayerHp(save.level, save.swordLevel) + (save.statVit.toInt() * 3)
+        CombatCatalog.maxPlayerHp(save.level, save.swordLevel) +
+            (save.statVit.toInt() * 3) +
+            com.example.data.CharacterTiers.byTier(save.appearance.equippedTier).bonusHp
 
     private fun computeMaxMp(save: PlayerSave): Int =
         (60 + save.level.toInt() * 5 + (save.statInt * 1.2f).toInt()).coerceAtMost(450)

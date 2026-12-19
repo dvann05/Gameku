@@ -1208,13 +1208,15 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
 
     val walkIdx = (kotlin.math.abs((state.walkPhase * 1.15f).toInt())) % 4
     var flipSprite = false
+    val tierFrames = atlas.getTierCharacterFrames(state.save.appearance.equippedTier)
 
     val currentHeroSprite = when {
         state.playerHitFlash > 0.08f -> {
-            if (isMage) atlas.mageHurt else atlas.heroHurt
+            tierFrames.hurt
         }
         state.fishing.active -> {
-            // While waiting for bite, hero stands calmly holding fishing rod (no restless animation!)
+            flipSprite = (state.fishing.castX < state.playerX) || (kotlin.math.abs(state.fishing.castX - state.playerX) < 8f && facingLeft)
+            // While waiting for bite, hero stands calmly holding fishing rod facing the water
             if (state.fishing.isWaitingForBite) {
                 atlas.heroFishFrames[1]
             } else {
@@ -1224,7 +1226,7 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         }
         swingActive -> {
             when (state.heroAction) {
-                HeroActionKind.SKILL -> if (isMage) atlas.mageUlt else atlas.heroSpin
+                HeroActionKind.SKILL -> tierFrames.spin
                 HeroActionKind.MINE -> {
                     flipSprite = facingLeft
                     val idx = (swingProgress * 4f).toInt().coerceIn(0, 3)
@@ -1245,57 +1247,34 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
                     val idx = if (swingProgress < 0.50f) 0 else 1
                     atlas.heroWaterFrames[idx]
                 }
-                HeroActionKind.FISH_CATCH -> atlas.heroFishFrames[3]
+                HeroActionKind.FISH_CATCH -> {
+                    flipSprite = facingLeft
+                    atlas.heroFishFrames[3]
+                }
                 else -> {
                     val idx = (swingProgress * 4f).toInt().coerceIn(0, 3)
-                    if (isMage) {
-                        when {
-                            facingDown -> atlas.mageCastDown[idx]
-                            facingLeft -> atlas.mageCastLeft[idx]
-                            else -> atlas.mageCastRight[idx]
-                        }
-                    } else {
-                        when {
-                            facingDown -> atlas.heroSlashDown[idx]
-                            facingLeft -> atlas.heroSlashLeft[idx]
-                            else -> atlas.heroSlashRight[idx]
-                        }
+                    when {
+                        facingDown -> tierFrames.attackDown[idx]
+                        facingLeft -> tierFrames.attackLeft[idx]
+                        else -> tierFrames.attackRight[idx]
                     }
                 }
             }
         }
         state.moving -> {
-            if (isMage) {
-                when {
-                    facingUp -> atlas.mageUpFrames[walkIdx]
-                    facingDown -> atlas.mageDownFrames[walkIdx]
-                    facingLeft -> atlas.mageLeftFrames[walkIdx]
-                    else -> atlas.mageRightFrames[walkIdx]
-                }
-            } else {
-                when {
-                    facingUp -> atlas.heroUpFrames[walkIdx]
-                    facingDown -> atlas.heroDownFrames[walkIdx]
-                    facingLeft -> atlas.heroLeftFrames[walkIdx]
-                    else -> atlas.heroRightFrames[walkIdx]
-                }
+            when {
+                facingUp -> tierFrames.up[walkIdx]
+                facingDown -> tierFrames.down[walkIdx]
+                facingLeft -> tierFrames.left[walkIdx]
+                else -> tierFrames.right[walkIdx]
             }
         }
         else -> {
-            if (isMage) {
-                when {
-                    facingUp -> atlas.mageUpFrames[0]
-                    facingDown -> atlas.mageDownFrames[0]
-                    facingLeft -> atlas.mageLeftFrames[0]
-                    else -> atlas.mageRightFrames[0]
-                }
-            } else {
-                when {
-                    facingUp -> atlas.heroUpFrames[0]
-                    facingDown -> atlas.heroDownFrames[0]
-                    facingLeft -> atlas.heroLeftFrames[0]
-                    else -> atlas.heroRightFrames[0]
-                }
+            when {
+                facingUp -> tierFrames.up[0]
+                facingDown -> tierFrames.down[0]
+                facingLeft -> tierFrames.left[0]
+                else -> tierFrames.right[0]
             }
         }
     }
@@ -1320,6 +1299,23 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
 
     // Grounded contact shadow right under feet
     drawGroundedShadow(cx, cy + 20f, 52f, 16f, alpha = 0.46f)
+
+    // Fishing line & bobber cast directly into the water spot in any direction
+    if (state.fishing.active) {
+        val rodTipX = cx + if (flipSprite) -32f else 32f
+        val rodTipY = cy - 42f
+        val bobY = state.fishing.castY + sin(state.worldTime * (if (state.fishing.isWaitingForBite) 3.2f else 14f)) * (if (state.fishing.isWaitingForBite) 3f else 6f)
+        val bobX = state.fishing.castX
+        // Water ripple around bobber
+        val ripR = 10f + ((state.worldTime * 16f) % 18f)
+        val ripA = (1f - (ripR - 10f) / 18f).coerceIn(0f, 1f) * 0.55f
+        drawOval(Color.White.copy(alpha = ripA), Offset(bobX - ripR, bobY - ripR * 0.42f), Size(ripR * 2f, ripR * 0.84f), style = Stroke(2f))
+        // Fishing line
+        drawLine(Color(0xFFEAF7FF).copy(alpha = 0.85f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
+        // Red & white bobber
+        drawCircle(Color(0xFFE84848), 5.5f, Offset(bobX, bobY - 2f))
+        drawCircle(Color.White, 3f, Offset(bobX, bobY + 2f))
+    }
 
     // Cosmetic Aura Ring underneath hero
     when (state.save.appearance.auraId) {

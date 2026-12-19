@@ -8,8 +8,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,27 +17,38 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checkroom
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SportsMartialArts
+import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,26 +59,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.CharacterAppearance
-import com.example.data.CosmeticCatalog
-import com.example.data.CosmeticItemDef
-import com.example.data.CosmeticSlot
+import com.example.data.CharacterTiers
 import com.example.data.PlayerSave
-import com.example.ui.game.drawHeroCharacter
-import com.example.ui.theme.CrystalViolet
+import com.example.ui.game.GameSpriteAtlas
+import com.example.ui.game.drawSprite
+import com.example.ui.game.rememberGameSpriteAtlas
+import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.DeepForestBg
 import com.example.ui.theme.ForestBorder
 import com.example.ui.theme.ForestCardSurface
+import com.example.ui.theme.ForestPanelSurface
 import com.example.ui.theme.LakeTurquoise
 import com.example.ui.theme.MeadowEmerald
 import com.example.ui.theme.MutedSageText
@@ -75,366 +87,250 @@ import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.SovereignGold
 
 @Composable
-fun WardrobePanel(
-    save: PlayerSave,
-    onSelectSkin: (String) -> Unit,
-    onSelectHairStyle: (String) -> Unit,
-    onSelectHairColor: (String) -> Unit,
-    onEquipOrBuyCosmetic: (String) -> Unit,
-    onClose: () -> Unit
+fun AnimatedTierCharacterPreview(
+    tier: Int,
+    fightMode: Boolean,
+    atlas: GameSpriteAtlas,
+    modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableIntStateOf(1) } // 0=Wajah, 1=Kostum, 2=Kepala, 3=Jubah, 4=Aura
-    var previewAppearance by remember(save.appearance) { mutableStateOf(save.appearance) }
-    var previewFacingIdx by remember { mutableIntStateOf(0) } // 0=front, 1=right, 2=left
+    val tierDef = CharacterTiers.byTier(tier)
+    val frames = remember(tier) { atlas.getTierCharacterFrames(tier) }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "wardrobe_preview")
+    val infiniteTransition = rememberInfiniteTransition(label = "tier_char_preview")
     val animTime by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 62.83f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 20_000, easing = LinearEasing),
+            animation = tween(durationMillis = 16_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "preview_time"
+        label = "tier_anim_t"
     )
 
-    val cosmeticBonusTotal = remember(save.ownedCosmetics) {
-        save.ownedCosmetics.distinct().sumOf { CosmeticCatalog.byId[it]?.powerBonus ?: 0 }
-    }
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val footY = size.height * 0.82f
 
-    PanelModalFrame(
-        title = "Butik & Kostum Karakter",
-        subtitle = "Ubah penampilan, coba kostum mewah & raih bonus Kekuasaan (+$cosmeticBonusTotal)",
-        icon = Icons.Filled.Checkroom,
-        gold = save.gold,
-        onClose = onClose
+        // Radiant royal pedestal glow
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    tierDef.accentColor.copy(alpha = 0.42f),
+                    tierDef.accentColor.copy(alpha = 0.14f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, footY),
+                radius = size.minDimension * 0.44f
+            ),
+            topLeft = Offset(cx - size.width * 0.40f, footY - 22f),
+            size = Size(size.width * 0.80f, 44f)
+        )
+        drawOval(
+            color = SovereignGold.copy(alpha = 0.55f),
+            topLeft = Offset(cx - size.width * 0.30f, footY - 12f),
+            size = Size(size.width * 0.60f, 24f),
+            style = Stroke(width = 2.5f)
+        )
+
+        val frameIdx = ((animTime * if (fightMode) 7.5f else 6.0f).toInt()) and 3
+        val bmp = if (fightMode) {
+            frames.attackRight[frameIdx]
+        } else {
+            val cycle = ((animTime * 0.45f).toInt()) % 4
+            when (cycle) {
+                0 -> frames.down[frameIdx]
+                1 -> frames.right[frameIdx]
+                2 -> frames.left[frameIdx]
+                else -> frames.down[frameIdx]
+            }
+        }
+
+        val targetH = (size.height * 0.72f).coerceIn(96f, 210f)
+        drawSprite(
+            bitmap = bmp,
+            cx = cx,
+            bottomY = footY + 6f,
+            targetHeight = targetH
+        )
+    }
+}
+
+@Composable
+fun CharacterCreationOverlay(
+    suggestedName: String,
+    onConfirm: (String) -> Unit
+) {
+    val atlas = rememberGameSpriteAtlas()
+    var nameDraft by remember(suggestedName) {
+        mutableStateOf(
+            if (suggestedName.isBlank() || suggestedName == "Perintis" || suggestedName == "Perintis Lembah") "" else suggestedName
+        )
+    }
+    var fightMode by remember { mutableStateOf(false) }
+    val tier1 = CharacterTiers.byTier(1)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF142419), Color(0xFF1F3326), Color(0xFF101C14))
+                )
+            )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 680.dp)
+                .fillMaxHeight(0.88f),
+            shape = RoundedCornerShape(24.dp),
+            color = ForestPanelSurface,
+            border = BorderStroke(2.5.dp, SovereignGold),
+            shadowElevation = 18.dp
         ) {
-            // LEFT PANE: Luxury Live Animated Character Stage
-            Surface(
+            Row(
                 modifier = Modifier
-                    .weight(0.42f)
-                    .fillMaxHeight(),
-                shape = RoundedCornerShape(18.dp),
-                color = DeepForestBg,
-                border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.65f))
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
+                // LEFT: Animated Tier 1 Character Preview Stage
+                Surface(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween
+                        .weight(0.46f)
+                        .fillMaxHeight(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = DeepForestBg,
+                    border = BorderStroke(1.8.dp, SovereignGold.copy(alpha = 0.8f))
                 ) {
-                    // Header badge
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = SovereignGold.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.5f))
+                            color = tier1.accentColor.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, tier1.accentColor)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(13.dp))
-                                Text(
-                                    text = if (previewAppearance == save.appearance) "Dipakai" else "Pratinjau",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = SovereignGold
-                                )
-                            }
+                            Text(
+                                text = "${tier1.name} (${tier1.levelRangeLabel})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ParchmentText,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
                         }
 
-                        Surface(
-                            onClick = { previewFacingIdx = (previewFacingIdx + 1) % 3 },
-                            shape = CircleShape,
-                            color = ForestCardSurface,
-                            border = BorderStroke(1.dp, ForestBorder),
+                        AnimatedTierCharacterPreview(
+                            tier = 1,
+                            fightMode = fightMode,
+                            atlas = atlas,
                             modifier = Modifier
-                                .size(48.dp)
-                                .testTag("wardrobe_rotate_button")
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.Refresh,
-                                    contentDescription = "Putar Arah Karakter",
-                                    tint = ParchmentText,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Animated Canvas Pedestal
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val cx = size.width / 2f
-                            val cy = size.height * 0.56f
-
-                            // Spotlight glow behind character
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        SovereignGold.copy(alpha = 0.24f),
-                                        MeadowEmerald.copy(alpha = 0.12f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(cx, cy - 18f),
-                                    radius = size.minDimension * 0.52f
-                                ),
-                                radius = size.minDimension * 0.52f,
-                                center = Offset(cx, cy - 18f)
-                            )
-
-                            // Velvet marble pedestal
-                            drawOval(
-                                color = Color(0xFF1F382B),
-                                topLeft = Offset(cx - 72f, cy + 36f),
-                                size = Size(144f, 40f)
-                            )
-                            drawOval(
-                                color = SovereignGold.copy(alpha = 0.7f),
-                                topLeft = Offset(cx - 72f, cy + 36f),
-                                size = Size(144f, 40f),
-                                style = Stroke(width = 3f)
-                            )
-
-                            val fx = when (previewFacingIdx) {
-                                1 -> 1f
-                                2 -> -1f
-                                else -> 0f
-                            }
-                            val fy = if (previewFacingIdx == 0) 1f else 0.1f
-
-                            drawHeroCharacter(
-                                cx = cx,
-                                cy = cy + 6f,
-                                appearance = previewAppearance,
-                                facingX = fx,
-                                facingY = fy,
-                                walkPhase = animTime * 1.4f,
-                                moving = false,
-                                swingTimer = 0f,
-                                worldTime = animTime,
-                                scale = (size.minDimension / 115f).coerceIn(1.7f, 2.75f),
-                                showShadow = false
-                            )
-                        }
-                    }
-
-                    // Name & Reset Preview Footer
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = save.displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = ParchmentText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = save.sovereignTitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SovereignGold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (previewAppearance != save.appearance) {
-                            Spacer(modifier = Modifier.height(6.dp))
                             OutlinedButton(
-                                onClick = { previewAppearance = save.appearance },
-                                border = BorderStroke(1.dp, MutedSageText),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier.height(48.dp)
+                                onClick = { fightMode = false },
+                                border = BorderStroke(1.2.dp, if (!fightMode) SovereignGold else ForestBorder),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp)
                             ) {
-                                Text("Reset Pratinjau", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                Icon(Icons.Filled.DirectionsWalk, contentDescription = null, tint = if (!fightMode) SovereignGold else MutedSageText, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("Jalan", style = MaterialTheme.typography.labelSmall, color = if (!fightMode) SovereignGold else MutedSageText)
+                            }
+                            OutlinedButton(
+                                onClick = { fightMode = true },
+                                border = BorderStroke(1.2.dp, if (fightMode) SovereignGold else ForestBorder),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Icon(Icons.Filled.SportsMartialArts, contentDescription = null, tint = if (fightMode) SovereignGold else MutedSageText, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.size(4.dp))
+                                Text("Tarung", style = MaterialTheme.typography.labelSmall, color = if (fightMode) SovereignGold else MutedSageText)
                             }
                         }
                     }
                 }
-            }
 
-            // RIGHT PANE: Category Tabs & Luxury Catalogue
-            Column(
-                modifier = Modifier
-                    .weight(0.58f)
-                    .fillMaxHeight()
-            ) {
-                PanelTabRow(
-                    tabs = listOf("Wajah", "Kostum", "Kepala", "Jubah", "Aura"),
-                    selectedIndex = selectedTab,
-                    onSelect = { selectedTab = it }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
+                // RIGHT: Character Name Input & Mulai Button
+                Column(
+                    modifier = Modifier
+                        .weight(0.54f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = "Selamat Datang di Lembah Agung",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SovereignGold,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Buat Karaktermu",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = ParchmentText,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Masukkan nama petualangmu. Kamu akan memulai dengan kostum Tier 1 dan membuka Tier 2–5 seiring kenaikan level!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSageText
+                    )
+                    Spacer(Modifier.height(14.dp))
 
-                if (selectedTab == 0) {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 8.dp)
+                    OutlinedTextField(
+                        value = nameDraft,
+                        onValueChange = { if (it.length <= 24) nameDraft = it },
+                        label = { Text("Nama Karakter") },
+                        placeholder = { Text("Contoh: Arya, KsatriaLembah...") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (nameDraft.trim().length >= 2) onConfirm(nameDraft.trim())
+                            }
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+
+                    Button(
+                        onClick = { onConfirm(nameDraft.trim()) },
+                        enabled = nameDraft.trim().length >= 2,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SovereignGold,
+                            contentColor = DeepForestBg
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
                     ) {
-                        item {
-                            Text("Warna Kulit", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                CosmeticCatalog.skinTones.forEach { tone ->
-                                    val selected = save.appearance.skinId == tone.id
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(tone.color)
-                                                .border(
-                                                    width = if (selected) 3.dp else 1.5.dp,
-                                                    color = if (selected) SovereignGold else ForestBorder,
-                                                    shape = CircleShape
-                                                )
-                                                .clickable {
-                                                    onSelectSkin(tone.id)
-                                                    previewAppearance = previewAppearance.copy(skinId = tone.id)
-                                                }
-                                                .testTag("skin_${tone.id}"),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (selected) {
-                                                Icon(Icons.Filled.Check, contentDescription = null, tint = DeepForestBg, modifier = Modifier.size(20.dp))
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(tone.name, style = MaterialTheme.typography.labelSmall, color = MutedSageText)
-                                    }
-                                }
-                            }
-                        }
-
-                        item {
-                            Text("Gaya Rambut", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                CosmeticCatalog.hairStyles.forEach { style ->
-                                    val selected = save.appearance.hairStyle == style.id
-                                    Surface(
-                                        onClick = {
-                                            onSelectHairStyle(style.id)
-                                            previewAppearance = previewAppearance.copy(hairStyle = style.id)
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) SovereignGold else ForestCardSurface,
-                                        border = BorderStroke(1.dp, if (selected) SovereignGold else ForestBorder),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("hair_style_${style.id}")
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = style.name,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (selected) DeepForestBg else ParchmentText,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        item {
-                            Text("Warna Rambut", style = MaterialTheme.typography.titleSmall, color = SovereignGold)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                CosmeticCatalog.hairColors.forEach { hc ->
-                                    val selected = save.appearance.hairColor == hc.id
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(hc.color)
-                                                .border(
-                                                    width = if (selected) 3.dp else 1.5.dp,
-                                                    color = if (selected) SovereignGold else ForestBorder,
-                                                    shape = CircleShape
-                                                )
-                                                .clickable {
-                                                    onSelectHairColor(hc.id)
-                                                    previewAppearance = previewAppearance.copy(hairColor = hc.id)
-                                                }
-                                                .testTag("hair_color_${hc.id}"),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (selected) {
-                                                Icon(
-                                                    Icons.Filled.Check,
-                                                    contentDescription = null,
-                                                    tint = if (hc.id == "hair_ebony" || hc.id == "hair_chestnut") ParchmentText else DeepForestBg,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Text(hc.name, style = MaterialTheme.typography.labelSmall, color = MutedSageText)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    val slot = when (selectedTab) {
-                        1 -> CosmeticSlot.OUTFIT
-                        2 -> CosmeticSlot.HAT
-                        3 -> CosmeticSlot.CAPE
-                        else -> CosmeticSlot.AURA
-                    }
-                    val slotItems = remember(slot) { CosmeticCatalog.cosmeticsForSlot(slot) }
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 8.dp)
-                    ) {
-                        items(slotItems, key = { it.id }) { item ->
-                            val equipped = isCosmeticEquipped(save.appearance, item)
-                            val owned = save.ownsCosmetic(item.id)
-                            val previewing = isCosmeticEquipped(previewAppearance, item)
-
-                            CosmeticItemRow(
-                                item = item,
-                                equipped = equipped,
-                                owned = owned,
-                                previewing = previewing,
-                                canAfford = save.gold >= item.goldPrice,
-                                onPreview = {
-                                    previewAppearance = applyCosmeticToAppearance(previewAppearance, item)
-                                },
-                                onAction = {
-                                    onEquipOrBuyCosmetic(item.id)
-                                    if (owned || save.gold >= item.goldPrice) {
-                                        previewAppearance = applyCosmeticToAppearance(save.appearance, item)
-                                    }
-                                }
-                            )
-                        }
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            text = "MULAI PETUALANGAN",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                 }
             }
@@ -443,149 +339,220 @@ fun WardrobePanel(
 }
 
 @Composable
-private fun CosmeticItemRow(
-    item: CosmeticItemDef,
-    equipped: Boolean,
-    owned: Boolean,
-    previewing: Boolean,
-    canAfford: Boolean,
-    onPreview: () -> Unit,
-    onAction: () -> Unit
+fun WardrobePanel(
+    save: PlayerSave,
+    onSelectTier: (Int) -> Unit,
+    onSelectSkin: (String) -> Unit,
+    onSelectHairStyle: (String) -> Unit,
+    onSelectHairColor: (String) -> Unit,
+    onEquipOrBuyCosmetic: (String) -> Unit,
+    onClose: () -> Unit
 ) {
-    val rarityColor = when (item.rarity) {
-        "Legendaris" -> SovereignGold
-        "Epik" -> CrystalViolet
-        "Langka" -> LakeTurquoise
-        else -> MutedSageText
-    }
-    Surface(
-        onClick = onPreview,
-        shape = RoundedCornerShape(14.dp),
-        color = if (equipped) MeadowEmerald.copy(alpha = 0.14f) else ForestCardSurface,
-        border = BorderStroke(
-            width = if (equipped || previewing) 1.5.dp else 1.dp,
-            color = when {
-                equipped -> MeadowEmerald
-                previewing -> SovereignGold
-                else -> ForestBorder
-            }
-        ),
-        modifier = Modifier.fillMaxWidth()
+    val atlas = rememberGameSpriteAtlas()
+    var previewTier by remember(save.appearance.equippedTier) { mutableIntStateOf(save.appearance.equippedTier.coerceIn(1, 5)) }
+    var fightMode by remember { mutableStateOf(false) }
+
+    val selectedTierDef = CharacterTiers.byTier(previewTier)
+    val isUnlocked = CharacterTiers.isUnlocked(previewTier, save.level)
+    val isEquipped = save.appearance.equippedTier == previewTier
+
+    PanelModalFrame(
+        title = "Kostum & Tier Karakter",
+        subtitle = "Level ${save.level} • Pilih Tier yang sudah terbuka (Tier sebelumnya tetap bisa dipakai)",
+        icon = Icons.Filled.Checkroom,
+        gold = save.gold,
+        onClose = onClose
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
+            // LEFT PANE: Live Animated Character Preview + Stats + Equip Button
+            Surface(
+                modifier = Modifier
+                    .weight(0.45f)
+                    .fillMaxHeight(),
+                shape = RoundedCornerShape(16.dp),
+                color = DeepForestBg,
+                border = BorderStroke(1.6.dp, selectedTierDef.accentColor)
             ) {
-                // Dual-tone luxury swatch badge
-                Box(
+                Column(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(item.primaryColor, item.accentColor))
-                        )
-                        .border(1.5.dp, ParchmentText.copy(alpha = 0.6f), CircleShape)
-                )
-
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                        .fillMaxSize()
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.titleSmall,
+                            text = selectedTierDef.name,
+                            style = MaterialTheme.typography.labelLarge,
                             color = ParchmentText,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = rarityColor.copy(alpha = 0.18f)
+                        Text(
+                            text = "${selectedTierDef.levelRangeLabel}  •  +${selectedTierDef.bonusAtk} ATK  +${selectedTierDef.bonusHp} HP",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = selectedTierDef.accentColor,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    AnimatedTierCharacterPreview(
+                        tier = previewTier,
+                        fightMode = fightMode,
+                        atlas = atlas,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = { fightMode = false },
+                            border = BorderStroke(1.dp, if (!fightMode) SovereignGold else ForestBorder),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp)
                         ) {
-                            Text(
-                                text = item.rarity,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = rarityColor,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                            Text("Jalan", style = MaterialTheme.typography.labelSmall, color = if (!fightMode) SovereignGold else MutedSageText)
+                        }
+                        OutlinedButton(
+                            onClick = { fightMode = true },
+                            border = BorderStroke(1.dp, if (fightMode) SovereignGold else ForestBorder),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp)
+                        ) {
+                            Text("Tarung", style = MaterialTheme.typography.labelSmall, color = if (fightMode) SovereignGold else MutedSageText)
                         }
                     }
-                    Text(
-                        text = if (item.powerBonus > 0) "${item.description} (+${item.powerBonus} Kekuasaan)" else item.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedSageText,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Button(
+                        onClick = { onSelectTier(previewTier) },
+                        enabled = isUnlocked && !isEquipped,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isEquipped) MeadowEmerald else SovereignGold,
+                            contentColor = DeepForestBg,
+                            disabledContainerColor = if (isEquipped) MeadowEmerald.copy(alpha = 0.7f) else ForestCardSurface,
+                            disabledContentColor = if (isEquipped) DeepForestBg else MutedSageText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isEquipped -> "SEDANG DIPAKAI"
+                                isUnlocked -> "PAKAI TIER $previewTier"
+                                else -> "TERKUNCI (LV. ${selectedTierDef.minLevel})"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            // RIGHT PANE: Grid of Tier 1 - Tier 5
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 6.dp),
+                modifier = Modifier
+                    .weight(0.55f)
+                    .fillMaxHeight()
+            ) {
+                items(CharacterTiers.all, key = { it.tier }) { tierDef ->
+                    val unlocked = CharacterTiers.isUnlocked(tierDef.tier, save.level)
+                    val equipped = save.appearance.equippedTier == tierDef.tier
+                    val isSelected = previewTier == tierDef.tier
+                    val thumb = remember(tierDef.tier) { atlas.getTierCharacterFrames(tierDef.tier).down[0] }
 
-            when {
-                equipped -> {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MeadowEmerald.copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, MeadowEmerald),
-                        modifier = Modifier.height(48.dp)
+                        onClick = { previewTier = tierDef.tier },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) DeepForestBg else ForestCardSurface,
+                        border = BorderStroke(
+                            width = if (isSelected || equipped) 2.dp else 1.2.dp,
+                            color = when {
+                                equipped -> MeadowEmerald
+                                isSelected -> SovereignGold
+                                unlocked -> tierDef.accentColor.copy(alpha = 0.7f)
+                                else -> ForestBorder
+                            }
+                        ),
+                        shadowElevation = if (isSelected) 4.dp else 1.dp
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("Dipakai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                            Box(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .background(tierDef.accentColor.copy(alpha = if (unlocked) 0.22f else 0.08f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = thumb,
+                                    contentDescription = tierDef.name,
+                                    contentScale = ContentScale.Fit,
+                                    alpha = if (unlocked) 1f else 0.42f,
+                                    modifier = Modifier.size(50.dp)
+                                )
+                                if (!unlocked) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xCC1A120B),
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Filled.Lock, contentDescription = "Terkunci", tint = CrimsonAlert, modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                } else if (equipped) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MeadowEmerald,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(20.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Filled.Check, contentDescription = "Dipakai", tint = DeepForestBg, modifier = Modifier.size(13.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "Tier ${tierDef.tier}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ParchmentText,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = tierDef.levelRangeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (unlocked) tierDef.accentColor else MutedSageText,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = if (tierDef.bonusAtk > 0) "+${tierDef.bonusAtk} ATK • +${tierDef.bonusHp} HP" else "Dasar (Adil)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MutedSageText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                    }
-                }
-                owned -> {
-                    OutlinedButton(
-                        onClick = onAction,
-                        border = BorderStroke(1.dp, SovereignGold),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("equip_cosmetic_${item.id}")
-                    ) {
-                        Text("Pakai", color = SovereignGold, fontWeight = FontWeight.Bold)
-                    }
-                }
-                else -> {
-                    Button(
-                        onClick = onAction,
-                        enabled = canAfford,
-                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("buy_cosmetic_${item.id}")
-                    ) {
-                        Text("${item.goldPrice}G", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
     }
 }
-
-private fun isCosmeticEquipped(app: CharacterAppearance, item: CosmeticItemDef): Boolean = when (item.slot) {
-    CosmeticSlot.OUTFIT -> app.outfitId == item.id
-    CosmeticSlot.HAT -> app.hatId == item.id
-    CosmeticSlot.CAPE -> app.capeId == item.id
-    CosmeticSlot.AURA -> app.auraId == item.id
-}
-
-private fun applyCosmeticToAppearance(app: CharacterAppearance, item: CosmeticItemDef): CharacterAppearance =
-    when (item.slot) {
-        CosmeticSlot.OUTFIT -> app.copy(outfitId = item.id)
-        CosmeticSlot.HAT -> app.copy(hatId = item.id)
-        CosmeticSlot.CAPE -> app.copy(capeId = item.id)
-        CosmeticSlot.AURA -> app.copy(auraId = item.id)
-    }

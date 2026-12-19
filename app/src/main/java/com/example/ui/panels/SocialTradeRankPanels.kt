@@ -21,6 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -201,6 +205,7 @@ fun SocialPanel(
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf("") }
+    var isInputFocused by remember { mutableStateOf(false) }
 
     PanelModalFrame(
         title = "Sosial & Alun-Alun",
@@ -219,6 +224,54 @@ fun SocialPanel(
 
             if (tab == 0) {
                 Column(modifier = Modifier.fillMaxSize()) {
+                    // Live typing preview bar at the TOP so text stays visible above the phone keyboard!
+                    if (isInputFocused || draft.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DeepForestBg,
+                            border = BorderStroke(1.5.dp, SovereignGold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Sedang mengetik (${draft.length}/200):",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SovereignGold,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (draft.isEmpty()) "Ketik pesanmu..." else "$draft|",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (draft.isEmpty()) MutedSageText else ParchmentText,
+                                        maxLines = 2
+                                    )
+                                }
+                                if (draft.isNotBlank()) {
+                                    Button(
+                                        onClick = {
+                                            onSendChat(draft)
+                                            draft = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(34.dp)
+                                    ) {
+                                        Text("Kirim", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Box(modifier = Modifier.weight(1f)) {
                         when (chatState) {
                             is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -285,10 +338,20 @@ fun SocialPanel(
                         OutlinedTextField(
                             value = draft,
                             onValueChange = { if (it.length <= 200) draft = it },
-                            placeholder = { Text("Tulis pesan ke alun-alun (mis. ajak trade)...") },
+                            placeholder = { Text("Tulis pesan ke alun-alun...") },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(
+                                onSend = {
+                                    if (draft.isNotBlank()) {
+                                        onSendChat(draft)
+                                        draft = ""
+                                    }
+                                }
+                            ),
                             modifier = Modifier
                                 .weight(1f)
+                                .onFocusChanged { isInputFocused = it.isFocused }
                                 .testTag("village_chat_input")
                         )
                         Button(

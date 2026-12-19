@@ -611,6 +611,9 @@ fun GameScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", false) {
+                            viewModel.openPanel(ActivePanel.SOCIAL)
+                        }
                         HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false) {
                             viewModel.openPanel(ActivePanel.INVENTORY)
                         }
@@ -622,9 +625,6 @@ fun GameScreen(
                         }
                         HudMenuButton(Icons.AutoMirrored.Filled.Assignment, "Misi", "hud_btn_quests", claimableQuestCount > 0) {
                             viewModel.openPanel(ActivePanel.QUESTS)
-                        }
-                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", false) {
-                            viewModel.openPanel(ActivePanel.SOCIAL)
                         }
                         HudMenuButton(Icons.Filled.Storefront, "Trade", "hud_btn_trade", claimableTradeCount > 0) {
                             viewModel.openPanel(ActivePanel.TRADE)
@@ -810,6 +810,7 @@ fun GameScreen(
             )
             ActivePanel.WARDROBE -> WardrobePanel(
                 save = state.save,
+                onSelectTier = viewModel::selectCharacterTier,
                 onSelectSkin = viewModel::setSkinTone,
                 onSelectHairStyle = viewModel::setHairStyle,
                 onSelectHairColor = viewModel::setHairColor,
@@ -915,6 +916,12 @@ fun GameScreen(
                     onSignOut()
                 },
                 onClose = viewModel::closePanel
+            )
+        }
+        if (state.save.userId.isNotBlank() && !state.save.appearance.characterCreated) {
+            com.example.ui.panels.CharacterCreationOverlay(
+                suggestedName = state.save.displayName,
+                onConfirm = viewModel::completeCharacterCreation
             )
         }
     }

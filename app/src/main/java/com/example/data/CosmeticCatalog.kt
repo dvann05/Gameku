@@ -45,6 +45,84 @@ data class CosmeticItemDef(
     val accentColor: Color get() = Color(accentHex)
 }
 
+data class CharacterTierDef(
+    val tier: Int,
+    val name: String,
+    val levelRangeLabel: String,
+    val minLevel: Int,
+    val bonusAtk: Int,
+    val bonusHp: Int,
+    val bonusDef: Int,
+    val accentHex: Long,
+    val description: String
+) {
+    val accentColor: Color get() = Color(accentHex)
+}
+
+object CharacterTiers {
+    val all: List<CharacterTierDef> = listOf(
+        CharacterTierDef(
+            tier = 1,
+            name = "Tier 1 • Pemula Lembah",
+            levelRangeLabel = "Lv. 1–5",
+            minLevel = 1,
+            bonusAtk = 0,
+            bonusHp = 0,
+            bonusDef = 0,
+            accentHex = 0xFF8FB996,
+            description = "Pakaian petualang ringan untuk memulai perjalanan di Lembah Agung."
+        ),
+        CharacterTierDef(
+            tier = 2,
+            name = "Tier 2 • Penjelajah Rimba",
+            levelRangeLabel = "Lv. 5–10",
+            minLevel = 5,
+            bonusAtk = 2,
+            bonusHp = 15,
+            bonusDef = 1,
+            accentHex = 0xFF4CC9F0,
+            description = "Zirah kulit tangguh dengan perlindungan ringan untuk berburu di hutan."
+        ),
+        CharacterTierDef(
+            tier = 3,
+            name = "Tier 3 • Ksatria Fajar",
+            levelRangeLabel = "Lv. 10–20",
+            minLevel = 10,
+            bonusAtk = 5,
+            bonusHp = 35,
+            bonusDef = 2,
+            accentHex = 0xFF9B72FF,
+            description = "Baju baja tempaan fajar yang seimbang antara kecepatan dan pertahanan."
+        ),
+        CharacterTierDef(
+            tier = 4,
+            name = "Tier 4 • Panglima Aether",
+            levelRangeLabel = "Lv. 20–35",
+            minLevel = 20,
+            bonusAtk = 9,
+            bonusHp = 65,
+            bonusDef = 4,
+            accentHex = 0xFFF2C14E,
+            description = "Zirah kristal Aether pilihan para penakluk monster elit dan bos kuno."
+        ),
+        CharacterTierDef(
+            tier = 5,
+            name = "Tier 5 • Penguasa Lembah",
+            levelRangeLabel = "Lv. 35–50",
+            minLevel = 35,
+            bonusAtk = 14,
+            bonusHp = 100,
+            bonusDef = 6,
+            accentHex = 0xFFFF5A5F,
+            description = "Armor legendaris berapi abadi, puncak kejayaan sang penguasa Lembah Agung."
+        )
+    )
+
+    fun byTier(tier: Int): CharacterTierDef = all.firstOrNull { it.tier == tier } ?: all.first()
+
+    fun isUnlocked(tier: Int, playerLevel: Long): Boolean = playerLevel >= byTier(tier).minLevel
+}
+
 data class CharacterAppearance(
     val skinId: String = "skin_warm",
     val hairStyle: String = "pendek",
@@ -52,7 +130,9 @@ data class CharacterAppearance(
     val outfitId: String = "tunic_emerald",
     val hatId: String = "hat_explorer",
     val capeId: String = "cape_none",
-    val auraId: String = "aura_none"
+    val auraId: String = "aura_none",
+    val equippedTier: Int = 1,
+    val characterCreated: Boolean = false
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "skinId" to skinId,
@@ -61,7 +141,9 @@ data class CharacterAppearance(
         "outfitId" to outfitId,
         "hatId" to hatId,
         "capeId" to capeId,
-        "auraId" to auraId
+        "auraId" to auraId,
+        "equippedTier" to equippedTier.coerceIn(1, 5).toLong(),
+        "characterCreated" to characterCreated
     )
 
     companion object {
@@ -74,7 +156,9 @@ data class CharacterAppearance(
                 outfitId = (map["outfitId"] as? String)?.takeIf { it.isNotBlank() } ?: "tunic_emerald",
                 hatId = (map["hatId"] as? String)?.takeIf { it.isNotBlank() } ?: "hat_explorer",
                 capeId = (map["capeId"] as? String)?.takeIf { it.isNotBlank() } ?: "cape_none",
-                auraId = (map["auraId"] as? String)?.takeIf { it.isNotBlank() } ?: "aura_none"
+                auraId = (map["auraId"] as? String)?.takeIf { it.isNotBlank() } ?: "aura_none",
+                equippedTier = ((map["equippedTier"] as? Number)?.toInt() ?: 1).coerceIn(1, 5),
+                characterCreated = map["characterCreated"] as? Boolean ?: false
             )
         }
     }
