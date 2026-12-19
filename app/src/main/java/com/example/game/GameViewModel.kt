@@ -2483,11 +2483,14 @@ class GameViewModel(
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingCloud = true) }
-            val res = repository.savePlayerProgress(_uiState.value.save)
-            lastCloudSaveMs = System.currentTimeMillis()
-            _uiState.update { it.copy(savingCloud = false) }
-            res.onFailure { err ->
-                showBanner("Tersimpan lokal (Cloud: ${err.message?.take(45) ?: "gagal"})")
+            try {
+                val res = repository.savePlayerProgress(_uiState.value.save)
+                lastCloudSaveMs = System.currentTimeMillis()
+                res.onFailure { err ->
+                    showBanner("Tersimpan lokal (Cloud: ${err.message?.take(45) ?: "gagal"})")
+                }
+            } finally {
+                _uiState.update { it.copy(savingCloud = false) }
             }
         }
     }
@@ -2498,10 +2501,14 @@ class GameViewModel(
         if (autoSaveJob?.isActive == true) return
         autoSaveJob = viewModelScope.launch {
             while (true) {
-                delay(20_000L)
+                delay(CLOUD_SAVE_INTERVAL_MS)
                 val cur = _uiState.value
-                if (!cur.loading && cur.save.userId.isNotBlank()) {
+                val now = System.currentTimeMillis()
+                if (!cur.loading && cur.save.userId.isNotBlank() &&
+                    saveJob?.isActive != true && now - lastCloudSaveMs >= CLOUD_SAVE_INTERVAL_MS
+                ) {
                     repository.savePlayerProgress(cur.save)
+                    lastCloudSaveMs = System.currentTimeMillis()
                 }
             }
         }
@@ -2517,10 +2524,15 @@ class GameViewModel(
         val wait = (CLOUD_SAVE_INTERVAL_MS - (System.currentTimeMillis() - lastCloudSaveMs)).coerceAtLeast(1500L)
         saveJob = viewModelScope.launch {
             delay(wait)
+            val latest = _uiState.value
+            if (latest.loading || latest.save.userId.isBlank()) return@launch
             _uiState.update { it.copy(savingCloud = true) }
-            repository.savePlayerProgress(_uiState.value.save)
-            lastCloudSaveMs = System.currentTimeMillis()
-            _uiState.update { it.copy(savingCloud = false) }
+            try {
+                repository.savePlayerProgress(latest.save)
+                lastCloudSaveMs = System.currentTimeMillis()
+            } finally {
+                _uiState.update { it.copy(savingCloud = false) }
+            }
         }
     }
 
