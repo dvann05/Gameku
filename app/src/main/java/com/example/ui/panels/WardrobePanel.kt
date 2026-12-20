@@ -110,9 +110,10 @@ fun VideoCharacterPreview(
         }
     }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
+    androidx.compose.runtime.key(rawResId) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
             TextureView(ctx).apply {
                 val tv = this
                 isOpaque = false
@@ -175,7 +176,8 @@ fun VideoCharacterPreview(
                 }
             }
         }
-    )
+        )
+    }
 }
 
 @Composable
@@ -469,7 +471,15 @@ fun WardrobePanel(
                         )
                     }
 
-                    if (previewTier == 1) {
+                    val previewVideoRes = when (previewTier) {
+                        1 -> R.raw.preview_char_t1
+                        2 -> R.raw.preview_char_t2
+                        3 -> R.raw.preview_char_t3
+                        4 -> R.raw.preview_char_t4
+                        5 -> R.raw.preview_char_t5
+                        else -> null
+                    }
+                    if (previewVideoRes != null) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -483,10 +493,10 @@ fun WardrobePanel(
                                     .aspectRatio(9f / 16f, matchHeightConstraintsFirst = true),
                                 shape = RoundedCornerShape(10.dp),
                                 color = Color.Black,
-                                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.65f))
+                                border = BorderStroke(1.dp, selectedTierDef.accentColor.copy(alpha = 0.75f))
                             ) {
                                 VideoCharacterPreview(
-                                    rawResId = R.raw.preview_char_t1,
+                                    rawResId = previewVideoRes,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }

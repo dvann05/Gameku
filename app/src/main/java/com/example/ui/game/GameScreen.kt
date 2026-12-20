@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Navigation
 import com.example.R
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
@@ -224,7 +225,7 @@ fun GameScreen(
     val claimableQuestCount = GameCatalog.quests.count { q ->
         !state.save.claimedQuests.contains(q.id) && viewModel.questCurrentProgress(q.id) >= q.target
     } + if (com.example.data.RetentionCatalog.canClaimDailyLogin(state.save)) 1 else 0
-    var showEmoteBar by remember { mutableStateOf(false) }
+    var missionTrackerHidden by remember { mutableStateOf(false) }
     val claimableTradeCount = (myTradesState as? UiState.Success)?.data?.count {
         it.status == "SOLD" && !it.sellerClaimed
     } ?: 0
@@ -273,9 +274,9 @@ fun GameScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                // Top-Left: Row(Ruler Status Card + [Location, Weather, Emote] stacked vertically) + Mission Tracker Layer below Profile
+                // Top-Left: Row(Ruler Status Card + [Location, Weather] stacked vertically) + Mission Tracker Layer below Profile
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -473,22 +474,6 @@ fun GameScreen(
                                 )
                             }
 
-                            // 3. Quick Emote Toggle Pill (Multiplayer Speech Bubble)
-                            Surface(
-                                onClick = { showEmoteBar = !showEmoteBar },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (showEmoteBar) SovereignGold else DeepForestBg.copy(alpha = 0.78f),
-                                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.75f))
-                            ) {
-                                Text(
-                                    text = if (showEmoteBar) "✕ Emote" else "😀 Emote",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (showEmoteBar) DeepForestBg else SovereignGold,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-
                             if (state.inEstate) {
                                 Surface(
                                     onClick = { viewModel.exitEstate() },
@@ -508,37 +493,7 @@ fun GameScreen(
                         }
                     }
 
-                    // Expandable Quick Emote Bar (1-tap sends speech bubble to room via VPS)
-                    if (showEmoteBar && state.activePanel == ActivePanel.NONE) {
-                        Row(
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            for (em in com.example.data.RetentionCatalog.quickEmotes) {
-                                Surface(
-                                    onClick = {
-                                        viewModel.sendQuickEmote(em)
-                                        showEmoteBar = false
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = DeepForestBg.copy(alpha = 0.90f),
-                                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f))
-                                ) {
-                                    Text(
-                                        text = "${em.badge} ${em.text}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ParchmentText,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Below Left Profile: Transparent Rectangular Grid Mission Layer + Optional Active Status Chips beside it
+                    // Below Left Profile: Collapsible Transparent Rectangular Grid Mission Layer + Optional Active Status Chips beside it
                     if (state.activePanel == ActivePanel.NONE) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -547,7 +502,11 @@ fun GameScreen(
                             HudMissionGridLayer(
                                 save = state.save,
                                 claimableQuestCount = claimableQuestCount,
+                                isHidden = missionTrackerHidden,
+                                activeWaypointLabel = state.waypoint?.label,
                                 progressFor = viewModel::questCurrentProgress,
+                                onToggleHidden = { missionTrackerHidden = !missionTrackerHidden },
+                                onGuideQuest = viewModel::guideToQuest,
                                 onOpenQuests = { viewModel.openPanel(ActivePanel.QUESTS) }
                             )
 
@@ -1016,9 +975,53 @@ fun GameScreen(
 private fun HudMissionGridLayer(
     save: com.example.data.PlayerSave,
     claimableQuestCount: Int,
+    isHidden: Boolean,
+    activeWaypointLabel: String?,
     progressFor: (String) -> Int,
+    onToggleHidden: () -> Unit,
+    onGuideQuest: (com.example.data.QuestDef) -> Unit,
     onOpenQuests: () -> Unit
 ) {
+    if (isHidden) {
+        Surface(
+            onClick = onToggleHidden,
+            shape = RoundedCornerShape(8.dp),
+            color = DeepForestBg.copy(alpha = 0.62f),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (claimableQuestCount > 0) SovereignGold.copy(alpha = 0.85f) else ForestBorder.copy(alpha = 0.75f)
+            ),
+            modifier = Modifier.testTag("hud_mission_expand_btn")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Assignment,
+                    contentDescription = "Tampilkan Misi",
+                    tint = SovereignGold,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = ">",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = SovereignGold,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                if (claimableQuestCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .background(MeadowEmerald, CircleShape)
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val activeQuests = remember(save.claimedQuests, save.questProgress, save.houseLevel) {
         GameCatalog.quests
             .filter { !save.claimedQuests.contains(it.id) }
@@ -1047,12 +1050,12 @@ private fun HudMissionGridLayer(
             .testTag("hud_mission_grid_layer")
     ) {
         Column {
-            // Grid Header Bar
+            // Grid Header Bar (dengan tombol < untuk hide misi aktif)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SovereignGold.copy(alpha = 0.16f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1064,23 +1067,46 @@ private fun HudMissionGridLayer(
                         imageVector = Icons.AutoMirrored.Filled.Assignment,
                         contentDescription = "Misi",
                         tint = SovereignGold,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                     Text(
                         text = "MISI AKTIF",
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         color = SovereignGold,
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Text(
-                    text = if (claimableQuestCount > 0) "$claimableQuestCount Siap Klaim" else "Ketuk detail",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.sp,
-                    color = if (claimableQuestCount > 0) MeadowEmerald else MutedSageText,
-                    fontWeight = if (claimableQuestCount > 0) FontWeight.Bold else FontWeight.SemiBold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (claimableQuestCount > 0) {
+                        Text(
+                            text = "$claimableQuestCount Klaim",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 8.5.sp,
+                            color = MeadowEmerald,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Surface(
+                        onClick = onToggleHidden,
+                        shape = RoundedCornerShape(4.dp),
+                        color = ForestPanelSurface.copy(alpha = 0.72f),
+                        border = BorderStroke(0.75.dp, ForestBorder.copy(alpha = 0.7f)),
+                        modifier = Modifier.testTag("hud_mission_hide_btn")
+                    ) {
+                        Text(
+                            text = "<",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            color = SovereignGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp)
+                        )
+                    }
+                }
             }
 
             // Horizontal Grid Line
@@ -1095,20 +1121,20 @@ private fun HudMissionGridLayer(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 if (activeQuests.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(ForestPanelSurface.copy(alpha = 0.52f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "✓ Semua misi saat ini selesai!",
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             color = MeadowEmerald,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1118,60 +1144,96 @@ private fun HudMissionGridLayer(
                         val cur = progressFor(q.id).coerceAtMost(q.target)
                         val done = cur >= q.target
                         val ratio = if (q.target <= 0) 1f else (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f)
+                        val isGuided = activeWaypointLabel?.contains(q.title) == true
 
                         Surface(
                             shape = RoundedCornerShape(5.dp),
                             color = ForestPanelSurface.copy(alpha = 0.54f),
                             border = BorderStroke(
                                 width = 0.8.dp,
-                                color = if (done) MeadowEmerald.copy(alpha = 0.78f) else ForestBorder.copy(alpha = 0.65f)
+                                color = when {
+                                    isGuided -> LakeTurquoise.copy(alpha = 0.9f)
+                                    done -> MeadowEmerald.copy(alpha = 0.78f)
+                                    else -> ForestBorder.copy(alpha = 0.65f)
+                                }
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 2.5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.5.dp)
                                 ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = q.title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.5.sp,
+                                            color = if (done) MeadowEmerald else ParchmentText,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (done) "✓ Klaim" else "$cur/${q.target}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.sp,
+                                            color = if (done) SovereignGold else LakeTurquoise,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                     Text(
-                                        text = q.title,
+                                        text = q.description,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp,
-                                        color = if (done) MeadowEmerald else ParchmentText,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 8.5.sp,
+                                        color = MutedSageText,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (done) "✓ Klaim" else "$cur/${q.target}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp,
-                                        color = if (done) SovereignGold else LakeTurquoise,
-                                        fontWeight = FontWeight.Bold
+                                    LinearProgressIndicator(
+                                        progress = { ratio },
+                                        color = if (done) MeadowEmerald else SovereignGold,
+                                        trackColor = ForestBorder.copy(alpha = 0.35f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
                                     )
                                 }
-                                Text(
-                                    text = q.description,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 9.sp,
-                                    color = MutedSageText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                LinearProgressIndicator(
-                                    progress = { ratio },
-                                    color = if (done) MeadowEmerald else SovereignGold,
-                                    trackColor = ForestBorder.copy(alpha = 0.35f),
+
+                                // Tombol penunjuk arah kecil menuju lokasi misi
+                                Surface(
+                                    onClick = { onGuideQuest(q) },
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = if (isGuided) LakeTurquoise else DeepForestBg.copy(alpha = 0.78f),
+                                    border = BorderStroke(
+                                        width = 0.8.dp,
+                                        color = if (isGuided) DeepForestBg else SovereignGold.copy(alpha = 0.75f)
+                                    ),
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(2.5.dp)
-                                )
+                                        .size(22.dp)
+                                        .testTag("hud_quest_guide_${q.id}")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Navigation,
+                                            contentDescription = "Arahkan ke ${q.title}",
+                                            tint = if (isGuided) DeepForestBg else SovereignGold,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

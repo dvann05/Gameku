@@ -311,7 +311,22 @@ class GameViewModel(
                         emoteBubbles = state.emoteBubbles + (ev.uid to ActiveEmoteBubble(
                             uid = ev.uid,
                             text = ev.emote,
-                            expiresAtMs = nowMs + 4200L
+                            expiresAtMs = nowMs + 4000L
+                        ))
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.chatEvents.collect { ev ->
+                if (ev.uid.isBlank() || ev.text.isBlank()) return@collect
+                val nowMs = System.currentTimeMillis()
+                _uiState.update { state ->
+                    state.copy(
+                        emoteBubbles = state.emoteBubbles + (ev.uid to ActiveEmoteBubble(
+                            uid = ev.uid,
+                            text = ev.text.trim(),
+                            expiresAtMs = nowMs + 4000L
                         ))
                     )
                 }
@@ -566,6 +581,108 @@ class GameViewModel(
 
     fun clearWaypoint() {
         _uiState.update { it.copy(waypoint = null) }
+    }
+
+    fun guideToQuest(quest: com.example.data.QuestDef) {
+        val state = _uiState.value
+        val existingLabel = state.waypoint?.label
+        if (existingLabel != null && existingLabel.contains(quest.title)) {
+            clearWaypoint()
+            showBanner("Penunjuk arah misi dimatikan.")
+            return
+        }
+
+        fun landmarkOf(id: String) =
+            CombatCatalog.landmarks.firstOrNull { it.id == id } ?: CombatCatalog.landmarks.first()
+
+        val px = state.playerX
+        val py = state.playerY
+        val statKey = quest.statKey
+
+        val target: WaypointTarget = if (state.inEstate) {
+            when (statKey) {
+                "d_crops_harvested", "w_crops_harvested" -> {
+                    val plot = state.save.farmPlots.firstOrNull()
+                    if (plot != null) {
+                        WaypointTarget("Misi: ${quest.title}", plot.x, plot.y, 0xFF3CCB7F)
+                    } else {
+                        WaypointTarget("Misi: ${quest.title}", EstateBounds.NPC_X, EstateBounds.NPC_Y, 0xFF3CCB7F)
+                    }
+                }
+                "d_animals_collected", "w_animals_collected" -> {
+                    val pen = state.save.pasturePens.firstOrNull()
+                    if (pen != null) {
+                        WaypointTarget("Misi: ${quest.title}", pen.x, pen.y, 0xFFF2C14E)
+                    } else {
+                        WaypointTarget("Misi: ${quest.title}", EstateBounds.NPC_X, EstateBounds.NPC_Y, 0xFFF2C14E)
+                    }
+                }
+                "house_level" -> {
+                    WaypointTarget("Misi: ${quest.title}", EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y, 0xFFF2C14E)
+                }
+                else -> {
+                    WaypointTarget("Keluar → ${quest.title}", EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y, 0xFFF2C14E)
+                }
+            }
+        } else {
+            when (statKey) {
+                "d_trees_chopped", "w_trees_chopped" -> {
+                    val nearestTree = state.nodes
+                        .filter { it.isTree && !it.isDepleted }
+                        .minByOrNull { WorldLayout.distance(px, py, it.x, it.y) }
+                    if (nearestTree != null) {
+                        WaypointTarget("Misi: ${quest.title}", nearestTree.x, nearestTree.y, 0xFF2D8A52)
+                    } else {
+                        val lm = landmarkOf("forest")
+                        WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                    }
+                }
+                "d_ores_mined", "w_ores_mined" -> {
+                    val nearestOre = state.nodes
+                        .filter { !it.isTree && !it.isDepleted }
+                        .minByOrNull { WorldLayout.distance(px, py, it.x, it.y) }
+                    if (nearestOre != null) {
+                        WaypointTarget("Misi: ${quest.title}", nearestOre.x, nearestOre.y, 0xFF9EB4C8)
+                    } else {
+                        val lm = landmarkOf("quarry")
+                        WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                    }
+                }
+                "d_monsters_slain", "w_monsters_slain" -> {
+                    val nearestMonster = state.monsters
+                        .filter { it.alive }
+                        .minByOrNull { WorldLayout.distance(px, py, it.x, it.y) }
+                    if (nearestMonster != null) {
+                        WaypointTarget("Misi: ${quest.title}", nearestMonster.x, nearestMonster.y, 0xFFE85D5D)
+                    } else {
+                        val lm = landmarkOf("goblin_wilds")
+                        WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                    }
+                }
+                "d_crops_harvested", "w_crops_harvested",
+                "d_animals_collected", "w_animals_collected",
+                "house_level" -> {
+                    val lm = landmarkOf("house")
+                    WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                }
+                "d_fish_caught", "w_fish_caught" -> {
+                    val lm = landmarkOf("lake")
+                    WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                }
+                "w_bosses_raided" -> {
+                    val lm = landmarkOf("dragon_crater")
+                    WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                }
+                else -> {
+                    val lm = landmarkOf("plaza")
+                    WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                }
+            }
+        }
+
+        _uiState.update { it.copy(waypoint = target) }
+        emitSfx(SfxType.UI_CLICK, volume = 0.6f)
+        showBanner("Penunjuk arah aktif: ${quest.title}! Ikuti panah di sekitar karakter.")
     }
 
     fun fastTravelTo(landmark: com.example.data.MapLandmarkDef) {
@@ -2707,6 +2824,18 @@ class GameViewModel(
         val text = rawText.trim()
         if (text.isEmpty()) return
         val save = _uiState.value.save
+        val nowMs = System.currentTimeMillis()
+        // Tampilkan chat di atas kepala player lokal selama 4 detik & siarkan ke pemain lain di peta
+        multiplayerClient.sendChat(text)
+        _uiState.update { state ->
+            state.copy(
+                emoteBubbles = state.emoteBubbles + (currentUserId to ActiveEmoteBubble(
+                    uid = currentUserId,
+                    text = text,
+                    expiresAtMs = nowMs + 4000L
+                ))
+            )
+        }
         viewModelScope.launch {
             val res = repository.sendVillageMessage(save.displayName, save.sovereignTitle, text)
             res.fold(

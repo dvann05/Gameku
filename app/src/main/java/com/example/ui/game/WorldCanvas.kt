@@ -214,6 +214,11 @@ fun WorldCanvas(
                 drawAmbientAtmosphere(t)
                 drawFrontierClouds(camX, camY, visibleW, visibleH, mapW, mapH, t)
 
+                // Waypoint Directional Guide Arrow inside Estate
+                state.waypoint?.let { wp ->
+                    drawWaypointGuideArrow(state.playerX, state.playerY, wp, t, labelPaint)
+                }
+
                 // Floating Reward Popups
                 for (pop in state.popups) {
                     val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)
@@ -1564,17 +1569,20 @@ private fun DrawScope.drawPlayerCharacter(
         drawEquippedWeapon(eqWeaponBmp, eqWeaponId!!, state, cx, cy, facingLeft, facingUp, facingDown, swingProgress, isCombatSwing)
     }
 
-    drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)
-    val activeTitle = state.save.activeDisplayTitle
-    if (activeTitle.isNotBlank()) {
-        val prevColor = subPaint.color
-        subPaint.color = com.example.data.RetentionCatalog.resolveTitleColor(state.save).toInt()
-        drawContext.canvas.nativeCanvas.drawText("«$activeTitle»", cx, baseY + 67f, subPaint)
-        subPaint.color = prevColor
-    }
-    val selfEmote = state.emoteBubbles[state.save.userId]?.text
-    if (!selfEmote.isNullOrBlank()) {
-        drawEmoteSpeechBubble(cx, baseY - 102f, selfEmote, labelPaint)
+    val selfChat = state.emoteBubbles[state.save.userId]?.text
+    if (!selfChat.isNullOrBlank()) {
+        drawEmoteSpeechBubble(cx, baseY - 98f, selfChat, labelPaint)
+    } else {
+        val activeTitle = state.save.activeDisplayTitle
+        if (activeTitle.isNotBlank()) {
+            drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY - 118f, labelPaint)
+            val prevColor = subPaint.color
+            subPaint.color = com.example.data.RetentionCatalog.resolveTitleColor(state.save).toInt()
+            drawContext.canvas.nativeCanvas.drawText("«$activeTitle»", cx, baseY - 98f, subPaint)
+            subPaint.color = prevColor
+        } else {
+            drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY - 102f, labelPaint)
+        }
     }
 }
 

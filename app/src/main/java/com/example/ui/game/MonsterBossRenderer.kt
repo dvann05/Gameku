@@ -452,30 +452,110 @@ fun DrawScope.drawEmoteSpeechBubble(
     text: String,
     labelPaint: Paint
 ) {
+    val clean = text.trim()
+    if (clean.isEmpty()) return
+
     val prevSize = labelPaint.textSize
     val prevColor = labelPaint.color
-    labelPaint.textSize = 23f
-    val textW = labelPaint.measureText(text)
-    val bw = (textW + 26f).coerceAtLeast(72f)
-    val bh = 36f
+    labelPaint.textSize = 21f
+
+    // Auto word-wrap menyesuaikan isi chat (maks 4 baris, lebar dinamis mengikuti teks)
+    val maxLineWidth = 220f
+    val wrappedLines = mutableListOf<String>()
+    val words = clean.split(Regex("\\s+"))
+    var currentLine = StringBuilder()
+
+    for (word in words) {
+        val candidate = if (currentLine.isEmpty()) word else "$currentLine $word"
+        if (labelPaint.measureText(candidate) <= maxLineWidth) {
+            currentLine.clear()
+            currentLine.append(candidate)
+        } else {
+            if (currentLine.isNotEmpty()) {
+                wrappedLines.add(currentLine.toString())
+                currentLine.clear()
+            }
+            if (labelPaint.measureText(word) <= maxLineWidth) {
+                currentLine.append(word)
+            } else {
+                // Pecah kata yang sangat panjang agar tetap rapi di dalam kotak grid
+                var chunk = StringBuilder()
+                for (ch in word) {
+                    val next = chunk.toString() + ch
+                    if (labelPaint.measureText(next) > maxLineWidth && chunk.isNotEmpty()) {
+                        wrappedLines.add(chunk.toString())
+                        chunk = StringBuilder().append(ch)
+                    } else {
+                        chunk.append(ch)
+                    }
+                }
+                if (chunk.isNotEmpty()) currentLine.append(chunk)
+            }
+        }
+        if (wrappedLines.size >= 4) break
+    }
+    if (currentLine.isNotEmpty() && wrappedLines.size < 4) {
+        wrappedLines.add(currentLine.toString())
+    }
+    if (wrappedLines.isEmpty()) wrappedLines.add(clean.take(28))
+
+    val longestW = wrappedLines.maxOf { labelPaint.measureText(it) }
+    val padX = 16f
+    val padY = 10f
+    val lineHeight = 25f
+    val bw = (longestW + padX * 2f).coerceAtLeast(64f)
+    val bh = padY * 2f + wrappedLines.size * lineHeight + 2f
     val left = cx - bw / 2f
-    val top = topY - bh
+    val top = topY - bh - 7f
+
+    // Drop shadow lembut
     drawRoundRect(
-        color = Color(0xEEFFF8E7),
-        topLeft = Offset(left, top),
+        color = Color(0x40120B05),
+        topLeft = Offset(left + 2f, top + 3f),
         size = Size(bw, bh),
-        cornerRadius = CornerRadius(14f, 14f)
+        cornerRadius = CornerRadius(9f, 9f)
     )
+    // Kotak luar persegi panjang transparan halus (Royal Parchment Cream)
     drawRoundRect(
-        color = Color(0xFFD4A03E),
+        color = Color(0xF2FFFAF0),
         topLeft = Offset(left, top),
         size = Size(bw, bh),
-        cornerRadius = CornerRadius(14f, 14f),
+        cornerRadius = CornerRadius(9f, 9f)
+    )
+    // Bingkai grid dalam tipis
+    drawRoundRect(
+        color = Color(0x45C9A063),
+        topLeft = Offset(left + 3.5f, top + 3.5f),
+        size = Size(bw - 7f, bh - 7f),
+        cornerRadius = CornerRadius(6f, 6f),
+        style = Stroke(width = 1.1f)
+    )
+    // Border emas luar
+    drawRoundRect(
+        color = Color(0xFFB87B14),
+        topLeft = Offset(left, top),
+        size = Size(bw, bh),
+        cornerRadius = CornerRadius(9f, 9f),
         style = Stroke(width = 2.2f)
     )
-    labelPaint.color = android.graphics.Color.parseColor("#FF1A281E")
+    // Pointer kecil di bawah kotak mengarah ke kepala player
+    val pointerPath = Path().apply {
+        moveTo(cx - 7f, top + bh - 1f)
+        lineTo(cx + 7f, top + bh - 1f)
+        lineTo(cx, top + bh + 7f)
+        close()
+    }
+    drawPath(pointerPath, Color(0xF2FFFAF0))
+    drawLine(Color(0xFFB87B14), Offset(cx - 7f, top + bh), Offset(cx, top + bh + 7f), strokeWidth = 2f)
+    drawLine(Color(0xFFB87B14), Offset(cx + 7f, top + bh), Offset(cx, top + bh + 7f), strokeWidth = 2f)
+
+    // Gambar teks rata tengah di dalam grid
+    labelPaint.color = android.graphics.Color.parseColor("#FF3A2414")
     labelPaint.clearShadowLayer()
-    drawContext.canvas.nativeCanvas.drawText(text, cx, top + 25f, labelPaint)
+    wrappedLines.forEachIndexed { idx, line ->
+        val textY = top + padY + (idx + 1) * lineHeight - 5f
+        drawContext.canvas.nativeCanvas.drawText(line, cx, textY, labelPaint)
+    }
     labelPaint.setShadowLayer(4f, 0f, 2f, android.graphics.Color.argb(210, 12, 22, 16))
     labelPaint.textSize = prevSize
     labelPaint.color = prevColor
@@ -506,12 +586,13 @@ fun DrawScope.drawPartyTeammate(
         targetHeight = 82f,
         tintOverlay = Color(0xFF3BB8D8).copy(alpha = 0.14f)
     )
-    drawContext.canvas.nativeCanvas.drawText(member.displayName, member.posX, member.posY + 46f, labelPaint)
-    if (member.title.isNotBlank()) {
-        drawContext.canvas.nativeCanvas.drawText("«${member.title}»", member.posX, member.posY + 67f, subPaint)
-    }
     if (!emoteText.isNullOrBlank()) {
-        drawEmoteSpeechBubble(member.posX, member.posY - 68f, emoteText, labelPaint)
+        drawEmoteSpeechBubble(member.posX, member.posY - 64f, emoteText, labelPaint)
+    } else if (member.title.isNotBlank()) {
+        drawContext.canvas.nativeCanvas.drawText(member.displayName, member.posX, member.posY - 82f, labelPaint)
+        drawContext.canvas.nativeCanvas.drawText("«${member.title}»", member.posX, member.posY - 64f, subPaint)
+    } else {
+        drawContext.canvas.nativeCanvas.drawText(member.displayName, member.posX, member.posY - 66f, labelPaint)
     }
 }
 

@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -390,32 +392,86 @@ fun SocialPanel(
                                     ) {
                                         items(chatState.data, key = { it.id }) { msg ->
                                             val isMine = msg.senderId == currentUserId
-                                            Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = if (isMine) MeadowEmerald.copy(alpha = 0.16f) else ForestCardSurface,
-                                                border = BorderStroke(1.dp, if (isMine) MeadowEmerald.copy(alpha = 0.6f) else ForestBorder)
+                                            val bubbleBg = if (isMine) Color(0xFFE0F4E5) else Color(0xFFE3F2F8)
+                                            val bubbleBorder = if (isMine) MeadowEmerald.copy(alpha = 0.78f) else LakeTurquoise.copy(alpha = 0.78f)
+                                            val headerBg = if (isMine) MeadowEmerald.copy(alpha = 0.16f) else LakeTurquoise.copy(alpha = 0.15f)
+                                            val dividerCol = if (isMine) MeadowEmerald.copy(alpha = 0.35f) else LakeTurquoise.copy(alpha = 0.35f)
+                                            val nameCol = if (isMine) Color(0xFF146339) else LakeTurquoise
+
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = if (isMine) Arrangement.Start else Arrangement.End
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                Surface(
+                                                    shape = RoundedCornerShape(9.dp),
+                                                    color = bubbleBg,
+                                                    border = BorderStroke(1.2.dp, bubbleBorder),
+                                                    modifier = Modifier.widthIn(min = 110.dp, max = 340.dp)
                                                 ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
+                                                    Column(modifier = Modifier.width(IntrinsicSize.Max)) {
+                                                        // Grid Header: Nama, Gelar & tombol hapus (jika milik sendiri)
                                                         Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .background(headerBg)
+                                                                .padding(horizontal = 9.dp, vertical = 4.dp),
                                                             verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                            horizontalArrangement = Arrangement.SpaceBetween
                                                         ) {
-                                                            Text(msg.senderName, style = MaterialTheme.typography.titleSmall, color = SovereignGold)
-                                                            Text("[${msg.senderTitle}]", style = MaterialTheme.typography.labelSmall, color = LakeTurquoise)
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                                modifier = Modifier.weight(1f, fill = false)
+                                                            ) {
+                                                                Text(
+                                                                    text = msg.senderName,
+                                                                    style = MaterialTheme.typography.labelLarge,
+                                                                    color = nameCol,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                if (msg.senderTitle.isNotBlank()) {
+                                                                    Text(
+                                                                        text = "[${msg.senderTitle}]",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = SovereignGold,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                }
+                                                            }
+                                                            if (isMine) {
+                                                                Spacer(modifier = Modifier.width(6.dp))
+                                                                IconButton(
+                                                                    onClick = { onDeleteChat(msg.id) },
+                                                                    modifier = Modifier.size(20.dp)
+                                                                ) {
+                                                                    Icon(
+                                                                        Icons.Filled.Delete,
+                                                                        contentDescription = "Hapus Pesan",
+                                                                        tint = MutedSageText,
+                                                                        modifier = Modifier.size(14.dp)
+                                                                    )
+                                                                }
+                                                            }
                                                         }
-                                                        Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = ParchmentText)
-                                                    }
-                                                    if (isMine) {
-                                                        IconButton(onClick = { onDeleteChat(msg.id) }) {
-                                                            Icon(Icons.Filled.Delete, contentDescription = "Hapus Pesan", tint = MutedSageText, modifier = Modifier.size(18.dp))
-                                                        }
+
+                                                        // Garis pemisah grid tipis
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(0.8.dp)
+                                                                .background(dividerCol)
+                                                        )
+
+                                                        // Isi chat menyesuaikan panjang pesan
+                                                        Text(
+                                                            text = msg.text,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = ParchmentText,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                        )
                                                     }
                                                 }
                                             }
