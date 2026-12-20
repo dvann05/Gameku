@@ -883,7 +883,7 @@ private fun DrawScope.drawEstatePlacementGhost(
             "watchtower" -> atlas.structWatchtower
             else -> atlas.structMonument
         }
-        drawSprite(previewSprite, cx = tx, bottomY = ty + 34f, targetHeight = 134f, alpha = pulse)
+        drawSprite(previewSprite, cx = tx, bottomY = ty + 34f, targetHeight = if (structId == "forge") 162f else 134f, alpha = pulse)
         drawContext.canvas.nativeCanvas.drawText(
             if (target.canPlace) "Tekan A: Taruh ${structDef?.name ?: "Bangunan"} di Sini" else "Area Terhalang!",
             tx, ty - halfH - 14f, labelPaint
@@ -968,7 +968,7 @@ private fun DrawScope.drawMainWorldEstateGate(
     val cy = WorldBounds.HOUSE_Y
     val lv = if (unlocked) houseLevel.coerceIn(1, 12) else 1
     val sprite = atlas.getHouseBitmap(lv)
-    val height = (155f + (lv - 1) * 7f).coerceAtMost(235f)
+    val height = (150f + (lv - 1) * 12f).coerceAtMost(282f)
     val bottomY = cy + 62f
 
     drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.94f, height = height * 0.34f)
@@ -988,7 +988,7 @@ private fun DrawScope.drawEstateHouse(level: Int, t: Float, labelPaint: Paint, a
     val cy = EstateBounds.HOUSE_Y
     val lv = level.coerceIn(1, 12)
     val sprite = atlas.getHouseBitmap(lv)
-    val height = (165f + (lv - 1) * 10f).coerceAtMost(285f)
+    val height = (155f + (lv - 1) * 19f).coerceAtMost(365f)
     val bottomY = cy + 66f
 
     drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.96f, height = height * 0.34f)
@@ -1013,14 +1013,38 @@ private fun DrawScope.drawEstateStructureSingle(
     atlas: GameSpriteAtlas
 ) {
     val bottomY = y + 34f
-    drawBuildingFoundation(x, bottomY - 18f, width = 94f, height = 34f)
+    val isForge = id == "forge"
+    val targetH = if (isForge) 162f else 134f
+    drawBuildingFoundation(
+        x,
+        bottomY - if (isForge) 20f else 18f,
+        width = if (isForge) 116f else 94f,
+        height = if (isForge) 40f else 34f
+    )
     val sprite = when (id) {
         "windmill" -> atlas.windmillFrames[(t * 8f).toInt() and 7]
-        "forge" -> atlas.forgeFrames[(t * 6f).toInt() and 7]
+        "forge" -> atlas.structForge
         "watchtower" -> atlas.watchtowerFrames[(t * 7f).toInt() and 7]
         else -> atlas.structMonument
     }
-    drawSprite(sprite, cx = x, bottomY = bottomY, targetHeight = 134f)
+    drawSprite(sprite, cx = x, bottomY = bottomY, targetHeight = targetH)
+    if (isForge) {
+        // Animated chimney smoke only — the forge building itself stays completely still
+        val chimneyX = x + 16f
+        val chimneyY = bottomY - targetH * 0.78f
+        for (i in 0..3) {
+            val phase = ((t * 0.55f + i * 0.25f) % 1f)
+            val puffX = chimneyX + sin(t * 2.2f + i * 1.7f) * (6f + phase * 12f) + phase * 10f
+            val puffY = chimneyY - phase * 58f
+            val radius = 7f + phase * 14f
+            val alpha = (1f - phase) * 0.48f
+            drawCircle(
+                color = Color(0xFFD9D6CE).copy(alpha = alpha),
+                radius = radius,
+                center = Offset(puffX, puffY)
+            )
+        }
+    }
     if (id == "monument") {
         drawCircle(Color(0xFFE0C8FF).copy(alpha = 0.30f + 0.25f * sin(t * 4f)), 32f, Offset(x, y - 34f))
     }
@@ -1430,15 +1454,12 @@ private fun DrawScope.drawPlayerCharacter(
             tierFrames.hurt
         }
         state.fishing.active -> {
-            val fishFrames = atlas.getTierActionSheet(equippedTier, TierActionKind.FISH).forFacing()
-            val castElapsed = state.fishing.totalWaitSec - state.fishing.waitRemainingSec
+            // Use clean standing pose without baked-in sprite fishing line (avoids duplicate line!)
             when {
-                castElapsed < 0.35f -> fishFrames[0]
-                state.fishing.isWaitingForBite -> fishFrames[1]
-                else -> {
-                    val fishIdx = if (((state.worldTime * 5.5f).toInt() and 1) == 0) 1 else 2
-                    fishFrames[fishIdx]
-                }
+                facingUp -> tierFrames.up[0]
+                facingDown -> tierFrames.down[0]
+                facingLeft -> tierFrames.left[1]
+                else -> tierFrames.right[1]
             }
         }
         swingActive -> {
@@ -1498,13 +1519,19 @@ private fun DrawScope.drawPlayerCharacter(
     // Grounded contact shadow right under feet
     drawGroundedShadow(cx, cy + 20f, 52f, 16f, alpha = 0.46f)
 
-    // Fishing line & bobber cast directly into the water spot in any direction
+    // Single fishing rod, single fishing line & bobber cast directly into the water
     if (state.fishing.active) {
+        val (handX, handY) = when {
+            facingUp -> (cx + 10f) to (cy - 22f)
+            facingDown -> (cx - 10f) to (cy - 14f)
+            facingLeft -> (cx - 14f) to (cy - 18f)
+            else -> (cx + 14f) to (cy - 18f)
+        }
         val (rodTipX, rodTipY) = when {
-            facingUp -> (cx + 18f) to (cy - 54f)
-            facingDown -> (cx - 18f) to (cy - 34f)
-            facingLeft -> (cx - 36f) to (cy - 44f)
-            else -> (cx + 36f) to (cy - 44f)
+            facingUp -> (cx + 22f) to (cy - 60f)
+            facingDown -> (cx - 22f) to (cy - 44f)
+            facingLeft -> (cx - 46f) to (cy - 50f)
+            else -> (cx + 46f) to (cy - 50f)
         }
         val bobY = state.fishing.castY + sin(state.worldTime * (if (state.fishing.isWaitingForBite) 3.2f else 14f)) * (if (state.fishing.isWaitingForBite) 3f else 6f)
         val bobX = state.fishing.castX
@@ -1512,8 +1539,10 @@ private fun DrawScope.drawPlayerCharacter(
         val ripR = 10f + ((state.worldTime * 16f) % 18f)
         val ripA = (1f - (ripR - 10f) / 18f).coerceIn(0f, 1f) * 0.55f
         drawOval(Color.White.copy(alpha = ripA), Offset(bobX - ripR, bobY - ripR * 0.42f), Size(ripR * 2f, ripR * 0.84f), style = Stroke(2f))
-        // Fishing line
-        drawLine(Color(0xFFEAF7FF).copy(alpha = 0.85f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
+        // Wooden fishing rod
+        drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4.2f)
+        // Single fishing line from rod tip to bobber
+        drawLine(Color(0xFFEAF7FF).copy(alpha = 0.90f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
         // Red & white bobber
         drawCircle(Color(0xFFE84848), 5.5f, Offset(bobX, bobY - 2f))
         drawCircle(Color.White, 3f, Offset(bobX, bobY + 2f))

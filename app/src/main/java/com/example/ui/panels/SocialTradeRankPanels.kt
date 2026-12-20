@@ -1178,7 +1178,8 @@ fun ProfilePanel(
                             Triple("INT", "INT (Kecerdasan)", "Max MP +1,2 & Skill +0,9%/poin" to save.statInt),
                             Triple("VIT", "VIT (Vitalitas)", "Max HP +3 & DEF +0,35%/poin" to save.statVit),
                             Triple("AGI", "AGI / DEX (Kelincahan)", "Gerak & Hindar +0,3%/poin" to save.statAgi),
-                            Triple("LUK", "LUK (Keberuntungan)", "Kritis +0,35% & Emas +0,5%/poin" to save.statLuk)
+                            Triple("LUK", "LUK (Keberuntungan)", "Kritis +0,35% & Emas +0,5%/poin" to save.statLuk),
+                            Triple("STA", "STA (Stamina)", "Max STA +5 & Hemat STA 2%/poin" to save.statSta)
                         )
                         for ((key, title, infoAndVal) in statRows) {
                             val (desc, value) = infoAndVal

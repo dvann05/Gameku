@@ -242,7 +242,9 @@ fun GameScreen(
         merged.values.toList()
     }
     val allRaids = (bossRaidsState as? UiState.Success)?.data.orEmpty()
-    val activeRaid = allRaids.firstOrNull { it.status == "ACTIVE" && it.currentHp > 0L }
+    val activeRaid = allRaids.firstOrNull {
+        it.status == "ACTIVE" && it.currentHp > 0L && !state.surrenderedRaidIds.contains(it.id)
+    }
     val claimableRaidCount = allRaids.count {
         it.status == "DEFEATED" &&
             it.participantUids.contains(viewModel.currentUserId) &&
@@ -752,9 +754,12 @@ fun GameScreen(
             }
 
             if (!state.fishing.active && activeRaid != null && state.activePanel == ActivePanel.NONE) {
+                val canSurrenderRaid = myParty == null || myParty.leaderUid == state.save.userId
                 RaidBossHudBar(
                     raid = activeRaid,
                     telegraphProgress = state.bossTelegraphProgress,
+                    canSurrender = canSurrenderRaid,
+                    onSurrender = viewModel::surrenderBossRaid,
                     onOpenRaidPanel = { viewModel.openPanel(ActivePanel.RAID) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

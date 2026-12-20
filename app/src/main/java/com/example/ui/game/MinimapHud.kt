@@ -324,6 +324,8 @@ fun MinimapHud(
 fun RaidBossHudBar(
     raid: BossRaidSession,
     telegraphProgress: Float,
+    canSurrender: Boolean = true,
+    onSurrender: () -> Unit = {},
     onOpenRaidPanel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -373,12 +375,33 @@ fun RaidBossHudBar(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
-                    text = "T${raid.tier} • ${raid.participantUids.size}P",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "T${raid.tier} • ${raid.participantUids.size}P",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (canSurrender) {
+                        Surface(
+                            onClick = onSurrender,
+                            shape = RoundedCornerShape(8.dp),
+                            color = CrimsonAlert.copy(alpha = 0.90f),
+                            border = BorderStroke(1.dp, Color(0xFFFFCDD2))
+                        ) {
+                            Text(
+                                text = "Menyerah",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
             }
 
             LinearProgressIndicator(

@@ -730,6 +730,24 @@ class GameRepository(
         }
     }
 
+    suspend fun surrenderBossRaid(raidId: String): Result<Unit> {
+        return try {
+            requireUserId()
+            requireDb().collection("boss_raids").document(raidId)
+                .update(
+                    mapOf(
+                        "status" to "SURRENDERED",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun dealRaidBossDamage(
         raidId: String,
         attackerName: String,
@@ -934,6 +952,9 @@ class GameRepository(
         "statVit" to save.statVit.coerceIn(0L, 9999L),
         "statAgi" to save.statAgi.coerceIn(0L, 9999L),
         "statLuk" to save.statLuk.coerceIn(0L, 9999L),
+        "statSta" to save.statSta.coerceIn(0L, 9999L),
+        "dailyRaidCount" to save.dailyRaidCount.coerceIn(0L, 50L),
+        "dailyRaidDate" to save.dailyRaidDate.take(16),
         "updatedAt" to FieldValue.serverTimestamp()
     )
 
@@ -1008,6 +1029,9 @@ class GameRepository(
         val rawVit = (data["statVit"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
         val rawAgi = (data["statAgi"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
         val rawLuk = (data["statLuk"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawSta = (data["statSta"] as? Number)?.toLong()?.coerceIn(0L, 9999L) ?: 0L
+        val rawDailyRaidCount = (data["dailyRaidCount"] as? Number)?.toLong()?.coerceIn(0L, 50L) ?: 0L
+        val rawDailyRaidDate = (data["dailyRaidDate"] as? String)?.take(16) ?: ""
         val rawSp = (data["statPoints"] as? Number)?.toLong()?.coerceIn(0L, 9999L)
             ?: if (parsedLv > 1L && (rawStr + rawInt + rawVit + rawAgi + rawLuk) == 0L) (parsedLv - 1L) * 5L else 0L
 
@@ -1042,6 +1066,9 @@ class GameRepository(
             statVit = rawVit,
             statAgi = rawAgi,
             statLuk = rawLuk,
+            statSta = rawSta,
+            dailyRaidCount = rawDailyRaidCount,
+            dailyRaidDate = rawDailyRaidDate,
             createdAt = createdAt,
             updatedAt = updatedAt
         )

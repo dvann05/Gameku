@@ -148,9 +148,27 @@ data class PlayerSave(
     val statVit: Long = 0L,
     val statAgi: Long = 0L,
     val statLuk: Long = 0L,
+    val statSta: Long = 0L,
+    val dailyRaidCount: Long = 0L,
+    val dailyRaidDate: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 ) {
+    val maxEnergy: Long
+        get() = 100L + statSta * 5L
+
+    fun staminaCost(baseCost: Long): Long {
+        if (baseCost <= 0L) return 0L
+        val reduction = (statSta * 0.02).coerceAtMost(0.50)
+        return kotlin.math.round(baseCost * (1.0 - reduction)).toLong().coerceAtLeast(1L)
+    }
+
+    fun effectiveDailyRaidCount(today: String): Long =
+        if (dailyRaidDate == today) dailyRaidCount else 0L
+
+    fun withDailyRaidIncrement(today: String): PlayerSave =
+        copy(dailyRaidCount = effectiveDailyRaidCount(today) + 1L, dailyRaidDate = today)
+
     val sovereignTitle: String
         get() = GameCatalog.sovereignTitle(powerScore)
 

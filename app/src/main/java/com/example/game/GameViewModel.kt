@@ -149,7 +149,8 @@ data class GameWorldUiState(
     val weatherTimerSec: Float = 135f,
     val emoteBubbles: Map<String, ActiveEmoteBubble> = emptyMap(),
     val raidDamageBoard: Map<String, Pair<String, Long>> = emptyMap(),
-    val trackedRaidId: String? = null
+    val trackedRaidId: String? = null,
+    val surrenderedRaidIds: Set<String> = emptySet()
 )
 
 class GameViewModel(
@@ -439,8 +440,14 @@ class GameViewModel(
         return (myPartiesState.value as? UiState.Success)?.data?.firstOrNull()
     }
 
+    private fun todayDateKey(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
     private fun currentActiveRaid(): BossRaidSession? {
-        return (bossRaidsState.value as? UiState.Success)?.data?.firstOrNull { it.status == "ACTIVE" && it.currentHp > 0L }
+        val surrendered = _uiState.value.surrenderedRaidIds
+        return (bossRaidsState.value as? UiState.Success)?.data?.firstOrNull {
+            it.status == "ACTIVE" && it.currentHp > 0L && !surrendered.contains(it.id)
+        }
     }
 
     private fun loadInitialSave() {
@@ -1759,7 +1766,8 @@ class GameViewModel(
         }
 
         var updatedSave = if (!isSkill) {
-            state.save.copy(energy = (state.save.energy - 2L).coerceAtLeast(0L))
+            val huntSta = state.save.staminaCost(2L)
+            state.save.copy(energy = (state.save.energy - huntSta).coerceAtLeast(0L))
         } else state.save
         if (killed) {
             val sp = mon.species
@@ -1831,7 +1839,15 @@ class GameViewModel(
         lastRaidAttackMs = nowMs
 
         val state = _uiState.value
-        if (!isSkill && state.save.energy < 2L) {
+        val activeRaid = currentActiveRaid()
+        val today = todayDateKey()
+        val isNewParticipant = activeRaid != null && activeRaid.id == raidId && !activeRaid.participantUids.contains(currentUserId)
+        if (isNewParticipant && state.save.effectiveDailyRaidCount(today) >= 5L) {
+            showBanner("Batas Raid Bos harian tercapai (5/5)! Coba lagi besok.")
+            return
+        }
+        val raidStaCost = state.save.staminaCost(2L)
+        if (!isSkill && state.save.energy < raidStaCost) {
             showBanner("STA (Tenaga) habis! Makan makanan (tombol Y) untuk mengisi STA.")
             return
         }
@@ -1858,8 +1874,11 @@ class GameViewModel(
         _uiState.update {
             val baseBoard = if (it.trackedRaidId == raidId) it.raidDamageBoard else emptyMap()
             val prevDmg = baseBoard[currentUserId]?.second ?: 0L
+            val nextSave = it.save
+                .let { s -> if (!isSkill) s.copy(energy = (s.energy - raidStaCost).coerceAtLeast(0L)) else s }
+                .let { s -> if (isNewParticipant) s.withDailyRaidIncrement(today) else s }
             it.copy(
-                save = if (!isSkill) it.save.copy(energy = (it.save.energy - 2L).coerceAtLeast(0L)) else it.save,
+                save = nextSave,
                 swingTimer = if (isSkill) it.swingTimer else 0.32f,
                 heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
                 bossHitFlash = 0.26f,
@@ -1906,8 +1925,10 @@ class GameViewModel(
         }
         val respawnMs = if (destroyed) nowMs + 28_000L else 0L
 
-        var updatedSave = state.save.copy(energy = (state.save.energy - energyCost).coerceAtLeast(0L))
+        val actualEnergyCost = state.save.staminaCost(energyCost)
+        var updatedSave = state.save.copy(energy = (state.save.energy - actualEnergyCost).coerceAtLeast(0L))
         val newPopups = mutableListOf<FloatingPopup>()
+        newPopups += createPopup("-$actualEnergyCost STA", state.playerX, state.playerY - 46f, 0xFFF2C14E)
 
         if (destroyed) {
             val hasForge = updatedSave.structures.contains("forge")
@@ -1940,7 +1961,7 @@ class GameViewModel(
             newPopups += createPopup("+${drop.second} $itemName", node.x, node.y - 36f, color)
             newPopups += createPopup("+$xpGain XP", node.x + 18f, node.y - 62f, 0xFF3CCB7F)
         } else {
-            newPopups += createPopup("-$toolPower HP", node.x, node.y - 32f, 0xFFF7F2E4)
+            newPopups += createPopup("-$toolPower", node.x, node.y - 32f, 0xFFF7F2E4)
         }
 
         val updatedNodes = state.nodes.map {
@@ -2006,7 +2027,7 @@ class GameViewModel(
                 }
                 val updated = state.save
                     .removeItem(intendedSeedId, 1)
-                    .copy(farmPlots = newPlots, energy = (state.save.energy - 3L).coerceAtLeast(0L))
+                    .copy(farmPlots = newPlots, energy = (state.save.energy - state.save.staminaCost(3L)).coerceAtLeast(0L))
                     .withRecomputedPower()
                 val left = updated.countOf(intendedSeedId)
                 val cropName = GameCatalog.cropBySeedId[intendedSeedId]?.name ?: "Tanaman"
@@ -2042,7 +2063,7 @@ class GameViewModel(
                 }
                 val updated = state.save.copy(
                     farmPlots = newPlots,
-                    energy = (state.save.energy - 1L).coerceAtLeast(0L)
+                    energy = (state.save.energy - state.save.staminaCost(1L)).coerceAtLeast(0L)
                 ).addXp(4L).withRecomputedPower()
                 emitSfx(SfxType.WATER, volume = 0.78f)
                 val dx = px - state.playerX
@@ -2205,7 +2226,7 @@ class GameViewModel(
                 else -> 14L
             }
             val updated = state.save
-                .copy(energy = (state.save.energy - 6L).coerceAtLeast(0L))
+                .copy(energy = (state.save.energy - state.save.staminaCost(6L)).coerceAtLeast(0L))
                 .addItem(f.targetFishId, 1)
                 .incrementQuest("fish_caught", 1)
                 .addXp(xp)
@@ -2225,7 +2246,7 @@ class GameViewModel(
             scheduleCloudSave()
         } else {
             emitSfx(SfxType.WATER, volume = 0.65f)
-            val updated = state.save.copy(energy = (state.save.energy - 3L).coerceAtLeast(0L))
+            val updated = state.save.copy(energy = (state.save.energy - state.save.staminaCost(3L)).coerceAtLeast(0L))
             _uiState.update {
                 it.copy(
                     save = updated,
@@ -3267,13 +3288,23 @@ class GameViewModel(
             showBanner("Bos Raid ${existingActive.bossName} sedang aktif di Kawah Naga! Ayo lawan bersama!")
             return
         }
+        val today = todayDateKey()
+        if (state.save.effectiveDailyRaidCount(today) >= 5L) {
+            showBanner("Batas Raid Bos harian tercapai (5/5)! Coba lagi besok.")
+            return
+        }
         if (!inFlightCloudActions.add("summon_raid")) return
         viewModelScope.launch {
             try {
                 val res = repository.summonBossRaid(bossDef, state.save.displayName, currentParty()?.id)
                 res.fold(
                     onSuccess = {
-                        showBanner("${bossDef.name} telah bangkit di Kawah Naga! Tap Teleport untuk langsung bertarung!")
+                        _uiState.update { cur ->
+                            cur.copy(save = cur.save.withDailyRaidIncrement(today))
+                        }
+                        saveImmediately()
+                        val used = _uiState.value.save.effectiveDailyRaidCount(today)
+                        showBanner("${bossDef.name} bangkit di Kawah Naga! (Raid hari ini: $used/5)")
                     },
                     onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal memanggil Bos Raid.") }
                 )
@@ -3281,6 +3312,26 @@ class GameViewModel(
                 inFlightCloudActions.remove("summon_raid")
             }
         }
+    }
+
+    fun surrenderBossRaid() {
+        val activeRaid = currentActiveRaid() ?: return
+        val party = currentParty()
+        if (party != null && party.leaderUid != currentUserId) {
+            showBanner("Hanya Pemimpin Party yang bisa menekan Menyerah!")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                surrenderedRaidIds = it.surrenderedRaidIds + activeRaid.id,
+                bossTelegraphProgress = 0f,
+                bossHitFlash = 0f
+            )
+        }
+        viewModelScope.launch {
+            repository.surrenderBossRaid(activeRaid.id)
+        }
+        showBanner("Menyerah dari Raid ${activeRaid.bossName}. Bos Raid telah menghilang.")
     }
 
     fun claimRaidReward(raid: BossRaidSession) {
@@ -3579,6 +3630,11 @@ class GameViewModel(
             "VIT" -> save.copy(statPoints = save.statPoints - 1L, statVit = save.statVit + 1L)
             "AGI" -> save.copy(statPoints = save.statPoints - 1L, statAgi = save.statAgi + 1L)
             "LUK" -> save.copy(statPoints = save.statPoints - 1L, statLuk = save.statLuk + 1L)
+            "STA" -> save.copy(
+                statPoints = save.statPoints - 1L,
+                statSta = save.statSta + 1L,
+                energy = (save.energy + 5L).coerceAtMost(save.maxEnergy + 5L)
+            )
             else -> return
         }.withRecomputedPower()
         val newMaxHp = computeMaxHp(updated)

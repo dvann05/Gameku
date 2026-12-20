@@ -780,7 +780,73 @@ object WorldLayout {
             wNode("nm12", ResourceNodeKind.CRYSTAL_VEIN, 10680f, 540f, 22),
             wNode("nm13", ResourceNodeKind.GOLD_VEIN, 11380f, 480f, 16),
             wNode("nm14", ResourceNodeKind.CRYSTAL_VEIN, 12820f, 620f, 22),
-            wNode("nm15", ResourceNodeKind.CRYSTAL_VEIN, 12640f, 1820f, 22)
+            wNode("nm15", ResourceNodeKind.CRYSTAL_VEIN, 12640f, 1820f, 22),
+
+            // === CLUSTERED TREE GROVES (Off-road wilderness groves, existing nodes untouched) ===
+            // Cluster T1: Rumpun Pinus Barat Laut
+            wNode("ct1_1", ResourceNodeKind.PINE_TREE, 1180f, 1540f, 8),
+            wNode("ct1_2", ResourceNodeKind.PINE_TREE, 1300f, 1510f, 8),
+            wNode("ct1_3", ResourceNodeKind.PINE_TREE, 1420f, 1560f, 8),
+            wNode("ct1_4", ResourceNodeKind.PINE_TREE, 1240f, 1660f, 8),
+            wNode("ct1_5", ResourceNodeKind.PINE_TREE, 1370f, 1690f, 8),
+            // Cluster T2: Rumpun Ek Hutan Barat
+            wNode("ct2_1", ResourceNodeKind.OAK_TREE, 1640f, 4140f, 12),
+            wNode("ct2_2", ResourceNodeKind.OAK_TREE, 1760f, 4110f, 12),
+            wNode("ct2_3", ResourceNodeKind.OAK_TREE, 1880f, 4160f, 12),
+            wNode("ct2_4", ResourceNodeKind.OAK_TREE, 1700f, 4260f, 12),
+            wNode("ct2_5", ResourceNodeKind.OAK_TREE, 1830f, 4290f, 12),
+            // Cluster T3: Rumpun Kayu Besi Selatan
+            wNode("ct3_1", ResourceNodeKind.IRONWOOD_TREE, 5640f, 5840f, 16),
+            wNode("ct3_2", ResourceNodeKind.IRONWOOD_TREE, 5760f, 5810f, 16),
+            wNode("ct3_3", ResourceNodeKind.IRONWOOD_TREE, 5880f, 5860f, 16),
+            wNode("ct3_4", ResourceNodeKind.IRONWOOD_TREE, 5700f, 5960f, 16),
+            wNode("ct3_5", ResourceNodeKind.IRONWOOD_TREE, 5830f, 5990f, 16),
+            // Cluster T4: Rumpun Pinus Timur Laut
+            wNode("ct4_1", ResourceNodeKind.PINE_TREE, 9440f, 1440f, 8),
+            wNode("ct4_2", ResourceNodeKind.PINE_TREE, 9560f, 1410f, 8),
+            wNode("ct4_3", ResourceNodeKind.PINE_TREE, 9680f, 1450f, 8),
+            wNode("ct4_4", ResourceNodeKind.PINE_TREE, 9480f, 1560f, 8),
+            wNode("ct4_5", ResourceNodeKind.PINE_TREE, 9600f, 1580f, 8),
+            wNode("ct4_6", ResourceNodeKind.PINE_TREE, 9720f, 1560f, 8),
+            // Cluster T5: Rumpun Ek Sabana Tenggara
+            wNode("ct5_1", ResourceNodeKind.OAK_TREE, 7440f, 4540f, 12),
+            wNode("ct5_2", ResourceNodeKind.OAK_TREE, 7560f, 4510f, 12),
+            wNode("ct5_3", ResourceNodeKind.OAK_TREE, 7680f, 4560f, 12),
+            wNode("ct5_4", ResourceNodeKind.OAK_TREE, 7500f, 4660f, 12),
+            wNode("ct5_5", ResourceNodeKind.OAK_TREE, 7630f, 4690f, 12),
+
+            // === CLUSTERED MINING ROCK & ORE VEINS (Off-road mineral fields, existing nodes untouched) ===
+            // Cluster M1: Klaster Batu & Besi Bukit Barat
+            wNode("cm1_1", ResourceNodeKind.STONE_ROCK, 1240f, 3740f, 8),
+            wNode("cm1_2", ResourceNodeKind.STONE_ROCK, 1360f, 3710f, 8),
+            wNode("cm1_3", ResourceNodeKind.IRON_VEIN, 1480f, 3760f, 12),
+            wNode("cm1_4", ResourceNodeKind.STONE_ROCK, 1300f, 3860f, 8),
+            wNode("cm1_5", ResourceNodeKind.IRON_VEIN, 1430f, 3880f, 12),
+            // Cluster M2: Klaster Tambang Batu & Besi Utara
+            wNode("cm2_1", ResourceNodeKind.STONE_ROCK, 5660f, 1240f, 8),
+            wNode("cm2_2", ResourceNodeKind.IRON_VEIN, 5780f, 1210f, 12),
+            wNode("cm2_3", ResourceNodeKind.STONE_ROCK, 5900f, 1260f, 8),
+            wNode("cm2_4", ResourceNodeKind.IRON_VEIN, 5720f, 1360f, 12),
+            wNode("cm2_5", ResourceNodeKind.IRON_VEIN, 5850f, 1380f, 12),
+            // Cluster M3: Klaster Bijih Emas Tambang Purba
+            wNode("cm3_1", ResourceNodeKind.IRON_VEIN, 4560f, 580f, 12),
+            wNode("cm3_2", ResourceNodeKind.GOLD_VEIN, 4680f, 550f, 16),
+            wNode("cm3_3", ResourceNodeKind.GOLD_VEIN, 4800f, 600f, 16),
+            wNode("cm3_4", ResourceNodeKind.GOLD_VEIN, 4620f, 700f, 16),
+            wNode("cm3_5", ResourceNodeKind.IRON_VEIN, 4750f, 720f, 12),
+            // Cluster M4: Klaster Kristal & Emas Gletser Timur
+            wNode("cm4_1", ResourceNodeKind.GOLD_VEIN, 11660f, 1140f, 16),
+            wNode("cm4_2", ResourceNodeKind.CRYSTAL_VEIN, 11780f, 1110f, 22),
+            wNode("cm4_3", ResourceNodeKind.CRYSTAL_VEIN, 11900f, 1150f, 22),
+            wNode("cm4_4", ResourceNodeKind.GOLD_VEIN, 11700f, 1260f, 16),
+            wNode("cm4_5", ResourceNodeKind.CRYSTAL_VEIN, 11820f, 1280f, 22),
+            wNode("cm4_6", ResourceNodeKind.CRYSTAL_VEIN, 11940f, 1260f, 22),
+            // Cluster M5: Klaster Batu, Emas & Kristal Reruntuhan Selatan
+            wNode("cm5_1", ResourceNodeKind.STONE_ROCK, 2700f, 7440f, 8),
+            wNode("cm5_2", ResourceNodeKind.GOLD_VEIN, 2820f, 7410f, 16),
+            wNode("cm5_3", ResourceNodeKind.CRYSTAL_VEIN, 2940f, 7460f, 22),
+            wNode("cm5_4", ResourceNodeKind.STONE_ROCK, 2760f, 7560f, 8),
+            wNode("cm5_5", ResourceNodeKind.GOLD_VEIN, 2890f, 7590f, 16)
         )
     }
 
