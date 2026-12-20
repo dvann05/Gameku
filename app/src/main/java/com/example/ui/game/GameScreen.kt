@@ -25,14 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -68,6 +64,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CombatCatalog
 import com.example.data.GameCatalog
@@ -276,366 +273,238 @@ fun GameScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                // Top-Left: Ruler Status Card (Lv, Name, HP, Energy, Gold, Power) + Zone & Party Pills
+                // Top-Left: Row(Ruler Status Card + [Location, Weather, Emote] stacked vertically) + Mission Tracker Layer below Profile
                 Column(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Surface(
-                        onClick = { viewModel.openPanel(ActivePanel.PROFILE) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = DeepForestBg.copy(alpha = 0.86f),
-                        border = BorderStroke(
-                            width = 1.2.dp,
-                            color = if (state.playerHitFlash > 0f) CrimsonAlert else SovereignGold.copy(alpha = 0.65f)
-                        ),
-                        modifier = Modifier.testTag("hud_profile_card")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            // Level crest
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(SovereignGold, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${state.save.level}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepForestBg
-                                )
-                            }
-
-                            Column(modifier = Modifier.width(122.dp)) {
-                                Text(
-                                    text = state.save.displayName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = ParchmentText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = state.save.sovereignTitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = SovereignGold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                // 1. HP Bar (Merah — hanya diisi Potion HP!)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text("HP", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert, fontWeight = FontWeight.Bold)
-                                    LinearProgressIndicator(
-                                        progress = {
-                                            if (state.maxPlayerHp <= 0) 1f
-                                            else (state.playerHp.toFloat() / state.maxPlayerHp.toFloat()).coerceIn(0f, 1f)
-                                        },
-                                        color = CrimsonAlert,
-                                        trackColor = ForestPanelSurface,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(5.dp)
-                                    )
-                                    Text("${state.playerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                // 2. MP Bar (Biru — berkurang saat pakai Skill)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text("MP", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
-                                    LinearProgressIndicator(
-                                        progress = {
-                                            if (state.maxPlayerMp <= 0) 1f
-                                            else (state.playerMp.toFloat() / state.maxPlayerMp.toFloat()).coerceIn(0f, 1f)
-                                        },
-                                        color = Color(0xFF29B6F6),
-                                        trackColor = ForestPanelSurface,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(5.dp)
-                                    )
-                                    Text("${state.playerMp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                // 3. STA Bar (Kuning — Tenaga untuk aksi, diisi lewat Makan)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text("STA", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD49300), fontWeight = FontWeight.Bold)
-                                    LinearProgressIndicator(
-                                        progress = { (state.save.energy / 100f).coerceIn(0f, 1f) },
-                                        color = if (state.save.energy > 20) Color(0xFFF5B700) else CrimsonAlert,
-                                        trackColor = ForestPanelSurface,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(5.dp)
-                                    )
-                                    Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                // 4. XP Bar (Hijau Zamrud — Progres XP ke level berikutnya: currentXp/neededXp)
-                                val xpNeeded = GameCatalog.xpForNextLevel(state.save.level).coerceAtLeast(1L)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text("XP", style = MaterialTheme.typography.labelSmall, color = MeadowEmerald, fontWeight = FontWeight.Bold)
-                                    LinearProgressIndicator(
-                                        progress = { (state.save.xp.toFloat() / xpNeeded.toFloat()).coerceIn(0f, 1f) },
-                                        color = MeadowEmerald,
-                                        trackColor = ForestPanelSurface,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(5.dp)
-                                    )
-                                    Text("${state.save.xp}/$xpNeeded", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
-                                }
-                            }
-
-                            // Gold & Realm Power pills
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Filled.MonetizationOn, contentDescription = "Emas", tint = SovereignGold, modifier = Modifier.size(14.dp))
-                                    Text("${state.save.gold}", style = MaterialTheme.typography.labelLarge, color = SovereignGold)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Filled.Shield, contentDescription = "Kekuasaan", tint = LakeTurquoise, modifier = Modifier.size(14.dp))
-                                    Text("${state.save.powerScore}", style = MaterialTheme.typography.labelLarge, color = LakeTurquoise)
-                                }
-                            }
-                        }
-                    }
-
-                    // Current Zone Compass Pill (Clickable -> World Map) + Active Party Synergy Chip
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
                         Surface(
-                            onClick = { viewModel.openPanel(ActivePanel.WORLD_MAP) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = DeepForestBg.copy(alpha = 0.80f),
-                            border = BorderStroke(1.dp, if (state.inCombatZone) CrimsonAlert.copy(alpha = 0.75f) else ForestBorder),
-                            modifier = Modifier.testTag("hud_zone_map_pill")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Explore,
-                                    contentDescription = "Buka Peta",
-                                    tint = if (state.inCombatZone) CrimsonAlert else MeadowEmerald,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = state.currentZone,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ParchmentText,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        if (state.inEstate) {
-                            Surface(
-                                onClick = { viewModel.exitEstate() },
-                                shape = RoundedCornerShape(12.dp),
-                                color = SovereignGold,
-                                border = BorderStroke(1.dp, DeepForestBg)
-                            ) {
-                                Text(
-                                    text = "← Keluar",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = DeepForestBg,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        // Sound & BGM Toggle Pill
-                        Surface(
-                            onClick = {
-                                audio.toggleMute()
-                                if (!audio.muted) audio.playSfx(SfxType.UI_CLICK, volume = 0.7f)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = DeepForestBg.copy(alpha = 0.82f),
-                            border = BorderStroke(1.dp, if (audio.muted) CrimsonAlert.copy(alpha = 0.7f) else SovereignGold.copy(alpha = 0.7f)),
-                            modifier = Modifier.testTag("hud_audio_toggle")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (audio.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                    contentDescription = if (audio.muted) "Aktifkan Suara" else "Matikan Suara",
-                                    tint = if (audio.muted) MutedSageText else SovereignGold,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-
-                        // Hero Class Visual Toggle Pill (Ksatria / Penyihir)
-                        Surface(
-                            onClick = { viewModel.toggleHeroClass() },
-                            shape = RoundedCornerShape(12.dp),
-                            color = DeepForestBg.copy(alpha = 0.82f),
+                            onClick = { viewModel.openPanel(ActivePanel.PROFILE) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = DeepForestBg.copy(alpha = 0.86f),
                             border = BorderStroke(
-                                1.dp,
-                                if (state.useMageClass) LakeTurquoise.copy(alpha = 0.85f) else MeadowEmerald.copy(alpha = 0.85f)
+                                width = 1.2.dp,
+                                color = if (state.playerHitFlash > 0f) CrimsonAlert else SovereignGold.copy(alpha = 0.65f)
                             ),
-                            modifier = Modifier.testTag("hud_class_toggle")
+                            modifier = Modifier.testTag("hud_profile_card")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (state.useMageClass) Icons.Filled.Bolt else Icons.Filled.Shield,
-                                    contentDescription = "Ganti Gaya Hero",
-                                    tint = if (state.useMageClass) LakeTurquoise else MeadowEmerald,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = if (state.useMageClass) "Penyihir" else "Ksatria",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (state.useMageClass) LakeTurquoise else MeadowEmerald,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        if (state.activeBuff.isActive) {
-                            val totalSec = state.activeBuff.remainingSec.toInt().coerceAtLeast(1)
-                            val mins = totalSec / 60
-                            val secs = totalSec % 60
-                            val timeStr = if (mins > 0) "$mins:${secs.toString().padStart(2, '0')}" else "${secs}d"
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = DeepForestBg.copy(alpha = 0.90f),
-                                border = BorderStroke(1.2.dp, SovereignGold)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                // Level crest
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .background(SovereignGold, CircleShape),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Buff Aktif", tint = SovereignGold, modifier = Modifier.size(14.dp))
                                     Text(
-                                        text = "${state.activeBuff.label} ($timeStr)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ParchmentText,
+                                        text = "${state.save.level}",
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        color = DeepForestBg
                                     )
                                 }
-                            }
-                        }
 
-                        if (state.activeCooking.isNotEmpty()) {
-                            val soonest = state.activeCooking.minByOrNull { it.finishAtMs }
-                            if (soonest != null) {
-                                val remSec = ((soonest.finishAtMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
-                                val m = remSec / 60L
-                                val s = remSec % 60L
-                                val cTime = "$m:${s.toString().padStart(2, '0')}"
-                                Surface(
-                                    onClick = { viewModel.openPanel(ActivePanel.INVENTORY) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = DeepForestBg.copy(alpha = 0.90f),
-                                    border = BorderStroke(1.2.dp, MeadowEmerald)
-                                ) {
+                                Column(modifier = Modifier.width(122.dp)) {
+                                    Text(
+                                        text = state.save.displayName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = ParchmentText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = state.save.sovereignTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SovereignGold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    // 1. HP Bar (Merah — hanya diisi Potion HP!)
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text(
-                                            text = "Masak (${state.activeCooking.size}) $cTime",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MeadowEmerald,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
+                                        Text("HP", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert, fontWeight = FontWeight.Bold)
+                                        LinearProgressIndicator(
+                                            progress = {
+                                                if (state.maxPlayerHp <= 0) 1f
+                                                else (state.playerHp.toFloat() / state.maxPlayerHp.toFloat()).coerceIn(0f, 1f)
+                                            },
+                                            color = CrimsonAlert,
+                                            trackColor = ForestPanelSurface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(5.dp)
                                         )
+                                        Text("${state.playerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    // 2. MP Bar (Biru — berkurang saat pakai Skill)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("MP", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
+                                        LinearProgressIndicator(
+                                            progress = {
+                                                if (state.maxPlayerMp <= 0) 1f
+                                                else (state.playerMp.toFloat() / state.maxPlayerMp.toFloat()).coerceIn(0f, 1f)
+                                            },
+                                            color = Color(0xFF29B6F6),
+                                            trackColor = ForestPanelSurface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(5.dp)
+                                        )
+                                        Text("${state.playerMp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    // 3. STA Bar (Kuning — Tenaga untuk aksi, diisi lewat Makan)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("STA", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD49300), fontWeight = FontWeight.Bold)
+                                        LinearProgressIndicator(
+                                            progress = { (state.save.energy / 100f).coerceIn(0f, 1f) },
+                                            color = if (state.save.energy > 20) Color(0xFFF5B700) else CrimsonAlert,
+                                            trackColor = ForestPanelSurface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(5.dp)
+                                        )
+                                        Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    // 4. XP Bar (Hijau Zamrud — Progres XP ke level berikutnya: currentXp/neededXp)
+                                    val xpNeeded = GameCatalog.xpForNextLevel(state.save.level).coerceAtLeast(1L)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("XP", style = MaterialTheme.typography.labelSmall, color = MeadowEmerald, fontWeight = FontWeight.Bold)
+                                        LinearProgressIndicator(
+                                            progress = { (state.save.xp.toFloat() / xpNeeded.toFloat()).coerceIn(0f, 1f) },
+                                            color = MeadowEmerald,
+                                            trackColor = ForestPanelSurface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(5.dp)
+                                        )
+                                        Text("${state.save.xp}/$xpNeeded", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                    }
+                                }
+
+                                // Gold & Realm Power pills
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Filled.MonetizationOn, contentDescription = "Emas", tint = SovereignGold, modifier = Modifier.size(14.dp))
+                                        Text("${state.save.gold}", style = MaterialTheme.typography.labelLarge, color = SovereignGold)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Filled.Shield, contentDescription = "Kekuasaan", tint = LakeTurquoise, modifier = Modifier.size(14.dp))
+                                        Text("${state.save.powerScore}", style = MaterialTheme.typography.labelLarge, color = LakeTurquoise)
                                     }
                                 }
                             }
                         }
 
-                        if (myParty != null) {
+                        // Top-Left Side Column (beside Profile): Location -> Weather -> Emote stacked vertically
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            // 1. Current Zone Location Pill (Clickable -> World Map)
                             Surface(
-                                onClick = { viewModel.openPanel(ActivePanel.PARTY) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = DeepForestBg.copy(alpha = 0.82f),
-                                border = BorderStroke(1.dp, LakeTurquoise.copy(alpha = 0.8f)),
-                                modifier = Modifier.testTag("hud_active_party_pill")
+                                onClick = { viewModel.openPanel(ActivePanel.WORLD_MAP) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = DeepForestBg.copy(alpha = 0.78f),
+                                border = BorderStroke(1.dp, if (state.inCombatZone) CrimsonAlert.copy(alpha = 0.75f) else ForestBorder),
+                                modifier = Modifier.testTag("hud_zone_map_pill")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Filled.Group, contentDescription = "Party", tint = LakeTurquoise, modifier = Modifier.size(14.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.Explore,
+                                        contentDescription = "Buka Peta",
+                                        tint = if (state.inCombatZone) CrimsonAlert else MeadowEmerald,
+                                        modifier = Modifier.size(13.dp)
+                                    )
                                     Text(
-                                        text = "${myParty.memberUids.size}/4 +${myParty.damageBonusPercent}%",
+                                        text = state.currentZone,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = LakeTurquoise,
-                                        fontWeight = FontWeight.Bold
+                                        color = ParchmentText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                        }
 
-                        // Compact Day-Night & Rain Weather Indicator Pill
-                        val timeLabel = when {
-                            state.dayTimePhase < 0.18f -> "🌅 Fajar"
-                            state.dayTimePhase < 0.58f -> "☀️ Siang"
-                            state.dayTimePhase < 0.74f -> "🌇 Sore"
-                            else -> "🌙 Malam"
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = DeepForestBg.copy(alpha = 0.80f),
-                            border = BorderStroke(1.dp, if (state.isRaining) LakeTurquoise else SovereignGold.copy(alpha = 0.45f))
-                        ) {
-                            Text(
-                                text = if (state.isRaining) "$timeLabel • 🌧️ Hujan" else timeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (state.isRaining) LakeTurquoise else ParchmentText,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                            // 2. Compact Day-Night & Rain Weather Indicator Pill
+                            val timeLabel = when {
+                                state.dayTimePhase < 0.18f -> "🌅 Fajar"
+                                state.dayTimePhase < 0.58f -> "☀️ Siang"
+                                state.dayTimePhase < 0.74f -> "🌇 Sore"
+                                else -> "🌙 Malam"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = DeepForestBg.copy(alpha = 0.78f),
+                                border = BorderStroke(1.dp, if (state.isRaining) LakeTurquoise else SovereignGold.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = if (state.isRaining) "$timeLabel • 🌧️ Hujan" else timeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (state.isRaining) LakeTurquoise else ParchmentText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
 
-                        // Quick Emote Toggle Pill (Multiplayer Speech Bubble)
-                        Surface(
-                            onClick = { showEmoteBar = !showEmoteBar },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (showEmoteBar) SovereignGold else DeepForestBg.copy(alpha = 0.82f),
-                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.75f))
-                        ) {
-                            Text(
-                                text = if (showEmoteBar) "✕ Emote" else "😀 Emote",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (showEmoteBar) DeepForestBg else SovereignGold,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            // 3. Quick Emote Toggle Pill (Multiplayer Speech Bubble)
+                            Surface(
+                                onClick = { showEmoteBar = !showEmoteBar },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (showEmoteBar) SovereignGold else DeepForestBg.copy(alpha = 0.78f),
+                                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.75f))
+                            ) {
+                                Text(
+                                    text = if (showEmoteBar) "✕ Emote" else "😀 Emote",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (showEmoteBar) DeepForestBg else SovereignGold,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+
+                            if (state.inEstate) {
+                                Surface(
+                                    onClick = { viewModel.exitEstate() },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = SovereignGold,
+                                    border = BorderStroke(1.dp, DeepForestBg)
+                                ) {
+                                    Text(
+                                        text = "← Keluar",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = DeepForestBg,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -669,30 +538,132 @@ fun GameScreen(
                         }
                     }
 
-                    // Live World Boss Damage Ranking Top 3 Mini-Card
-                    if (activeRaid != null && state.raidDamageBoard.isNotEmpty() && state.activePanel == ActivePanel.NONE) {
-                        val top3 = state.raidDamageBoard.entries
-                            .sortedByDescending { it.value.second }
-                            .take(3)
-                        Surface(
-                            onClick = { viewModel.openPanel(ActivePanel.RAID) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = DeepForestBg.copy(alpha = 0.86f),
-                            border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.8f))
+                    // Below Left Profile: Transparent Rectangular Grid Mission Layer + Optional Active Status Chips beside it
+                    if (state.activePanel == ActivePanel.NONE) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
-                                Text(
-                                    text = "🔥 Top Damage World Boss",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = SovereignGold,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                top3.forEachIndexed { idx, entry ->
-                                    Text(
-                                        text = "#${idx + 1} ${entry.value.first}: ${entry.value.second}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (entry.key == viewModel.currentUserId) MeadowEmerald else ParchmentText
-                                    )
+                            HudMissionGridLayer(
+                                save = state.save,
+                                claimableQuestCount = claimableQuestCount,
+                                progressFor = viewModel::questCurrentProgress,
+                                onOpenQuests = { viewModel.openPanel(ActivePanel.QUESTS) }
+                            )
+
+                            val hasSideStatus = state.activeBuff.isActive ||
+                                state.activeCooking.isNotEmpty() ||
+                                myParty != null ||
+                                (activeRaid != null && state.raidDamageBoard.isNotEmpty())
+                            if (hasSideStatus) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    if (state.activeBuff.isActive) {
+                                        val totalSec = state.activeBuff.remainingSec.toInt().coerceAtLeast(1)
+                                        val mins = totalSec / 60
+                                        val secs = totalSec % 60
+                                        val timeStr = if (mins > 0) "$mins:${secs.toString().padStart(2, '0')}" else "${secs}d"
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = DeepForestBg.copy(alpha = 0.85f),
+                                            border = BorderStroke(1.dp, SovereignGold)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(Icons.Filled.LocalFireDepartment, contentDescription = "Buff Aktif", tint = SovereignGold, modifier = Modifier.size(13.dp))
+                                                Text(
+                                                    text = "${state.activeBuff.label} ($timeStr)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ParchmentText,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (state.activeCooking.isNotEmpty()) {
+                                        val soonest = state.activeCooking.minByOrNull { it.finishAtMs }
+                                        if (soonest != null) {
+                                            val remSec = ((soonest.finishAtMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                                            val m = remSec / 60L
+                                            val s = remSec % 60L
+                                            val cTime = "$m:${s.toString().padStart(2, '0')}"
+                                            Surface(
+                                                onClick = { viewModel.openPanel(ActivePanel.INVENTORY) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = DeepForestBg.copy(alpha = 0.85f),
+                                                border = BorderStroke(1.dp, MeadowEmerald)
+                                            ) {
+                                                Text(
+                                                    text = "Masak (${state.activeCooking.size}) $cTime",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MeadowEmerald,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (myParty != null) {
+                                        Surface(
+                                            onClick = { viewModel.openPanel(ActivePanel.PARTY) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = DeepForestBg.copy(alpha = 0.82f),
+                                            border = BorderStroke(1.dp, LakeTurquoise.copy(alpha = 0.8f)),
+                                            modifier = Modifier.testTag("hud_active_party_pill")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(Icons.Filled.Group, contentDescription = "Party", tint = LakeTurquoise, modifier = Modifier.size(13.dp))
+                                                Text(
+                                                    text = "${myParty.memberUids.size}/4 +${myParty.damageBonusPercent}%",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = LakeTurquoise,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Live World Boss Damage Ranking Top 3 Mini-Card
+                                    if (activeRaid != null && state.raidDamageBoard.isNotEmpty()) {
+                                        val top3 = state.raidDamageBoard.entries
+                                            .sortedByDescending { it.value.second }
+                                            .take(3)
+                                        Surface(
+                                            onClick = { viewModel.openPanel(ActivePanel.RAID) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = DeepForestBg.copy(alpha = 0.82f),
+                                            border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.8f))
+                                        ) {
+                                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                                Text(
+                                                    text = "🔥 Top Damage Boss",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = SovereignGold,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                top3.forEachIndexed { idx, entry ->
+                                                    Text(
+                                                        text = "#${idx + 1} ${entry.value.first}: ${entry.value.second}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (entry.key == viewModel.currentUserId) MeadowEmerald else ParchmentText
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1037,6 +1008,175 @@ fun GameScreen(
                 suggestedName = state.save.displayName,
                 onConfirm = viewModel::completeCharacterCreation
             )
+        }
+    }
+}
+
+@Composable
+private fun HudMissionGridLayer(
+    save: com.example.data.PlayerSave,
+    claimableQuestCount: Int,
+    progressFor: (String) -> Int,
+    onOpenQuests: () -> Unit
+) {
+    val activeQuests = remember(save.claimedQuests, save.questProgress, save.houseLevel) {
+        GameCatalog.quests
+            .filter { !save.claimedQuests.contains(it.id) }
+            .sortedWith(
+                compareByDescending<com.example.data.QuestDef> { q ->
+                    progressFor(q.id) >= q.target
+                }.thenByDescending { q ->
+                    progressFor(q.id) > 0
+                }.thenBy { q ->
+                    if (q.period == com.example.data.QuestPeriod.DAILY) 0 else 1
+                }
+            )
+            .take(2)
+    }
+
+    Surface(
+        onClick = onOpenQuests,
+        shape = RoundedCornerShape(8.dp),
+        color = DeepForestBg.copy(alpha = 0.60f),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (claimableQuestCount > 0) SovereignGold.copy(alpha = 0.85f) else ForestBorder.copy(alpha = 0.75f)
+        ),
+        modifier = Modifier
+            .width(246.dp)
+            .testTag("hud_mission_grid_layer")
+    ) {
+        Column {
+            // Grid Header Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SovereignGold.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Assignment,
+                        contentDescription = "Misi",
+                        tint = SovereignGold,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = "MISI AKTIF",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = SovereignGold,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = if (claimableQuestCount > 0) "$claimableQuestCount Siap Klaim" else "Ketuk detail",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    color = if (claimableQuestCount > 0) MeadowEmerald else MutedSageText,
+                    fontWeight = if (claimableQuestCount > 0) FontWeight.Bold else FontWeight.SemiBold
+                )
+            }
+
+            // Horizontal Grid Line
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.8.dp)
+                    .background(ForestBorder.copy(alpha = 0.55f))
+            )
+
+            // Grid Cells for Active Missions
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (activeQuests.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ForestPanelSurface.copy(alpha = 0.52f), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "✓ Semua misi saat ini selesai!",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            color = MeadowEmerald,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    activeQuests.forEach { q ->
+                        val cur = progressFor(q.id).coerceAtMost(q.target)
+                        val done = cur >= q.target
+                        val ratio = if (q.target <= 0) 1f else (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f)
+
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = ForestPanelSurface.copy(alpha = 0.54f),
+                            border = BorderStroke(
+                                width = 0.8.dp,
+                                color = if (done) MeadowEmerald.copy(alpha = 0.78f) else ForestBorder.copy(alpha = 0.65f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = q.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 10.sp,
+                                        color = if (done) MeadowEmerald else ParchmentText,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (done) "✓ Klaim" else "$cur/${q.target}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 10.sp,
+                                        color = if (done) SovereignGold else LakeTurquoise,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text(
+                                    text = q.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    color = MutedSageText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                LinearProgressIndicator(
+                                    progress = { ratio },
+                                    color = if (done) MeadowEmerald else SovereignGold,
+                                    trackColor = ForestBorder.copy(alpha = 0.35f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
