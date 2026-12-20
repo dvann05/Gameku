@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -295,12 +296,12 @@ fun CharacterCreationOverlay(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // LEFT: Cinematic Looping Video Preview of Tier 1 Character
+                // LEFT: Cinematic Looping Video Preview of Tier 1 Character (9:16 compact frame)
                 Surface(
                     modifier = Modifier
-                        .weight(0.46f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(18.dp),
+                        .fillMaxHeight(0.92f)
+                        .aspectRatio(9f / 16f, matchHeightConstraintsFirst = true),
+                    shape = RoundedCornerShape(16.dp),
                     color = DeepForestBg,
                     border = BorderStroke(1.8.dp, SovereignGold.copy(alpha = 0.85f))
                 ) {
@@ -309,22 +310,24 @@ fun CharacterCreationOverlay(
                             rawResId = R.raw.preview_char_t1,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(18.dp))
+                                .clip(RoundedCornerShape(16.dp))
                         )
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = Color(0xCC1A120B),
                             border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.85f)),
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = 8.dp)
+                                .padding(top = 6.dp, start = 6.dp, end = 6.dp)
                         ) {
                             Text(
                                 text = "${tier1.name} (${tier1.levelRangeLabel})",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFFFF4D2),
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -333,7 +336,7 @@ fun CharacterCreationOverlay(
                 // RIGHT: Character Name Input & Mulai Button
                 Column(
                     modifier = Modifier
-                        .weight(0.54f)
+                        .weight(1f)
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.Start
@@ -434,7 +437,7 @@ fun WardrobePanel(
             // LEFT PANE: Live Animated Character Preview + Stats + Equip Button
             Surface(
                 modifier = Modifier
-                    .weight(0.45f)
+                    .weight(0.39f)
                     .fillMaxHeight(),
                 shape = RoundedCornerShape(16.dp),
                 color = DeepForestBg,
@@ -443,7 +446,7 @@ fun WardrobePanel(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(8.dp),
+                        .padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -460,19 +463,34 @@ fun WardrobePanel(
                             text = "${selectedTierDef.levelRangeLabel}  •  +${selectedTierDef.bonusAtk} ATK  +${selectedTierDef.bonusHp} HP",
                             style = MaterialTheme.typography.labelSmall,
                             color = selectedTierDef.accentColor,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     if (previewTier == 1) {
-                        VideoCharacterPreview(
-                            rawResId = R.raw.preview_char_t1,
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                        )
+                                .padding(vertical = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxHeight(0.96f)
+                                    .aspectRatio(9f / 16f, matchHeightConstraintsFirst = true),
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.Black,
+                                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.65f))
+                            ) {
+                                VideoCharacterPreview(
+                                    rawResId = R.raw.preview_char_t1,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     } else {
                         AnimatedTierCharacterPreview(
                             tier = previewTier,
@@ -488,7 +506,7 @@ fun WardrobePanel(
                                 onClick = { fightMode = false },
                                 border = BorderStroke(1.dp, if (!fightMode) SovereignGold else ForestBorder),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.height(26.dp)
                             ) {
                                 Text("Jalan", style = MaterialTheme.typography.labelSmall, color = if (!fightMode) SovereignGold else MutedSageText)
                             }
@@ -496,14 +514,14 @@ fun WardrobePanel(
                                 onClick = { fightMode = true },
                                 border = BorderStroke(1.dp, if (fightMode) SovereignGold else ForestBorder),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.height(26.dp)
                             ) {
                                 Text("Tarung", style = MaterialTheme.typography.labelSmall, color = if (fightMode) SovereignGold else MutedSageText)
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
 
                     Button(
                         onClick = { onSelectTier(previewTier) },
@@ -514,10 +532,10 @@ fun WardrobePanel(
                             disabledContainerColor = if (isEquipped) MeadowEmerald.copy(alpha = 0.7f) else ForestCardSurface,
                             disabledContentColor = if (isEquipped) DeepForestBg else MutedSageText
                         ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(34.dp)
                     ) {
                         Text(
                             text = when {
@@ -539,7 +557,7 @@ fun WardrobePanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 6.dp),
                 modifier = Modifier
-                    .weight(0.55f)
+                    .weight(0.61f)
                     .fillMaxHeight()
             ) {
                 items(CharacterTiers.all, key = { it.tier }) { tierDef ->
