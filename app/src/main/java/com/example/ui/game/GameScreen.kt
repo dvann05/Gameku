@@ -36,7 +36,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MonetizationOn
+import com.example.R
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -58,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -222,7 +225,8 @@ fun GameScreen(
 
     val claimableQuestCount = GameCatalog.quests.count { q ->
         !state.save.claimedQuests.contains(q.id) && viewModel.questCurrentProgress(q.id) >= q.target
-    }
+    } + if (com.example.data.RetentionCatalog.canClaimDailyLogin(state.save)) 1 else 0
+    var showEmoteBar by remember { mutableStateOf(false) }
     val claimableTradeCount = (myTradesState as? UiState.Success)?.data?.count {
         it.status == "SOLD" && !it.sellerClaimed
     } ?: 0
@@ -595,6 +599,102 @@ fun GameScreen(
                                 }
                             }
                         }
+
+                        // Compact Day-Night & Rain Weather Indicator Pill
+                        val timeLabel = when {
+                            state.dayTimePhase < 0.18f -> "🌅 Fajar"
+                            state.dayTimePhase < 0.58f -> "☀️ Siang"
+                            state.dayTimePhase < 0.74f -> "🌇 Sore"
+                            else -> "🌙 Malam"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DeepForestBg.copy(alpha = 0.80f),
+                            border = BorderStroke(1.dp, if (state.isRaining) LakeTurquoise else SovereignGold.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = if (state.isRaining) "$timeLabel • 🌧️ Hujan" else timeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (state.isRaining) LakeTurquoise else ParchmentText,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        // Quick Emote Toggle Pill (Multiplayer Speech Bubble)
+                        Surface(
+                            onClick = { showEmoteBar = !showEmoteBar },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (showEmoteBar) SovereignGold else DeepForestBg.copy(alpha = 0.82f),
+                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.75f))
+                        ) {
+                            Text(
+                                text = if (showEmoteBar) "✕ Emote" else "😀 Emote",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (showEmoteBar) DeepForestBg else SovereignGold,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Expandable Quick Emote Bar (1-tap sends speech bubble to room via VPS)
+                    if (showEmoteBar && state.activePanel == ActivePanel.NONE) {
+                        Row(
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            for (em in com.example.data.RetentionCatalog.quickEmotes) {
+                                Surface(
+                                    onClick = {
+                                        viewModel.sendQuickEmote(em)
+                                        showEmoteBar = false
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = DeepForestBg.copy(alpha = 0.90f),
+                                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f))
+                                ) {
+                                    Text(
+                                        text = "${em.badge} ${em.text}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ParchmentText,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Live World Boss Damage Ranking Top 3 Mini-Card
+                    if (activeRaid != null && state.raidDamageBoard.isNotEmpty() && state.activePanel == ActivePanel.NONE) {
+                        val top3 = state.raidDamageBoard.entries
+                            .sortedByDescending { it.value.second }
+                            .take(3)
+                        Surface(
+                            onClick = { viewModel.openPanel(ActivePanel.RAID) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = DeepForestBg.copy(alpha = 0.86f),
+                            border = BorderStroke(1.dp, CrimsonAlert.copy(alpha = 0.8f))
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                Text(
+                                    text = "🔥 Top Damage World Boss",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SovereignGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                top3.forEachIndexed { idx, entry ->
+                                    Text(
+                                        text = "#${idx + 1} ${entry.value.first}: ${entry.value.second}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (entry.key == viewModel.currentUserId) MeadowEmerald else ParchmentText
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -611,28 +711,28 @@ fun GameScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", false) {
+                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", false, drawableRes = R.drawable.ui_btn_sosial) {
                             viewModel.openPanel(ActivePanel.SOCIAL)
                         }
-                        HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false) {
+                        HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false, drawableRes = R.drawable.ui_btn_tas) {
                             viewModel.openPanel(ActivePanel.INVENTORY)
                         }
-                        HudMenuButton(Icons.Filled.Castle, "Bangun", "hud_btn_build", false) {
+                        HudMenuButton(Icons.Filled.Castle, "Bangun", "hud_btn_build", false, drawableRes = R.drawable.ui_btn_bangun) {
                             viewModel.openPanel(ActivePanel.BUILD)
                         }
-                        HudMenuButton(Icons.Filled.Checkroom, "Kostum", "hud_btn_wardrobe", false) {
+                        HudMenuButton(Icons.Filled.Checkroom, "Kostum", "hud_btn_wardrobe", false, drawableRes = R.drawable.ui_btn_kostum) {
                             viewModel.openPanel(ActivePanel.WARDROBE)
                         }
-                        HudMenuButton(Icons.AutoMirrored.Filled.Assignment, "Misi", "hud_btn_quests", claimableQuestCount > 0) {
+                        HudMenuButton(Icons.AutoMirrored.Filled.Assignment, "Misi", "hud_btn_quests", claimableQuestCount > 0, drawableRes = R.drawable.ui_btn_misi) {
                             viewModel.openPanel(ActivePanel.QUESTS)
                         }
-                        HudMenuButton(Icons.Filled.Storefront, "Trade", "hud_btn_trade", claimableTradeCount > 0) {
+                        HudMenuButton(Icons.Filled.Storefront, "Trade", "hud_btn_trade", claimableTradeCount > 0, drawableRes = R.drawable.ui_btn_trade) {
                             viewModel.openPanel(ActivePanel.TRADE)
                         }
-                        HudMenuButton(Icons.Filled.EmojiEvents, "Rank", "hud_btn_rank", false) {
+                        HudMenuButton(Icons.Filled.EmojiEvents, "Rank", "hud_btn_rank", false, drawableRes = R.drawable.ui_btn_rank) {
                             viewModel.openPanel(ActivePanel.LEADERBOARD)
                         }
-                        HudMenuButton(Icons.Filled.Person, "Akun", "hud_btn_profile", false) {
+                        HudMenuButton(Icons.Filled.Person, "Akun", "hud_btn_profile", false, drawableRes = R.drawable.ui_btn_akun) {
                             viewModel.openPanel(ActivePanel.PROFILE)
                         }
                     }
@@ -647,7 +747,8 @@ fun GameScreen(
                                 label = "Party",
                                 tag = "hud_btn_party",
                                 hasBadge = myParty != null,
-                                accentTint = LakeTurquoise
+                                accentTint = LakeTurquoise,
+                                drawableRes = R.drawable.ui_btn_party
                             ) {
                                 viewModel.openPanel(ActivePanel.PARTY)
                             }
@@ -656,9 +757,19 @@ fun GameScreen(
                                 label = "Raid",
                                 tag = "hud_btn_raid",
                                 hasBadge = raidBadge,
-                                accentTint = CrimsonAlert
+                                accentTint = CrimsonAlert,
+                                drawableRes = R.drawable.ui_btn_raid
                             ) {
                                 viewModel.openPanel(ActivePanel.RAID)
+                            }
+                            HudMenuButton(
+                                icon = Icons.Filled.Map,
+                                label = "",
+                                tag = "hud_btn_world_map",
+                                hasBadge = false,
+                                drawableRes = R.drawable.ui_btn_peta
+                            ) {
+                                viewModel.openPanel(ActivePanel.WORLD_MAP)
                             }
                             MinimapHud(
                                 state = state,
@@ -821,6 +932,8 @@ fun GameScreen(
                 save = state.save,
                 progressFor = viewModel::questCurrentProgress,
                 onClaimQuest = viewModel::claimQuest,
+                onClaimDailyLogin = viewModel::claimDailyLoginReward,
+                onEquipTitle = viewModel::equipAchievementTitle,
                 onClose = viewModel::closePanel
             )
             ActivePanel.SOCIAL -> SocialPanel(
@@ -934,8 +1047,59 @@ private fun HudMenuButton(
     tag: String,
     hasBadge: Boolean,
     accentTint: Color = SovereignGold,
+    drawableRes: Int? = null,
     onClick: () -> Unit
 ) {
+    if (drawableRes != null) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .alpha(if (hasBadge) 0.88f else 0.78f)
+                .testTag(tag)
+        ) {
+            Box(
+                modifier = Modifier.size(44.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    onClick = onClick,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = drawableRes),
+                        contentDescription = label.ifBlank { "Peta" },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                if (hasBadge) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .size(9.dp)
+                            .background(CrimsonAlert, CircleShape)
+                    )
+                }
+            }
+            if (label.isNotBlank()) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFFF8E7),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(Color(0xB81E1208), RoundedCornerShape(5.dp))
+                        .padding(horizontal = 4.dp)
+                )
+            }
+        }
+        return
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),

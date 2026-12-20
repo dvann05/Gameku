@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -91,29 +93,31 @@ fun PanelModalFrame(
     content: @Composable () -> Unit
 ) {
     BackHandler(onBack = onClose)
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF24160A).copy(alpha = 0.34f))
             .clickable(onClick = onClose)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .windowInsetsPadding(WindowInsets.systemBars)
             .imePadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 14.dp, vertical = if (imeVisible) 4.dp else 10.dp),
+        contentAlignment = if (imeVisible) Alignment.TopCenter else Alignment.Center
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxHeight(0.86f)
-                .fillMaxWidth(0.58f)
-                .widthIn(min = 340.dp, max = 500.dp)
+                .fillMaxHeight(if (imeVisible) 1f else 0.86f)
+                .fillMaxWidth(if (imeVisible) 0.78f else 0.58f)
+                .widthIn(min = 340.dp, max = if (imeVisible) 620.dp else 500.dp)
                 .clickable(enabled = false, onClick = {}),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(if (imeVisible) 14.dp else 20.dp),
             color = ForestPanelSurface,
             border = BorderStroke(2.2.dp, SovereignGold),
             shadowElevation = 14.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Royal Parchment & Burnished Gold Header Banner
+                // Royal Parchment & Burnished Gold Header Banner (hidden while typing so chat input stays 100% visible)
+                if (!imeVisible) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -200,12 +204,13 @@ fun PanelModalFrame(
                         .height(2.dp)
                         .background(SovereignGold.copy(alpha = 0.65f))
                 )
+                }
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = if (imeVisible) 8.dp else 12.dp, vertical = if (imeVisible) 6.dp else 8.dp)
                 ) {
                     content()
                 }

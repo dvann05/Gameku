@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -15,13 +16,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -135,67 +142,25 @@ fun VirtualAnalogJoystick(
             },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val outerR = size.minDimension * 0.46f
-            val innerR = size.minDimension * 0.19f
-
-            // Translucent outer analog pad
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        ForestPanelSurface.copy(alpha = 0.58f),
-                        DeepForestBg.copy(alpha = 0.78f)
-                    ),
-                    center = center,
-                    radius = outerR
-                ),
-                radius = outerR,
-                center = center
-            )
-            drawCircle(
-                color = if (active) SovereignGold.copy(alpha = 0.85f) else ForestBorder.copy(alpha = 0.75f),
-                radius = outerR,
-                center = center,
-                style = Stroke(width = 3.5f)
-            )
-            // Subtle directional ticks (N/S/E/W)
-            val tickColor = MutedSageText.copy(alpha = 0.45f)
-            for (dir in listOf(Offset(0f, -1f), Offset(0f, 1f), Offset(-1f, 0f), Offset(1f, 0f))) {
-                drawCircle(
-                    color = tickColor,
-                    radius = 4f,
-                    center = Offset(center.x + dir.x * outerR * 0.74f, center.y + dir.y * outerR * 0.74f)
-                )
-            }
-
-            // Thumbstick knob
-            val knobCenter = center + knobOffset
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.35f),
-                radius = innerR + 3f,
-                center = knobCenter + Offset(0f, 4f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (active) {
-                        listOf(Color(0xFFFFE588), SovereignGold, Color(0xFFB3821D))
-                    } else {
-                        listOf(Color(0xFF4F7A61), Color(0xFF2B4838))
-                    },
-                    center = knobCenter - Offset(4f, 4f),
-                    radius = innerR * 1.4f
-                ),
-                radius = innerR,
-                center = knobCenter
-            )
-            drawCircle(
-                color = ParchmentText.copy(alpha = 0.6f),
-                radius = innerR,
-                center = knobCenter,
-                style = Stroke(width = 2.5f)
-            )
-        }
+        // Ornate Medieval Compass Ring Dial (translucent so world stays clear)
+        Image(
+            painter = painterResource(id = R.drawable.ui_joy_base),
+            contentDescription = "Analog Gerak",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(if (active) 0.88f else 0.72f)
+        )
+        // Emerald Crystal Thumb Knob (glides smoothly inside the compass ring)
+        Image(
+            painter = painterResource(id = R.drawable.ui_joy_knob),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .offset { IntOffset(knobOffset.x.roundToInt(), knobOffset.y.roundToInt()) }
+                .size(if (active) 56.dp else 52.dp)
+                .alpha(if (active) 0.94f else 0.78f)
+        )
     }
 }
 
@@ -367,56 +332,82 @@ fun ActionButtonsCluster(
                 // X: Jurus Aether Skill (in Combat Zones) or Switch Seed (in Safe Valley)
                 val showSkill = inCombatZone || isCombatTarget
                 val skillReady = skillCooldown <= 0f
-                Surface(
-                    onClick = if (showSkill) onSpecialSkill else onCycleSeed,
-                    shape = CircleShape,
-                    color = when {
-                        showSkill && skillReady -> Color(0xFF4B2B85).copy(alpha = 0.92f)
-                        showSkill -> ForestPanelSurface.copy(alpha = 0.72f)
-                        else -> ForestPanelSurface.copy(alpha = 0.90f)
-                    },
-                    border = BorderStroke(
-                        1.5.dp,
-                        when {
-                            showSkill && skillReady -> Color(0xFFD6B5FF)
-                            showSkill -> MutedSageText
-                            else -> MeadowEmerald.copy(alpha = 0.75f)
-                        }
-                    ),
-                    modifier = Modifier
-                        .size(54.dp)
-                        .testTag(if (showSkill) "action_skill_button" else "action_seed_button")
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                if (showSkill) {
+                    Surface(
+                        onClick = onSpecialSkill,
+                        shape = CircleShape,
+                        color = if (skillReady) Color(0xFF4B2B85).copy(alpha = 0.94f) else ForestPanelSurface.copy(alpha = 0.78f),
+                        border = BorderStroke(
+                            2.dp,
+                            if (skillReady) Color(0xFFF2C14E) else MutedSageText
+                        ),
+                        modifier = Modifier
+                            .size(58.dp)
+                            .testTag("action_skill_button")
                     ) {
-                        Icon(
-                            imageVector = if (showSkill) Icons.Filled.AutoAwesome else Icons.Filled.Eco,
-                            contentDescription = if (showSkill) "Jurus Tebasan Aether" else "Ganti Benih",
-                            tint = if (showSkill) {
-                                if (skillReady) Color(0xFFF2C14E) else MutedSageText
-                            } else MeadowEmerald,
-                            modifier = Modifier.size(20.dp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = "Jurus Tebasan Aether",
+                                tint = if (skillReady) Color(0xFFF2C14E) else MutedSageText,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = if (skillReady) "Jurus" else "${skillCooldown.toInt() + 1}d",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ParchmentText,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                } else {
+                    val seedIconRes = com.example.ui.panels.itemIconRes(selectedSeedId)
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .alpha(0.82f)
+                            .clickable(onClick = onCycleSeed)
+                            .testTag("action_seed_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = if (seedIconRes != null) R.drawable.ui_act_benih_frame else R.drawable.ui_act_benih),
+                            contentDescription = "Ganti Benih",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
                         )
+                        if (seedIconRes != null) {
+                            Image(
+                                painter = painterResource(id = seedIconRes),
+                                contentDescription = seedName,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .offset(y = (-5).dp)
+                            )
+                        }
                         Text(
-                            text = if (showSkill) {
-                                if (skillReady) "Jurus" else "${skillCooldown.toInt() + 1}d"
-                            } else "${seedName.take(4)} $seedCount",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ParchmentText,
-                            maxLines = 1
+                            text = "${seedName.take(4)} $seedCount",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF3A2312),
+                            maxLines = 1,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 10.dp)
                         )
                     }
                 }
 
-                // B: Hold to Sprint
-                Surface(
-                    shape = CircleShape,
-                    color = if (sprinting) LakeTurquoise else ForestPanelSurface.copy(alpha = 0.90f),
-                    border = BorderStroke(1.5.dp, LakeTurquoise),
+                // B: Hold to Sprint (Ornate Sapphire-Gold Button)
+                Box(
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(60.dp)
+                        .alpha(if (sprinting) 0.94f else 0.78f)
                         .testTag("action_sprint_button")
                         .pointerInput(Unit) {
                             awaitEachGesture {
@@ -425,24 +416,25 @@ fun ActionButtonsCluster(
                                 waitForUpOrCancellation()
                                 onSprintChanged(false)
                             }
-                        }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Bolt,
-                            contentDescription = "Tahan untuk Lari",
-                            tint = if (sprinting) DeepForestBg else LakeTurquoise,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = "Lari",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (sprinting) DeepForestBg else ParchmentText
-                        )
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ui_act_lari),
+                        contentDescription = "Tahan untuk Lari",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        text = if (sprinting) "LARI!" else "Lari",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (sprinting) Color(0xFF0D47A1) else Color(0xFF3A2312),
+                        maxLines = 1,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 11.dp)
+                    )
                 }
             }
 
@@ -491,79 +483,64 @@ fun ActionButtonsCluster(
                         }
                     }
 
-                    // Y: Quick Eat for STA (Tenaga) Only
-                    Surface(
-                        onClick = onQuickEat,
-                        shape = CircleShape,
-                        color = ForestPanelSurface.copy(alpha = 0.90f),
-                        border = BorderStroke(1.5.dp, SovereignGold.copy(alpha = 0.75f)),
+                    // Y: Quick Eat for STA (Ornate Bronze-Gold Burger Button)
+                    Box(
                         modifier = Modifier
-                            .size(54.dp)
-                            .testTag("action_eat_button")
+                            .size(60.dp)
+                            .alpha(0.80f)
+                            .clickable(onClick = onQuickEat)
+                            .testTag("action_eat_button"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Fastfood,
-                                contentDescription = "Makan Pulihkan Tenaga",
-                                tint = SovereignGold,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Makan",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ParchmentText
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.ui_act_makan),
+                            contentDescription = "Makan Pulihkan Tenaga",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Text(
+                            text = "Makan",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF3A2312),
+                            maxLines = 1,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 11.dp)
+                        )
                     }
                 }
 
-                // A: Primary Tactile Action Button
+                // A: Primary Tactile Action Button (Ornate Gold Gauntlet Button)
                 val highlighted = nearbyTarget != null || fishing.active
-                val primaryContainer = when {
-                    fishing.active -> LakeTurquoise
-                    isCombatTarget -> CrimsonAlert
-                    highlighted -> SovereignGold
-                    else -> ForestPanelSurface.copy(alpha = 0.92f)
-                }
-                val primaryContent = when {
-                    isCombatTarget -> ParchmentText
-                    highlighted -> DeepForestBg
-                    else -> ParchmentText
-                }
-                Surface(
-                    onClick = onPrimaryAction,
-                    shape = CircleShape,
-                    color = primaryContainer,
-                    border = BorderStroke(
-                        width = 2.5.dp,
-                        color = if (highlighted) ParchmentText else ForestBorder
-                    ),
-                    shadowElevation = 8.dp,
+                Box(
                     modifier = Modifier
-                        .size(82.dp)
-                        .testTag("action_primary_button")
+                        .size(88.dp)
+                        .alpha(if (highlighted) 0.88f else 0.76f)
+                        .clickable(onClick = onPrimaryAction)
+                        .testTag("action_primary_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = actionIcon,
-                            contentDescription = actionLabel,
-                            tint = if (highlighted) primaryContent else MutedSageText,
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Text(
-                            text = actionLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryContent,
-                            maxLines = 1
-                        )
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ui_act_aksi),
+                        contentDescription = actionLabel,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        text = actionLabel,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            isCombatTarget -> Color(0xFFB71C1C)
+                            fishing.active -> Color(0xFF006064)
+                            else -> Color(0xFF3A2312)
+                        },
+                        maxLines = 1,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp)
+                    )
                 }
             }
         }

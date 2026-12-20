@@ -31,6 +31,7 @@ import kotlin.math.abs
 data class RemotePlayer(
     val uid: String,
     val name: String,
+    val title: String = "",
     val level: Int,
     val heroClass: String,
     val weaponId: String,
@@ -49,9 +50,17 @@ data class RemotePlayer(
         hatId = "hat_explorer",
         zone = if (roomId.startsWith("estate:")) "Wilayahku" else "Lembah Agung",
         posX = x,
-        posY = y
+        posY = y,
+        title = title
     )
 }
+
+data class RemoteEmoteEvent(
+    val uid: String,
+    val name: String,
+    val emote: String,
+    val ts: Long
+)
 
 data class RemoteChatMessage(
     val uid: String,
@@ -102,6 +111,9 @@ class MultiplayerClient(
     private val _raidHitEvents = MutableSharedFlow<RemoteRaidHit>(extraBufferCapacity = 32)
     val raidHitEvents: SharedFlow<RemoteRaidHit> = _raidHitEvents.asSharedFlow()
 
+    private val _emoteEvents = MutableSharedFlow<RemoteEmoteEvent>(extraBufferCapacity = 32)
+    val emoteEvents: SharedFlow<RemoteEmoteEvent> = _emoteEvents.asSharedFlow()
+
     @Volatile
     private var webSocket: WebSocket? = null
 
@@ -116,6 +128,7 @@ class MultiplayerClient(
 
     private var reconnectJob: Job? = null
     private var lastDisplayName: String = "Perintis"
+    private var lastTitle: String = ""
     private var lastLevel: Int = 1
     private var lastHeroClass: String = "WARRIOR"
     private var lastWeaponId: String = ""
@@ -132,10 +145,12 @@ class MultiplayerClient(
         weaponId: String,
         x: Float,
         y: Float,
-        roomId: String = "valley"
+        roomId: String = "valley",
+        title: String = ""
     ) {
         if (wsUrl.isBlank() || selfUid.isBlank()) return
         lastDisplayName = displayName
+        lastTitle = title.take(32)
         lastLevel = level
         lastHeroClass = heroClass
         lastWeaponId = weaponId
@@ -183,18 +198,21 @@ class MultiplayerClient(
         heroClass: String,
         weaponId: String,
         level: Int,
-        nowMs: Long
+        nowMs: Long,
+        title: String = lastTitle
     ) {
         if (!authenticated) return
         if (nowMs - lastMoveSentMs < MOVE_MIN_INTERVAL_MS) return
 
+        val cleanTitle = title.take(32)
         val changed = abs(x - lastX) > 1.5f ||
             abs(y - lastY) > 1.5f ||
             facing != lastFacing ||
             action != lastAction ||
             heroClass != lastHeroClass ||
             weaponId != lastWeaponId ||
-            level != lastLevel
+            level != lastLevel ||
+            cleanTitle != lastTitle
 
         if (!changed) return
 
@@ -206,6 +224,7 @@ class MultiplayerClient(
         lastHeroClass = heroClass
         lastWeaponId = weaponId
         lastLevel = level
+        lastTitle = cleanTitle
 
         sendJson(
             JSONObject()
@@ -217,6 +236,17 @@ class MultiplayerClient(
                 .put("heroClass", heroClass)
                 .put("weaponId", weaponId)
                 .put("level", level)
+                .put("title", cleanTitle)
+        )
+    }
+
+    fun sendEmote(emoteText: String) {
+        val clean = emoteText.trim().take(36)
+        if (!authenticated || clean.isEmpty()) return
+        sendJson(
+            JSONObject()
+                .put("type", "emote")
+                .put("emote", clean)
         )
     }
 
@@ -266,6 +296,7 @@ class MultiplayerClient(
                 .put("type", "auth")
                 .put("token", token)
                 .put("name", lastDisplayName)
+                .put("title", lastTitle)
                 .put("level", lastLevel)
                 .put("heroClass", lastHeroClass)
                 .put("weaponId", lastWeaponId)
@@ -386,6 +417,20 @@ class MultiplayerClient(
                 )
             }
 
+            "emote" -> {
+                val emote = msg.optString("emote")
+                if (emote.isNotBlank()) {
+                    _emoteEvents.tryEmit(
+                        RemoteEmoteEvent(
+                            uid = msg.optString("uid"),
+                            name = msg.optString("name", "Petualang"),
+                            emote = emote,
+                            ts = msg.optLong("ts", System.currentTimeMillis())
+                        )
+                    )
+                }
+            }
+
             "error" -> {
                 Log.w(TAG, "Server error [${msg.optString("code")}]: ${msg.optString("message")}")
             }
@@ -410,6 +455,7 @@ class MultiplayerClient(
         return RemotePlayer(
             uid = uid,
             name = obj.optString("name", "Petualang"),
+            title = obj.optString("title", ""),
             level = obj.optInt("level", 1),
             heroClass = obj.optString("heroClass", "WARRIOR"),
             weaponId = obj.optString("weaponId", ""),

@@ -158,7 +158,7 @@ class GameRepository(
             val docRef = profileDocRef(uid)
             val existing = docRef.get().await()
             val cleanName = sanitizeName(save.displayName)
-            val title = save.sovereignTitle.take(40)
+            val title = save.activeDisplayTitle.take(40)
             if (existing.exists()) {
                 docRef.update(
                     mapOf(

@@ -139,7 +139,16 @@ data class GameWorldUiState(
     val activePanel: ActivePanel = ActivePanel.NONE,
     val activeNpc: NpcDef? = null,
     val bannerMessage: String? = null,
-    val savingCloud: Boolean = false
+    val savingCloud: Boolean = false,
+    val particles: List<WorldParticle> = emptyList(),
+    val screenShakeTimer: Float = 0f,
+    val screenShakeIntensity: Float = 0f,
+    val dayTimePhase: Float = 0.28f, // 0..1 (300s full cycle; 0.28 = bright morning)
+    val isRaining: Boolean = false,
+    val weatherTimerSec: Float = 135f,
+    val emoteBubbles: Map<String, ActiveEmoteBubble> = emptyMap(),
+    val raidDamageBoard: Map<String, Pair<String, Long>> = emptyMap(),
+    val trackedRaidId: String? = null
 )
 
 class GameViewModel(
@@ -290,6 +299,124 @@ class GameViewModel(
     init {
         loadInitialSave()
         startGameLoop()
+        observeMultiplayerRealtimeEvents()
+    }
+
+    private fun observeMultiplayerRealtimeEvents() {
+        viewModelScope.launch {
+            multiplayerClient.emoteEvents.collect { ev ->
+                val nowMs = System.currentTimeMillis()
+                _uiState.update { state ->
+                    state.copy(
+                        emoteBubbles = state.emoteBubbles + (ev.uid to ActiveEmoteBubble(
+                            uid = ev.uid,
+                            text = ev.emote,
+                            expiresAtMs = nowMs + 4200L
+                        ))
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.raidHitEvents.collect { hit ->
+                if (hit.damage <= 0 || hit.raidId.isBlank()) return@collect
+                _uiState.update { state ->
+                    val baseBoard = if (state.trackedRaidId == hit.raidId) state.raidDamageBoard else emptyMap()
+                    val prev = baseBoard[hit.uid]?.second ?: 0L
+                    state.copy(
+                        trackedRaidId = hit.raidId,
+                        raidDamageBoard = baseBoard + (hit.uid to (hit.name to (prev + hit.damage.toLong())))
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            var lastAnnouncedRaidId: String? = null
+            bossRaidsState.collect { raidUi ->
+                val active = (raidUi as? UiState.Success)?.data
+                    ?.firstOrNull { it.status == "ACTIVE" && it.currentHp > 0L }
+                if (active != null && active.id != lastAnnouncedRaidId) {
+                    lastAnnouncedRaidId = active.id
+                    val bossDef = CombatCatalog.raidBossById[active.bossId]
+                    showBanner("EVENT WORLD BOSS: ${bossDef?.name ?: active.bossName} muncul di Kawah Naga! Top 3 Damage dapat bonus peti!")
+                    _uiState.update { state ->
+                        if (state.trackedRaidId != active.id) {
+                            state.copy(trackedRaidId = active.id, raidDamageBoard = emptyMap())
+                        } else state
+                    }
+                }
+            }
+        }
+    }
+
+    private fun spawnActionParticles(
+        kind: String,
+        x: Float,
+        y: Float,
+        count: Int = 9
+    ): List<WorldParticle> {
+        val list = ArrayList<WorldParticle>(count)
+        for (i in 0 until count) {
+            val angle = Random.nextFloat() * 6.28318f
+            val speed = when (kind) {
+                "water" -> 42f + Random.nextFloat() * 68f
+                "crit" -> 75f + Random.nextFloat() * 110f
+                else -> 45f + Random.nextFloat() * 82f
+            }
+            val vx = kotlin.math.cos(angle) * speed
+            val vy = kotlin.math.sin(angle) * speed - (if (kind == "water") 70f else 55f)
+            val (color, shape, size, life) = when (kind) {
+                "wood" -> listOf(
+                    if (i % 3 == 0) 0xFF66BB6A else if (i % 2 == 0) 0xFF8D6E63 else 0xFFD7A86E,
+                    1,
+                    4.2f + Random.nextFloat() * 3.2f,
+                    0.50f + Random.nextFloat() * 0.25f
+                )
+                "ore" -> listOf(
+                    if (i % 3 == 0) 0xFFF2C14E else if (i % 2 == 0) 0xFFB0BEC5 else 0xFF80DEEA,
+                    2,
+                    3.8f + Random.nextFloat() * 3.0f,
+                    0.45f + Random.nextFloat() * 0.22f
+                )
+                "water" -> listOf(
+                    if (i % 2 == 0) 0xFF4FC3F7 else 0xFFE1F5FE,
+                    3,
+                    3.5f + Random.nextFloat() * 2.8f,
+                    0.48f + Random.nextFloat() * 0.22f
+                )
+                "crit" -> listOf(
+                    if (i % 2 == 0) 0xFFFFD54F else 0xFFFF7043,
+                    2,
+                    4.6f + Random.nextFloat() * 3.5f,
+                    0.52f + Random.nextFloat() * 0.22f
+                )
+                "harvest" -> listOf(
+                    if (i % 2 == 0) 0xFFA5D6A7 else 0xFFFFF176,
+                    0,
+                    4.0f + Random.nextFloat() * 2.8f,
+                    0.55f + Random.nextFloat() * 0.20f
+                )
+                else -> listOf(
+                    if (i % 2 == 0) 0xFFFF8A65 else 0xFFFFCC80,
+                    0,
+                    3.6f + Random.nextFloat() * 2.8f,
+                    0.40f + Random.nextFloat() * 0.18f
+                )
+            }
+            list += WorldParticle(
+                x = x + Random.nextFloat() * 14f - 7f,
+                y = y + Random.nextFloat() * 12f - 6f,
+                vx = vx,
+                vy = vy,
+                size = size as Float,
+                colorHex = color as Long,
+                age = 0f,
+                lifetime = life as Float,
+                gravity = if (kind == "crit") 120f else 220f,
+                shape = shape as Int
+            )
+        }
+        return list
     }
 
     private fun currentParty(): PartyGroup? {
@@ -331,7 +458,8 @@ class GameViewModel(
                         weaponId = snap.equippedWeaponId.orEmpty(),
                         x = snap.playerX,
                         y = snap.playerY,
-                        roomId = if (snap.inEstate) "estate:$currentUserId" else "valley"
+                        roomId = if (snap.inEstate) "estate:$currentUserId" else "valley",
+                        title = loaded.activeDisplayTitle
                     )
                 },
                 onFailure = { err ->
@@ -661,6 +789,7 @@ class GameViewModel(
                 lastTickMs = nowMs
 
                 var wasDefeatedThisTick = false
+                var rainWateredBanner = false
                 var triggerAutoGatherId: String? = null
                 var finishedCookingBanner: String? = null
                 _uiState.update { state ->
@@ -1148,6 +1277,40 @@ class GameViewModel(
                         if (nextAge >= pop.lifetime) null else pop.copy(ageSeconds = nextAge)
                     } + newPopups
 
+                    // Action particles physics & aging
+                    val updatedParticles = if (state.particles.isEmpty()) state.particles else state.particles.mapNotNull { pt ->
+                        val nextAge = pt.age + dt
+                        if (nextAge >= pt.lifetime) null else pt.copy(
+                            x = pt.x + pt.vx * dt,
+                            y = pt.y + pt.vy * dt,
+                            vy = pt.vy + pt.gravity * dt,
+                            age = nextAge
+                        )
+                    }
+
+                    // Day-Night Cycle (300s full cycle) & Light Rain Weather (auto-waters crops!)
+                    val nextDayPhase = (state.dayTimePhase + dt / 300f) % 1f
+                    var nextIsRaining = state.isRaining
+                    var nextWeatherTimer = state.weatherTimerSec - dt
+                    if (nextWeatherTimer <= 0f) {
+                        nextIsRaining = !state.isRaining
+                        nextWeatherTimer = if (nextIsRaining) 45f else 185f
+                    }
+                    if (nextIsRaining && updatedSave.farmPlots.any { it.stage in 1..2 && !it.watered }) {
+                        val wateredPlots = updatedSave.farmPlots.map { p ->
+                            if (p.stage in 1..2 && !p.watered) p.copy(watered = true) else p
+                        }
+                        updatedSave = updatedSave.copy(farmPlots = wateredPlots)
+                        rainWateredBanner = true
+                    }
+
+                    // Expire old emote bubbles
+                    val updatedEmotes = if (state.emoteBubbles.isEmpty()) {
+                        state.emoteBubbles
+                    } else {
+                        state.emoteBubbles.filterValues { it.expiresAtMs > nowMs }
+                    }
+
                     // Auto-clear waypoint when player arrives nearby
                     val nextWaypoint = state.waypoint?.let { wp ->
                         if (WorldLayout.distance(px, py, wp.worldX, wp.worldY) < 120f) null else wp
@@ -1181,7 +1344,8 @@ class GameViewModel(
                         heroClass = if (state.useMageClass) "MAGE" else "WARRIOR",
                         weaponId = state.equippedWeaponId.orEmpty(),
                         level = updatedSave.level.toInt(),
-                        nowMs = nowMs
+                        nowMs = nowMs,
+                        title = updatedSave.activeDisplayTitle
                     )
 
                     val target = if (state.inEstate) {
@@ -1225,8 +1389,18 @@ class GameViewModel(
                         waypoint = nextWaypoint,
                         activeBuff = nextBuff,
                         activeCooking = nextCooking,
-                        fishing = nextFishing
+                        fishing = nextFishing,
+                        particles = updatedParticles,
+                        screenShakeTimer = max(0f, state.screenShakeTimer - dt),
+                        dayTimePhase = nextDayPhase,
+                        isRaining = nextIsRaining,
+                        weatherTimerSec = nextWeatherTimer,
+                        emoteBubbles = updatedEmotes
                     )
+                }
+                if (rainWateredBanner) {
+                    showBanner("Hujan ringan turun! Tanaman ladangmu otomatis tersiram.")
+                    scheduleCloudSave()
                 }
                 if (wasDefeatedThisTick) {
                     showBanner("Kamu pingsan saat bertarung dan diselamatkan kembali ke Rumah dengan HP penuh!")
@@ -1456,13 +1630,17 @@ class GameViewModel(
             emitSfx(SfxType.DEFEAT, volume = 0.84f, pitchJitter = 0.04f)
         }
 
+        val hitParticles = spawnActionParticles(if (isCrit) "crit" else "hit", mon.x, mon.y - 16f, if (isCrit) 12 else 7)
         _uiState.update {
             it.copy(
                 save = updatedSave,
                 monsters = updatedMonsters,
                 swingTimer = if (isSkill) it.swingTimer else 0.30f,
                 heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
-                popups = it.popups + newPopups
+                popups = it.popups + newPopups,
+                particles = (it.particles + hitParticles).takeLast(72),
+                screenShakeTimer = if (isCrit || isSkill) 0.16f else it.screenShakeTimer,
+                screenShakeIntensity = if (isCrit || isSkill) 7.5f else it.screenShakeIntensity
             )
         }
         if (killed) scheduleCloudSave()
@@ -1496,13 +1674,22 @@ class GameViewModel(
         if (wFx != null && (isCrit || Random.nextFloat() < 0.50f)) {
             raidPopups += createPopup(wFx.effectType.procText, bx + 26f, by - 110f, wFx.effectType.fxColorHex)
         }
+        val bossParticles = spawnActionParticles(if (isCrit) "crit" else "hit", bx, by - 36f, if (isCrit) 14 else 9)
+        multiplayerClient.sendRaidHit(raidId, dmg)
         _uiState.update {
+            val baseBoard = if (it.trackedRaidId == raidId) it.raidDamageBoard else emptyMap()
+            val prevDmg = baseBoard[currentUserId]?.second ?: 0L
             it.copy(
                 save = if (!isSkill) it.save.copy(energy = (it.save.energy - 2L).coerceAtLeast(0L)) else it.save,
                 swingTimer = if (isSkill) it.swingTimer else 0.32f,
                 heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
                 bossHitFlash = 0.26f,
-                popups = it.popups + raidPopups
+                popups = it.popups + raidPopups,
+                particles = (it.particles + bossParticles).takeLast(72),
+                screenShakeTimer = if (isCrit) 0.22f else 0.12f,
+                screenShakeIntensity = if (isCrit) 11f else 6f,
+                trackedRaidId = raidId,
+                raidDamageBoard = baseBoard + (currentUserId to (it.save.displayName to (prevDmg + dmg.toLong())))
             )
         }
         viewModelScope.launch {
@@ -1584,6 +1771,12 @@ class GameViewModel(
         val dx = node.x - state.playerX
         val dy = node.y - state.playerY
         val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val gatherParticles = spawnActionParticles(
+            if (node.isTree) "wood" else "ore",
+            node.x,
+            node.y - 20f,
+            if (destroyed) 13 else 7
+        )
         _uiState.update {
             it.copy(
                 save = updatedSave.withRecomputedPower(),
@@ -1592,7 +1785,8 @@ class GameViewModel(
                 facingY = dy / dist,
                 swingTimer = 0.44f,
                 heroAction = if (node.isTree) HeroActionKind.CHOP else HeroActionKind.MINE,
-                popups = it.popups + newPopups
+                popups = it.popups + newPopups,
+                particles = (it.particles + gatherParticles).takeLast(72)
             )
         }
         if (destroyed) scheduleCloudSave()
@@ -1671,6 +1865,7 @@ class GameViewModel(
                 val dx = px - state.playerX
                 val dy = py - state.playerY
                 val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                val waterParticles = spawnActionParticles("water", px, py - 10f, 10)
                 _uiState.update {
                     it.copy(
                         save = updated,
@@ -1678,7 +1873,8 @@ class GameViewModel(
                         facingY = dy / dist,
                         swingTimer = 0.50f,
                         heroAction = HeroActionKind.FARM_WATER,
-                        popups = it.popups + createPopup("Disiram! 1.75x", px, py - 28f, 0xFF3BB8D8)
+                        popups = it.popups + createPopup("Disiram! 1.75x", px, py - 28f, 0xFF3BB8D8),
+                        particles = (it.particles + waterParticles).takeLast(72)
                     )
                 }
                 scheduleCloudSave()
@@ -1699,6 +1895,7 @@ class GameViewModel(
                 val dx = px - state.playerX
                 val dy = py - state.playerY
                 val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                val harvestParticles = spawnActionParticles("harvest", px, py - 14f, 10)
                 _uiState.update {
                     it.copy(
                         save = updated,
@@ -1706,7 +1903,8 @@ class GameViewModel(
                         facingY = dy / dist,
                         swingTimer = 0.44f,
                         heroAction = HeroActionKind.FARM_HOE,
-                        popups = it.popups + createPopup("+$qty ${cropDef.name}", px, py - 30f, cropDef.colorHex)
+                        popups = it.popups + createPopup("+$qty ${cropDef.name}", px, py - 30f, cropDef.colorHex),
+                        particles = (it.particles + harvestParticles).takeLast(72)
                     )
                 }
                 scheduleCloudSave()
@@ -1784,10 +1982,12 @@ class GameViewModel(
         val dx = castX - state.playerX
         val dy = castY - state.playerY
         val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val splashParticles = spawnActionParticles("water", castX, castY, 8)
         _uiState.update {
             it.copy(
                 facingX = dx / dist,
                 facingY = dy / dist,
+                particles = (it.particles + splashParticles).takeLast(72),
                 fishing = FishingMinigameState(
                     active = true,
                     waitRemainingSec = waitSec,
@@ -1828,13 +2028,15 @@ class GameViewModel(
                 .addXp(xp)
                 .withRecomputedPower()
             emitSfx(SfxType.FISH_CATCH, volume = 0.86f, pitchJitter = 0.03f)
+            val catchSplash = spawnActionParticles("water", f.castX, f.castY, 13)
             _uiState.update {
                 it.copy(
                     save = updated,
                     fishing = FishingMinigameState(),
                     swingTimer = 0.65f,
                     heroAction = HeroActionKind.FISH_CATCH,
-                    popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", f.castX, f.castY - 35f, fishDef?.accentHex ?: 0xFF3BB8D8)
+                    popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", f.castX, f.castY - 35f, fishDef?.accentHex ?: 0xFF3BB8D8),
+                    particles = (it.particles + catchSplash).takeLast(72)
                 )
             }
             scheduleCloudSave()
@@ -2276,6 +2478,69 @@ class GameViewModel(
         _uiState.update { it.copy(save = updated) }
         showBanner("Misi selesai! +${q.goldReward} Emas & +${q.powerBonus} Kekuasaan!")
         saveImmediately()
+    }
+
+    fun claimDailyLoginReward() {
+        val save = _uiState.value.save
+        if (!com.example.data.RetentionCatalog.canClaimDailyLogin(save)) {
+            showBanner("Hadiah login hari ini sudah kamu klaim! Kembali lagi besok.")
+            return
+        }
+        val dayNum = com.example.data.RetentionCatalog.nextLoginDay(save)
+        val reward = com.example.data.RetentionCatalog.loginRewards.firstOrNull { it.day == dayNum }
+            ?: com.example.data.RetentionCatalog.loginRewards.first()
+        val today = com.example.data.RetentionCatalog.todayKey()
+        val newProgress = save.questProgress + mapOf(
+            com.example.data.RetentionCatalog.KEY_LOGIN_STREAK to dayNum.toLong(),
+            com.example.data.RetentionCatalog.KEY_LOGIN_CLAIMED_DAY to today
+        )
+        val updated = save.copy(
+            gold = save.gold + reward.goldReward,
+            questProgress = newProgress
+        ).addItem(reward.itemId, reward.itemQty).addXp(reward.xpReward).withRecomputedPower()
+        val itemName = GameCatalog.itemById[reward.itemId]?.name ?: reward.itemId
+        emitSfx(SfxType.LEVELUP, volume = 0.85f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                popups = it.popups + createPopup("Login Hari $dayNum! +${reward.goldReward}G", it.playerX, it.playerY - 58f, 0xFFF2C14E)
+            )
+        }
+        showBanner("Hadiah Login Hari $dayNum diklaim: +${reward.goldReward}G, +${reward.xpReward} XP, +${reward.itemQty} $itemName!")
+        saveImmediately()
+    }
+
+    fun equipAchievementTitle(titleIndex: Int) {
+        val save = _uiState.value.save
+        val def = com.example.data.RetentionCatalog.achievementTitles.firstOrNull { it.index == titleIndex } ?: return
+        if (!def.isUnlocked(save)) {
+            showBanner("Gelar '${def.title}' belum terbuka! Syarat: ${def.requirementText}")
+            return
+        }
+        val updated = save.copy(
+            questProgress = save.questProgress + (com.example.data.RetentionCatalog.KEY_EQUIPPED_TITLE_IDX to titleIndex.toLong())
+        )
+        emitSfx(SfxType.UI_CLICK, volume = 0.75f)
+        _uiState.update { it.copy(save = updated) }
+        val activeName = updated.activeDisplayTitle
+        showBanner("Gelar aktif diubah menjadi: $activeName")
+        saveImmediately()
+    }
+
+    fun sendQuickEmote(emote: com.example.data.QuickEmoteDef) {
+        val label = "${emote.badge} ${emote.text}"
+        val nowMs = System.currentTimeMillis()
+        multiplayerClient.sendEmote(label)
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+        _uiState.update { state ->
+            state.copy(
+                emoteBubbles = state.emoteBubbles + (currentUserId to ActiveEmoteBubble(
+                    uid = currentUserId,
+                    text = label,
+                    expiresAtMs = nowMs + 4200L
+                ))
+            )
+        }
     }
 
     fun talkToNpc(npcId: String) {
@@ -2822,17 +3087,30 @@ class GameViewModel(
                 val res = repository.claimRaidBossReward(raid.id)
                 res.fold(
                     onSuccess = {
+                        val board = _uiState.value.raidDamageBoard
+                        val sortedBoard = board.entries.sortedByDescending { it.value.second }
+                        val myRank = sortedBoard.indexOfFirst { it.key == currentUserId } + 1
+                        val rankBonusGold = when (myRank) {
+                            1 -> 350L
+                            2 -> 200L
+                            3 -> 100L
+                            else -> 0L
+                        }
                         var updated = _uiState.value.save
-                            .copy(gold = _uiState.value.save.gold + bossDef.rewardGold)
+                            .copy(gold = _uiState.value.save.gold + bossDef.rewardGold + rankBonusGold)
                             .incrementQuest("bosses_raided", 1)
                             .addXp(bossDef.rewardXp)
                         for ((itemId, qty) in bossDef.rewardItems) {
                             updated = updated.addItem(itemId, qty)
                         }
+                        if (myRank in 1..3) {
+                            updated = updated.addItem("crystal", (4 - myRank).coerceAtLeast(1))
+                        }
                         updated = updated.withRecomputedPower()
                         _uiState.update { it.copy(save = updated) }
                         saveImmediately()
-                        showBanner("Hadiah Raid ${bossDef.name} diklaim! +${bossDef.rewardGold} Emas & Relik Langka!")
+                        val rankText = if (myRank in 1..3) " + Bonus Rank #$myRank (+${rankBonusGold}G & Kristal)!" else ""
+                        showBanner("Hadiah Raid ${bossDef.name} diklaim! +${bossDef.rewardGold} Emas$rankText")
                     },
                     onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal klaim hadiah Raid.") }
                 )

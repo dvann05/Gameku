@@ -446,11 +446,48 @@ fun DrawScope.drawRaidBossEntity(
     drawContext.canvas.nativeCanvas.drawText("★ BOS RAID: ${raid.bossName}", bx, hpBarY - 10f, labelPaint)
 }
 
+fun DrawScope.drawEmoteSpeechBubble(
+    cx: Float,
+    topY: Float,
+    text: String,
+    labelPaint: Paint
+) {
+    val prevSize = labelPaint.textSize
+    val prevColor = labelPaint.color
+    labelPaint.textSize = 23f
+    val textW = labelPaint.measureText(text)
+    val bw = (textW + 26f).coerceAtLeast(72f)
+    val bh = 36f
+    val left = cx - bw / 2f
+    val top = topY - bh
+    drawRoundRect(
+        color = Color(0xEEFFF8E7),
+        topLeft = Offset(left, top),
+        size = Size(bw, bh),
+        cornerRadius = CornerRadius(14f, 14f)
+    )
+    drawRoundRect(
+        color = Color(0xFFD4A03E),
+        topLeft = Offset(left, top),
+        size = Size(bw, bh),
+        cornerRadius = CornerRadius(14f, 14f),
+        style = Stroke(width = 2.2f)
+    )
+    labelPaint.color = android.graphics.Color.parseColor("#FF1A281E")
+    labelPaint.clearShadowLayer()
+    drawContext.canvas.nativeCanvas.drawText(text, cx, top + 25f, labelPaint)
+    labelPaint.setShadowLayer(4f, 0f, 2f, android.graphics.Color.argb(210, 12, 22, 16))
+    labelPaint.textSize = prevSize
+    labelPaint.color = prevColor
+}
+
 fun DrawScope.drawPartyTeammate(
     member: PartyMemberInfo,
     t: Float,
     labelPaint: Paint,
-    atlas: GameSpriteAtlas
+    subPaint: Paint,
+    atlas: GameSpriteAtlas,
+    emoteText: String? = null
 ) {
     // Cyan Party Synergy Ring under teammate
     val pulse = 1f + 0.08f * sin(t * 4f)
@@ -469,7 +506,13 @@ fun DrawScope.drawPartyTeammate(
         targetHeight = 82f,
         tintOverlay = Color(0xFF3BB8D8).copy(alpha = 0.14f)
     )
-    drawContext.canvas.nativeCanvas.drawText("[Party] ${member.displayName}", member.posX, member.posY + 46f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText(member.displayName, member.posX, member.posY + 46f, labelPaint)
+    if (member.title.isNotBlank()) {
+        drawContext.canvas.nativeCanvas.drawText("«${member.title}»", member.posX, member.posY + 67f, subPaint)
+    }
+    if (!emoteText.isNullOrBlank()) {
+        drawEmoteSpeechBubble(member.posX, member.posY - 68f, emoteText, labelPaint)
+    }
 }
 
 fun DrawScope.drawSpecialSkillWave(px: Float, py: Float, flashTimer: Float) {

@@ -124,6 +124,7 @@ function toPublicPlayer(p) {
   return {
     uid: p.uid,
     name: p.name,
+    title: p.title || '',
     level: p.level,
     heroClass: p.heroClass,
     weaponId: p.weaponId,
@@ -344,6 +345,7 @@ wss.on('connection', (ws, req) => {
         session = {
           uid: user.uid,
           name: user.name,
+          title: sanitizeText(msg.title || '', 32),
           level: Math.max(1, Math.min(999, Math.floor(Number(msg.level) || 1))),
           heroClass: sanitizeClass(msg.heroClass),
           weaponId: sanitizeText(msg.weaponId || '', 32),
@@ -405,6 +407,7 @@ wss.on('connection', (ws, req) => {
         session.action = sanitizeText(msg.action || 'idle', 20);
         if (msg.heroClass) session.heroClass = sanitizeClass(msg.heroClass);
         if (typeof msg.weaponId === 'string') session.weaponId = sanitizeText(msg.weaponId, 32);
+        if (typeof msg.title === 'string') session.title = sanitizeText(msg.title, 32);
         if (msg.level !== undefined) {
           session.level = Math.max(1, Math.min(999, Math.floor(Number(msg.level) || session.level)));
         }
@@ -452,13 +455,14 @@ wss.on('connection', (ws, req) => {
 
       case 'emote': {
         if (!session.roomId) return;
-        const emote = sanitizeText(msg.emote || '', 24);
+        const emote = sanitizeText(msg.emote || '', 36);
         if (!emote) return;
         broadcastRoom(
           session.roomId,
           {
             type: 'emote',
             uid: session.uid,
+            name: session.name,
             emote,
             ts: now,
           },

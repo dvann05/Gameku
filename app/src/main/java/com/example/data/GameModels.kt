@@ -133,6 +133,9 @@ data class PlayerSave(
     val sovereignTitle: String
         get() = GameCatalog.sovereignTitle(powerScore)
 
+    val activeDisplayTitle: String
+        get() = RetentionCatalog.resolveDisplayTitle(this)
+
     fun ownsCosmetic(cosmeticId: String): Boolean {
         val def = CosmeticCatalog.byId[cosmeticId]
         return (def != null && def.goldPrice == 0) || ownedCosmetics.contains(cosmeticId)
@@ -230,7 +233,8 @@ data class PartyMemberInfo(
     val hatId: String = "hat_explorer",
     val zone: String = "Alun-Alun Desa",
     val posX: Float = 4220f,
-    val posY: Float = 2960f
+    val posY: Float = 2960f,
+    val title: String = ""
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "displayName" to displayName.take(30),

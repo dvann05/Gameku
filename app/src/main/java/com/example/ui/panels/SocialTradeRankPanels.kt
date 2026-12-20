@@ -10,9 +10,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -90,6 +93,8 @@ fun QuestsPanel(
     save: PlayerSave,
     progressFor: (String) -> Int,
     onClaimQuest: (String) -> Unit,
+    onClaimDailyLogin: () -> Unit = {},
+    onEquipTitle: (Int) -> Unit = {},
     onClose: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
@@ -97,11 +102,13 @@ fun QuestsPanel(
     val weeklyQuests = remember { GameCatalog.quests.filter { it.period == com.example.data.QuestPeriod.WEEKLY } }
     val dailyReady = dailyQuests.count { !save.claimedQuests.contains(it.id) && progressFor(it.id) >= it.target }
     val weeklyReady = weeklyQuests.count { !save.claimedQuests.contains(it.id) && progressFor(it.id) >= it.target }
-    val shownQuests = if (tab == 0) dailyQuests else weeklyQuests
+    val canClaimLogin = com.example.data.RetentionCatalog.canClaimDailyLogin(save)
+    val nextLoginDay = com.example.data.RetentionCatalog.nextLoginDay(save)
+    val currentTitleIdx = (save.questProgress[com.example.data.RetentionCatalog.KEY_EQUIPPED_TITLE_IDX] ?: 0L).toInt()
 
     PanelModalFrame(
-        title = "Misi Harian & Mingguan",
-        subtitle = "Selesaikan misi harian & mingguan untuk Emas, XP, item langka, dan Kekuasaan",
+        title = "Misi, Login 7 Hari & Gelar",
+        subtitle = "Gelar Aktif: «${save.activeDisplayTitle}» • Selesaikan misi & login harian",
         icon = Icons.Filled.Assignment,
         gold = save.gold,
         onClose = onClose
@@ -109,78 +116,215 @@ fun QuestsPanel(
         Column(modifier = Modifier.fillMaxSize()) {
             PanelTabRow(
                 tabs = listOf(
-                    if (dailyReady > 0) "Misi Harian (${dailyQuests.size}) • $dailyReady!" else "Misi Harian (${dailyQuests.size})",
-                    if (weeklyReady > 0) "Misi Mingguan (${weeklyQuests.size}) • $weeklyReady!" else "Misi Mingguan (${weeklyQuests.size})"
+                    if (dailyReady > 0) "Harian • $dailyReady!" else "Harian",
+                    if (canClaimLogin) "Login 7H • 1!" else "Login 7H",
+                    "Gelar",
+                    if (weeklyReady > 0) "Mingguan • $weeklyReady!" else "Mingguan"
                 ),
                 selectedIndex = tab,
                 onSelect = { tab = it }
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                items(shownQuests, key = { it.id }) { q ->
-                    val cur = progressFor(q.id).coerceAtMost(q.target)
-                    val claimed = save.claimedQuests.contains(q.id)
-                    val ready = !claimed && cur >= q.target
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = ForestCardSurface,
-                        border = BorderStroke(
-                            if (ready) 1.6.dp else 1.dp,
-                            if (ready) SovereignGold else if (claimed) MeadowEmerald.copy(alpha = 0.5f) else ForestBorder
-                        )
+            when (tab) {
+                0, 3 -> {
+                    val shownQuests = if (tab == 0) dailyQuests else weeklyQuests
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(q.title, style = MaterialTheme.typography.titleMedium, color = ParchmentText, fontWeight = FontWeight.Bold)
-                                Text(q.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                LinearProgressIndicator(
-                                    progress = { (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f) },
-                                    color = if (ready || claimed) MeadowEmerald else SovereignGold,
-                                    trackColor = DeepForestBg,
+                        items(shownQuests, key = { it.id }) { q ->
+                            val cur = progressFor(q.id).coerceAtMost(q.target)
+                            val claimed = save.claimedQuests.contains(q.id)
+                            val ready = !claimed && cur >= q.target
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(
+                                    if (ready) 1.6.dp else 1.dp,
+                                    if (ready) SovereignGold else if (claimed) MeadowEmerald.copy(alpha = 0.5f) else ForestBorder
+                                )
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .fillMaxWidth(0.85f)
-                                        .height(7.dp)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                val itemText = q.itemReward?.let { " • +${it.second} ${GameCatalog.itemById[it.first]?.name}" } ?: ""
-                                Text(
-                                    text = "Progres $cur/${q.target} • Hadiah: +${q.goldReward}G, +${q.powerBonus} Kekuasaan$itemText",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = SovereignGold
-                                )
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(q.title, style = MaterialTheme.typography.titleMedium, color = ParchmentText, fontWeight = FontWeight.Bold)
+                                        Text(q.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        LinearProgressIndicator(
+                                            progress = { (cur.toFloat() / q.target.toFloat()).coerceIn(0f, 1f) },
+                                            color = if (ready || claimed) MeadowEmerald else SovereignGold,
+                                            trackColor = DeepForestBg,
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.85f)
+                                                .height(7.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        val itemText = q.itemReward?.let { " • +${it.second} ${GameCatalog.itemById[it.first]?.name}" } ?: ""
+                                        Text(
+                                            text = "Progres $cur/${q.target} • Hadiah: +${q.goldReward}G, +${q.powerBonus} Kekuasaan$itemText",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = SovereignGold
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    when {
+                                        claimed -> {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald)
+                                                Text("Selesai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
+                                        ready -> {
+                                            Button(
+                                                onClick = { onClaimQuest(q.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                modifier = Modifier
+                                                    .height(44.dp)
+                                                    .testTag("claim_quest_${q.id}")
+                                            ) {
+                                                Text("Klaim", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        else -> {
+                                            Text("$cur/${q.target}", color = MutedSageText, style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
+                                }
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            when {
-                                claimed -> {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald)
-                                        Text("Selesai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+
+                1 -> {
+                    // 7-Day Login Rewards Tab
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(com.example.data.RetentionCatalog.loginRewards, key = { it.day }) { reward ->
+                            val isCurrent = reward.day == nextLoginDay
+                            val isClaimed = if (canClaimLogin) reward.day < nextLoginDay else reward.day <= nextLoginDay
+                            val itemName = GameCatalog.itemById[reward.itemId]?.name ?: reward.itemId
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isCurrent && canClaimLogin) DeepForestBg else ForestCardSurface,
+                                border = BorderStroke(
+                                    if (isCurrent && canClaimLogin) 1.8.dp else 1.dp,
+                                    when {
+                                        isCurrent && canClaimLogin -> SovereignGold
+                                        isClaimed -> MeadowEmerald.copy(alpha = 0.6f)
+                                        else -> ForestBorder
+                                    }
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${reward.title}${if (reward.day == 7) " (Hadiah Utama!)" else ""}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (reward.day == 7) SovereignGold else ParchmentText,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "+${reward.goldReward} Emas • +${reward.xpReward} XP • +${reward.itemQty} $itemName",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MutedSageText
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    when {
+                                        isClaimed -> {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald)
+                                                Text("Diklaim", color = MeadowEmerald, style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                        isCurrent && canClaimLogin -> {
+                                            Button(
+                                                onClick = onClaimDailyLogin,
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                modifier = Modifier.height(40.dp)
+                                            ) {
+                                                Text("Klaim", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        else -> {
+                                            Text("Hari ${reward.day}", color = MutedSageText, style = MaterialTheme.typography.labelMedium)
+                                        }
                                     }
                                 }
-                                ready -> {
-                                    Button(
-                                        onClick = { onClaimQuest(q.id) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                        modifier = Modifier
-                                            .height(48.dp)
-                                            .testTag("claim_quest_${q.id}")
-                                    ) {
-                                        Text("Klaim", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    // Achievement Titles Tab
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(com.example.data.RetentionCatalog.achievementTitles, key = { it.index }) { titleDef ->
+                            val unlocked = titleDef.isUnlocked(save)
+                            val equipped = currentTitleIdx == titleDef.index
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (equipped) DeepForestBg else ForestCardSurface,
+                                border = BorderStroke(
+                                    if (equipped) 1.8.dp else 1.dp,
+                                    if (equipped) SovereignGold else if (unlocked) Color(titleDef.colorHex).copy(alpha = 0.6f) else ForestBorder
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "«${titleDef.title}»",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (unlocked) Color(titleDef.colorHex) else MutedSageText,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = titleDef.requirementText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MutedSageText
+                                        )
                                     }
-                                }
-                                else -> {
-                                    Text("$cur/${q.target}", color = MutedSageText, style = MaterialTheme.typography.labelLarge)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    when {
+                                        equipped -> {
+                                            Text("Dipakai", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        }
+                                        unlocked -> {
+                                            Button(
+                                                onClick = { onEquipTitle(titleDef.index) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                modifier = Modifier.height(38.dp)
+                                            ) {
+                                                Text("Pakai", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        else -> {
+                                            Text("Terkunci", color = MutedSageText, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -204,7 +348,7 @@ fun SocialPanel(
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf("") }
-    var isInputFocused by remember { mutableStateOf(false) }
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     PanelModalFrame(
         title = "Sosial & Alun-Alun",
@@ -214,63 +358,17 @@ fun SocialPanel(
         onClose = onClose
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            PanelTabRow(
-                tabs = listOf("Obrolan Pemain (Live)", "Warga Desa (${GameCatalog.npcs.size})"),
-                selectedIndex = tab,
-                onSelect = { tab = it }
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+            if (!imeVisible) {
+                PanelTabRow(
+                    tabs = listOf("Obrolan Pemain (Live)", "Warga Desa (${GameCatalog.npcs.size})"),
+                    selectedIndex = tab,
+                    onSelect = { tab = it }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             if (tab == 0) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Live typing preview bar at the TOP so text stays visible above the phone keyboard!
-                    if (isInputFocused || draft.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = DeepForestBg,
-                            border = BorderStroke(1.5.dp, SovereignGold),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Sedang mengetik (${draft.length}/200):",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = SovereignGold,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (draft.isEmpty()) "Ketik pesanmu..." else "$draft|",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (draft.isEmpty()) MutedSageText else ParchmentText,
-                                        maxLines = 2
-                                    )
-                                }
-                                if (draft.isNotBlank()) {
-                                    Button(
-                                        onClick = {
-                                            onSendChat(draft)
-                                            draft = ""
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(34.dp)
-                                    ) {
-                                        Text("Kirim", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     Box(modifier = Modifier.weight(1f)) {
                         when (chatState) {
                             is UiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -350,7 +448,6 @@ fun SocialPanel(
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .onFocusChanged { isInputFocused = it.isFocused }
                                 .testTag("village_chat_input")
                         )
                         Button(

@@ -217,6 +217,32 @@ data class FloatingPopup(
     companion object { const val LOOT_POPUP_LIFETIME = 2.6f }
 }
 
+/**
+ * Lightweight 2.5D action particle (wood chips, stone/crystal sparks, water splashes, hit bursts).
+ * shape: 0=circle, 1=wood chip rect, 2=spark diamond, 3=water droplet
+ */
+data class WorldParticle(
+    val x: Float,
+    val y: Float,
+    val vx: Float,
+    val vy: Float,
+    val size: Float,
+    val colorHex: Long,
+    val age: Float = 0f,
+    val lifetime: Float = 0.55f,
+    val gravity: Float = 190f,
+    val shape: Int = 0
+)
+
+/**
+ * Speech/emote bubble floating above local or remote character heads.
+ */
+data class ActiveEmoteBubble(
+    val uid: String,
+    val text: String,
+    val expiresAtMs: Long
+)
+
 data class FishingMinigameState(
     val active: Boolean = false,
     val waitRemainingSec: Float = 0f,

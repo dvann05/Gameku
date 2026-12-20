@@ -87,15 +87,32 @@ fun WorldCanvas(
         val visibleH = viewH / zoom
         val mapW = if (state.inEstate) EstateBounds.WIDTH else WorldBounds.WIDTH
         val mapH = if (state.inEstate) EstateBounds.HEIGHT else WorldBounds.HEIGHT
-        val camX = (state.playerX - visibleW / 2f).coerceIn(0f, (mapW - visibleW).coerceAtLeast(0f))
-        val camY = (state.playerY - visibleH / 2f).coerceIn(0f, (mapH - visibleH).coerceAtLeast(0f))
+        // Camera locked directly to player center (unclamped so outer unexplored land/ocean + clouds show at map edges!)
+        val camX = state.playerX - visibleW / 2f
+        val camY = state.playerY - visibleH / 2f
+        val shakeMag = if (state.screenShakeTimer > 0f) state.screenShakeIntensity * (state.screenShakeTimer / 0.22f).coerceIn(0f, 1f) else 0f
+        val shakeX = if (shakeMag > 0.1f) sin(state.worldTime * 88f) * shakeMag else 0f
+        val shakeY = if (shakeMag > 0.1f) cos(state.worldTime * 73f) * shakeMag * 0.8f else 0f
 
         withTransform({
             scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
-            translate(left = -camX, top = -camY)
+            translate(left = -camX + shakeX, top = -camY + shakeY)
         }) {
             val t = state.worldTime
             val nowMs = System.currentTimeMillis()
+
+            // 0. Unexplored Outer World Backdrop (warm earthy land, or deep sea outside coastal/beach borders)
+            drawOutOfBoundsBackdrop(
+                camX = camX,
+                camY = camY,
+                visibleW = visibleW,
+                visibleH = visibleH,
+                mapW = mapW,
+                mapH = mapH,
+                inEstate = state.inEstate,
+                t = t,
+                atlas = atlas
+            )
 
             if (state.inEstate) {
                 // === WILAYAHKU (DEDICATED PRIVATE PLAYER ESTATE CANVAS) ===
@@ -186,14 +203,16 @@ fun WorldCanvas(
                 }
 
                 // Player Character
-                depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, atlas) })
+                depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
 
                 depthQueue.sortBy { it.first }
                 for ((_, drawEntity) in depthQueue) {
                     drawEntity()
                 }
 
+                drawActionParticles(state.particles)
                 drawAmbientAtmosphere(t)
+                drawFrontierClouds(camX, camY, visibleW, visibleH, mapW, mapH, t)
 
                 // Floating Reward Popups
                 for (pop in state.popups) {
@@ -311,19 +330,23 @@ fun WorldCanvas(
                 })
             }
 
-            // Online Party Teammates
+            // Online Party Teammates & Multiplayer Players
             for (mate in partyTeammates) {
-                depthQueue.add((mate.posY + 24f) to { drawPartyTeammate(mate, t, labelPaint, atlas) })
+                val mateEmote = state.emoteBubbles[mate.uid]?.text
+                depthQueue.add((mate.posY + 24f) to { drawPartyTeammate(mate, t, labelPaint, subPaint, atlas, mateEmote) })
             }
 
-            // Player Character + Walk Dust + Chop/Sword Swing Arc
-            depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, atlas) })
+            // Player Character + Walk Dust + Chop/Sword Swing Arc + Title + Emote Bubble
+            depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
 
             // Sort back-to-front by footY so player naturally walks behind/in front of buildings & trees!
             depthQueue.sortBy { it.first }
             for ((_, drawEntity) in depthQueue) {
                 drawEntity()
             }
+
+            // 12a. Action Feedback Particles (wood chips, ore sparks, water splashes, hit/crit bursts)
+            drawActionParticles(state.particles)
 
             // 12b. Waypoint Directional Guide Arrow
             state.waypoint?.let { wp ->
@@ -368,7 +391,19 @@ fun WorldCanvas(
                     popupPaint
                 )
             }
+
+            // 14b. Soft Semi-Transparent Frontier Clouds over Out-of-Bounds Territory
+            drawFrontierClouds(camX, camY, visibleW, visibleH, mapW, mapH, t)
         }
+
+        // 15. Screen-Space Day–Night Cycle Lighting, Night Fireflies & Light Rain Weather
+        drawDayNightAndWeatherOverlay(
+            phase = state.dayTimePhase,
+            isRaining = state.isRaining,
+            t = state.worldTime,
+            viewW = viewW,
+            viewH = viewH
+        )
     }
 }
 
@@ -411,11 +446,156 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
 
     // Perimeter valley stone border
     drawRect(
-        color = Color(0xFF203827),
+        color = Color(0xFF203827).copy(alpha = 0.45f),
         topLeft = Offset(12f, 12f),
         size = Size(WorldBounds.WIDTH - 24f, WorldBounds.HEIGHT - 24f),
-        style = Stroke(width = 24f)
+        style = Stroke(width = 16f)
     )
+}
+
+private fun DrawScope.drawOutOfBoundsBackdrop(
+    camX: Float,
+    camY: Float,
+    visibleW: Float,
+    visibleH: Float,
+    mapW: Float,
+    mapH: Float,
+    inEstate: Boolean,
+    t: Float,
+    atlas: GameSpriteAtlas
+) {
+    val seesOutside = camX < 0f || camY < 0f || (camX + visibleW) > mapW || (camY + visibleH) > mapH
+    if (!seesOutside) return
+
+    val pad = 120f
+    val left = camX - pad
+    val top = camY - pad
+    val w = visibleW + pad * 2f
+    val h = visibleH + pad * 2f
+
+    // Warm earthy/meadow land continuing seamlessly outside playable borders
+    drawRect(
+        color = Color(0xFF6B5A42),
+        topLeft = Offset(left, top),
+        size = Size(w, h)
+    )
+    drawRect(
+        brush = atlas.grassBrush,
+        topLeft = Offset(left, top),
+        size = Size(w, h),
+        alpha = 0.48f
+    )
+
+    // For Valley southern coast (Teluk Senja & Pantai Zamrud: x < 7350, y >= 9050), extend open ocean water!
+    if (!inEstate && (camY + visibleH) > 8950f && camX < 7450f) {
+        val seaTop = 9050f
+        val seaRight = 7350f
+        val drawLeft = minOf(left, -pad)
+        val drawW = (seaRight - drawLeft).coerceAtLeast(0f)
+        val drawH = ((camY + visibleH + pad) - seaTop).coerceAtLeast(0f)
+        if (drawW > 0f && drawH > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF2187A3), Color(0xFF166480), Color(0xFF0E4963)),
+                    startY = seaTop,
+                    endY = seaTop + 900f
+                ),
+                topLeft = Offset(drawLeft, seaTop),
+                size = Size(drawW, drawH)
+            )
+            // Gentle drifting ocean wave crests
+            val waveCol = Color(0xFF9BE7F5).copy(alpha = 0.28f)
+            val startRow = ((maxOf(seaTop + 40f, camY) - seaTop) / 110f).toInt().coerceAtLeast(0)
+            val endRow = (((camY + visibleH + 80f) - seaTop) / 110f).toInt().coerceAtMost(24)
+            for (r in startRow..endRow) {
+                val wy = seaTop + 50f + r * 110f
+                val startCol = (maxOf(drawLeft, camX - 180f) / 240f).toInt()
+                val endCol = (minOf(seaRight - 60f, camX + visibleW + 120f) / 240f).toInt()
+                for (c in startCol..endCol) {
+                    val wx = c * 240f + ((r and 1) * 110f) + sin(t * 1.4f + r * 0.9f + c) * 18f
+                    if (wx + 70f < seaRight) {
+                        drawLine(
+                            color = waveCol,
+                            start = Offset(wx, wy),
+                            end = Offset(wx + 64f, wy),
+                            strokeWidth = 3.5f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawFrontierClouds(
+    camX: Float,
+    camY: Float,
+    visibleW: Float,
+    visibleH: Float,
+    mapW: Float,
+    mapH: Float,
+    t: Float
+) {
+    // Only draw clouds when the viewport is near or outside the playable map boundary
+    val margin = 90f
+    val nearEdge = camX < margin || camY < margin || (camX + visibleW) > (mapW - margin) || (camY + visibleH) > (mapH - margin)
+    if (!nearEdge) return
+
+    val cellSize = 270f
+    val minCol = ((camX - 240f) / cellSize).toInt()
+    val maxCol = ((camX + visibleW + 240f) / cellSize).toInt()
+    val minRow = ((camY - 220f) / cellSize).toInt()
+    val maxRow = ((camY + visibleH + 220f) / cellSize).toInt()
+
+    val cloudShadow = Color(0xFFB8C9D4)
+    val cloudBody = Color(0xFFF6F4EC)
+    val cloudHighlight = Color(0xFFFFFFFF)
+
+    for (row in minRow..maxRow) {
+        for (col in minCol..maxCol) {
+            val hash = ((row * 73856093) xor (col * 19349663)) and 0x7FFFFFFF
+            val jitterX = ((hash % 110) - 55).toFloat()
+            val jitterY = (((hash / 113) % 110) - 55).toFloat()
+            val drift = sin(t * 0.22f + (hash % 62) * 0.1f) * 26f
+            val cx = col * cellSize + cellSize * 0.5f + jitterX + drift
+            val cy = row * cellSize + cellSize * 0.5f + jitterY
+
+            // Skip cells comfortably inside playable map so gameplay stays 100% unobstructed!
+            val outsideX = if (cx < 0f) -cx else if (cx > mapW) cx - mapW else 0f
+            val outsideY = if (cy < 0f) -cy else if (cy > mapH) cy - mapH else 0f
+            val outDist = maxOf(outsideX, outsideY)
+            if (outDist < 10f) continue
+
+            // Keep some natural gaps (~25% skipped) so land/ocean underneath peeks clearly through!
+            if ((hash % 4) == 0 && outDist < 260f) continue
+
+            val depthAlpha = (0.34f + (outDist / 380f).coerceIn(0f, 0.34f))
+            val rMain = 76f + (hash % 36).toFloat()
+
+            // Soft 3-puff cloud cluster (semi-transparent so ground/sea below remains visible)
+            drawOval(
+                color = cloudShadow.copy(alpha = depthAlpha * 0.42f),
+                topLeft = Offset(cx - rMain * 1.15f, cy - rMain * 0.28f),
+                size = Size(rMain * 2.3f, rMain * 0.92f)
+            )
+            drawCircle(
+                color = cloudBody.copy(alpha = depthAlpha * 0.85f),
+                radius = rMain * 0.78f,
+                center = Offset(cx - rMain * 0.55f, cy + 4f)
+            )
+            drawCircle(
+                color = cloudBody.copy(alpha = depthAlpha * 0.88f),
+                radius = rMain * 0.82f,
+                center = Offset(cx + rMain * 0.52f, cy + 6f)
+            )
+            drawCircle(
+                color = cloudHighlight.copy(alpha = depthAlpha * 0.92f),
+                radius = rMain * 0.92f,
+                center = Offset(cx, cy - rMain * 0.16f)
+            )
+        }
+    }
 }
 
 private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
@@ -1186,7 +1366,12 @@ private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
     )
 }
 
-private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: Paint, atlas: GameSpriteAtlas) {
+private fun DrawScope.drawPlayerCharacter(
+    state: GameWorldUiState,
+    labelPaint: Paint,
+    subPaint: Paint,
+    atlas: GameSpriteAtlas
+) {
     val baseX = state.playerX
     val baseY = state.playerY
     val absX = kotlin.math.abs(state.facingX)
@@ -1266,8 +1451,8 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
             when {
                 facingUp -> tierFrames.up[0]
                 facingDown -> tierFrames.down[0]
-                facingLeft -> tierFrames.left[0]
-                else -> tierFrames.right[0]
+                facingLeft -> tierFrames.left[1]
+                else -> tierFrames.right[1]
             }
         }
     }
@@ -1380,6 +1565,145 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     }
 
     drawContext.canvas.nativeCanvas.drawText(state.save.displayName, cx, baseY + 46f, labelPaint)
+    val activeTitle = state.save.activeDisplayTitle
+    if (activeTitle.isNotBlank()) {
+        val prevColor = subPaint.color
+        subPaint.color = com.example.data.RetentionCatalog.resolveTitleColor(state.save).toInt()
+        drawContext.canvas.nativeCanvas.drawText("«$activeTitle»", cx, baseY + 67f, subPaint)
+        subPaint.color = prevColor
+    }
+    val selfEmote = state.emoteBubbles[state.save.userId]?.text
+    if (!selfEmote.isNullOrBlank()) {
+        drawEmoteSpeechBubble(cx, baseY - 102f, selfEmote, labelPaint)
+    }
+}
+
+private fun DrawScope.drawActionParticles(particles: List<com.example.game.WorldParticle>) {
+    if (particles.isEmpty()) return
+    for (pt in particles) {
+        val progress = (pt.age / pt.lifetime).coerceIn(0f, 1f)
+        val alpha = (1f - progress).coerceIn(0f, 1f)
+        val col = Color(pt.colorHex).copy(alpha = alpha)
+        when (pt.shape) {
+            1 -> {
+                // Wood chip rectangle
+                drawRoundRect(
+                    color = col,
+                    topLeft = Offset(pt.x - pt.size, pt.y - pt.size * 0.55f),
+                    size = Size(pt.size * 2f, pt.size * 1.1f),
+                    cornerRadius = CornerRadius(2f, 2f)
+                )
+            }
+            2 -> {
+                // Diamond spark (ore / critical hit)
+                val s = pt.size * (1.25f - progress * 0.4f)
+                val path = Path().apply {
+                    moveTo(pt.x, pt.y - s)
+                    lineTo(pt.x + s * 0.8f, pt.y)
+                    lineTo(pt.x, pt.y + s)
+                    lineTo(pt.x - s * 0.8f, pt.y)
+                    close()
+                }
+                drawPath(path, col)
+            }
+            3 -> {
+                // Water droplet
+                drawOval(
+                    color = col,
+                    topLeft = Offset(pt.x - pt.size * 0.7f, pt.y - pt.size),
+                    size = Size(pt.size * 1.4f, pt.size * 2.0f)
+                )
+            }
+            else -> {
+                drawCircle(col, radius = pt.size * (1f - progress * 0.35f), center = Offset(pt.x, pt.y))
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawDayNightAndWeatherOverlay(
+    phase: Float,
+    isRaining: Boolean,
+    t: Float,
+    viewW: Float,
+    viewH: Float
+) {
+    // 0.00..0.18 Dawn | 0.18..0.58 Day | 0.58..0.74 Sunset | 0.74..0.94 Night | 0.94..1.00 Pre-dawn
+    val (tintColor, nightFactor) = when {
+        phase < 0.18f -> {
+            val f = 1f - (phase / 0.18f)
+            Color(0xFFFFA04D).copy(alpha = f * 0.12f) to (f * 0.35f)
+        }
+        phase < 0.58f -> {
+            Color.Transparent to 0f
+        }
+        phase < 0.74f -> {
+            val f = (phase - 0.58f) / 0.16f
+            val peak = sin(f * PI.toFloat())
+            Color(0xFFE67E22).copy(alpha = peak * 0.17f) to (f * 0.45f)
+        }
+        phase < 0.94f -> {
+            val f = (phase - 0.74f) / 0.20f
+            val bell = sin(f * PI.toFloat()).coerceIn(0.45f, 1f)
+            Color(0xFF0A1633).copy(alpha = bell * 0.33f) to bell
+        }
+        else -> {
+            val f = (phase - 0.94f) / 0.06f
+            Color(0xFF162447).copy(alpha = (1f - f) * 0.20f) to ((1f - f) * 0.5f)
+        }
+    }
+
+    if (tintColor.alpha > 0.005f) {
+        drawRect(color = tintColor, topLeft = Offset.Zero, size = Size(viewW, viewH))
+    }
+
+    // Warm player lantern halo & drifting fireflies during dusk/night
+    if (nightFactor > 0.20f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFFE082).copy(alpha = 0.14f * nightFactor),
+                    Color.Transparent
+                ),
+                center = Offset(viewW * 0.5f, viewH * 0.5f),
+                radius = minOf(viewW, viewH) * 0.34f
+            ),
+            radius = minOf(viewW, viewH) * 0.34f,
+            center = Offset(viewW * 0.5f, viewH * 0.5f)
+        )
+        for (i in 0..17) {
+            val fx = ((i * 173f + t * (18f + (i % 4) * 7f)) % (viewW + 40f)) - 20f
+            val fy = ((i * 97f + sin(t * 1.4f + i) * 28f) % viewH + viewH) % viewH
+            val pulse = (0.35f + 0.65f * sin(t * 3.8f + i * 1.7f)).coerceIn(0f, 1f)
+            drawCircle(
+                color = Color(0xFFDCE775).copy(alpha = pulse * nightFactor * 0.72f),
+                radius = 3.2f + pulse * 2.2f,
+                center = Offset(fx, fy)
+            )
+        }
+    }
+
+    // Light Rain streaks & subtle cool mist when raining
+    if (isRaining) {
+        drawRect(
+            color = Color(0xFF1A3A4A).copy(alpha = 0.12f),
+            topLeft = Offset.Zero,
+            size = Size(viewW, viewH)
+        )
+        val dropColor = Color(0xFFB3E5FC).copy(alpha = 0.42f)
+        for (i in 0..42) {
+            val speed = 420f + (i % 5) * 65f
+            val rx = ((i * 89f - t * speed * 0.25f) % (viewW + 60f) + viewW + 60f) % (viewW + 60f) - 30f
+            val ry = ((i * 53f + t * speed) % (viewH + 60f)) - 30f
+            drawLine(
+                color = dropColor,
+                start = Offset(rx, ry),
+                end = Offset(rx - 5f, ry + 18f),
+                strokeWidth = 1.6f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
 }
 
 private fun DrawScope.drawAmbientAtmosphere(t: Float) {
