@@ -1407,10 +1407,20 @@ object WorldLayout {
             val top = pen.y - halfH
             val bottom = pen.y + halfH
 
-            // Coop / Barn building solid footprint at upper-left of pen
-            val bx = pen.x - halfW + 95f
-            val by = pen.y - halfH + 110f
-            if (hitBox(x, y, bx, by - 62f, 68f, by + 6f)) return true
+            // Coop / Barn building solid footprint at upper-left of pen (grounded flush)
+            val bx = when (pen.penType) {
+                "sheep" -> pen.x - halfW + 126f
+                "cow" -> pen.x - halfW + 120f
+                "rabbit" -> pen.x - halfW + 114f
+                else -> pen.x - halfW + 98f
+            }
+            val by = when (pen.penType) {
+                "sheep" -> pen.y - halfH + 154f
+                "cow" -> pen.y - halfH + 152f
+                "rabbit" -> pen.y - halfH + 140f
+                else -> pen.y - halfH + 116f
+            }
+            if (hitBox(x, y, bx, by - 78f, 66f, by - 16f)) return true
 
             // Back fence (top edge)
             if (hitBox(x, y, pen.x, top - 8f, halfW + 4f, top + 16f)) return true

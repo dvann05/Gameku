@@ -180,24 +180,41 @@ fun WorldCanvas(
                     if (pen.penType == "pigeon") {
                         if (inView(pen.x, pen.y)) {
                             depthQueue.add((pen.y + 18f) to {
-                                drawBuildingFoundation(pen.x, pen.y + 6f, width = 108f, height = 34f)
-                                drawSprite(atlas.penPigeon, cx = pen.x, bottomY = pen.y + 18f, targetHeight = 176f)
+                                // Subtle contact shadow tucked directly under the 4 stone pillar legs (grounded!)
+                                drawGroundedShadow(pen.x, pen.y + 8f, 92f, 28f, alpha = 0.24f)
+                                drawSprite(atlas.penPigeon, cx = pen.x, bottomY = pen.y + 40f, targetHeight = 178f)
                             })
                         }
                         continue
                     }
                     val halfW = EstateBounds.penHalfW(pen.penType)
                     val halfH = EstateBounds.penHalfH(pen.penType)
-                    val bx = pen.x - halfW + 95f
-                    val by = pen.y - halfH + 110f
+                    val bx = when (pen.penType) {
+                        "sheep" -> pen.x - halfW + 126f
+                        "cow" -> pen.x - halfW + 120f
+                        "rabbit" -> pen.x - halfW + 114f
+                        else -> pen.x - halfW + 98f
+                    }
+                    val by = when (pen.penType) {
+                        "sheep" -> pen.y - halfH + 154f
+                        "cow" -> pen.y - halfH + 152f
+                        "rabbit" -> pen.y - halfH + 140f
+                        else -> pen.y - halfH + 116f
+                    }
                     val buildingH = when (pen.penType) {
-                        "cow" -> 168f
-                        "sheep" -> 160f
+                        "cow" -> 174f
+                        "sheep" -> 168f
+                        "rabbit" -> 158f
                         else -> 152f
                     }
                     if (inView(bx, by)) {
-                        depthQueue.add(by to {
-                            drawBuildingFoundation(bx, by - 14f, width = 144f, height = 46f)
+                        depthQueue.add((by - 12f) to {
+                            if (pen.penType == "chicken") {
+                                drawBuildingFoundation(bx, by - 14f, width = 136f, height = 44f)
+                            } else {
+                                // Subtle shadow tucked under building walls so feathered grass base sits flush on terrain
+                                drawGroundedShadow(bx - 6f, by - 46f, 128f, 36f, alpha = 0.22f)
+                            }
                             drawSprite(atlas.penBuildingFor(pen.penType), cx = bx, bottomY = by, targetHeight = buildingH)
                         })
                     }
@@ -937,9 +954,21 @@ private fun DrawScope.drawEstatePlacementGhost(
             cornerRadius = CornerRadius(20f, 20f),
             style = Stroke(width = 6f)
         )
-        val previewX = if (penType == "pigeon") tx else tx - halfW + 95f
-        val previewY = if (penType == "pigeon") ty + 18f else ty - halfH + 110f
-        drawSprite(atlas.penBuildingFor(penType), cx = previewX, bottomY = previewY, targetHeight = 148f, alpha = pulse)
+        val previewX = when (penType) {
+            "pigeon" -> tx
+            "sheep" -> tx - halfW + 126f
+            "cow" -> tx - halfW + 120f
+            "rabbit" -> tx - halfW + 114f
+            else -> tx - halfW + 98f
+        }
+        val previewY = when (penType) {
+            "pigeon" -> ty + 40f
+            "sheep" -> ty - halfH + 154f
+            "cow" -> ty - halfH + 152f
+            "rabbit" -> ty - halfH + 140f
+            else -> ty - halfH + 116f
+        }
+        drawSprite(atlas.penBuildingFor(penType), cx = previewX, bottomY = previewY, targetHeight = 156f, alpha = pulse)
         drawContext.canvas.nativeCanvas.drawText(
             if (target.canPlace) "Tekan A: Taruh ${GameCatalog.penLabel(penType)} di Sini" else "Area Terhalang!",
             tx, top - 14f, labelPaint
@@ -1343,24 +1372,28 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
     // Pigeon hiding inside its coop for 3 seconds — do not draw outside!
     if (anim.animalType == "pigeon" && anim.pigeonState == 3) return
 
-    val phase = t * 6.5f + anim.x * 0.05f
+    // Small bounded phase offset (0..43f) so Float precision is NEVER lost!
+    val phaseOffset = (anim.animalId.hashCode() and 0xFF) * 0.17f
+    val phase = t * 6.5f + phaseOffset
     val isFlyingPigeon = anim.animalType == "pigeon" && (anim.pigeonState == 1 || anim.pigeonState == 2)
-    val hop = if (anim.isMoving && !isFlyingPigeon) kotlin.math.abs(sin(phase)) * 3.5f else 0f
+    val sheet = atlas.getAnimalSheet(anim.animalType)
+    // Only apply artificial sine hop to legacy sprites; 6-frame sheets already have smooth leg/hop cycles!
+    val hop = if (sheet == null && anim.isMoving && !isFlyingPigeon) kotlin.math.abs(sin(phase)) * 3.5f else 0f
     val x = anim.x
     val y = anim.y - hop - anim.altitude
 
     val shadowScale = (1f - (anim.altitude / 90f)).coerceIn(0.45f, 1f)
     val shadowW = when (anim.animalType) {
-        "cow" -> 52f
-        "sheep", "sheep_black" -> 44f
-        "pigeon" -> 28f * shadowScale
-        "rabbit" -> 30f
-        else -> 36f
+        "cow" -> 50f
+        "sheep", "sheep_black" -> 42f
+        "pigeon" -> 24f * shadowScale
+        "rabbit" -> 28f
+        else -> 34f
     }
-    drawGroundedShadow(anim.x, anim.y + 16f, shadowW, 12f * shadowScale, alpha = 0.36f * shadowScale)
+    drawGroundedShadow(anim.x, anim.y + 15f, shadowW, 11f * shadowScale, alpha = 0.30f * shadowScale)
 
     if (anim.animalType == "chicken") {
-        val frameIdx = ((t * 7.5f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 4
+        val frameIdx = ((t * 7.5f + phaseOffset).toInt() and 0x7FFFFFFF) % 4
         val (sprite, flipX) = if (anim.isMoving) {
             when (anim.facingDir) {
                 AnimalFacing.DOWN -> atlas.chickenDownFrames[frameIdx] to false
@@ -1369,7 +1402,7 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
                 AnimalFacing.LEFT -> atlas.chickenRightFrames[frameIdx] to true
             }
         } else {
-            val peckIdx = ((t * 3.2f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 2
+            val peckIdx = ((t * 3.2f + phaseOffset).toInt() and 0x7FFFFFFF) % 2
             atlas.chickenPeckFrames[peckIdx] to !anim.facingRight
         }
         val h = 44f
@@ -1382,15 +1415,15 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
         return
     }
 
-    val sheet = atlas.getAnimalSheet(anim.animalType)
     if (sheet != null) {
         val speedFps = when {
-            isFlyingPigeon -> 11.5f
-            anim.animalType == "rabbit" -> 9.0f
-            anim.isMoving -> 7.0f
-            else -> 4.2f
+            isFlyingPigeon -> 10.5f
+            anim.animalType == "rabbit" && anim.isMoving -> 9.5f
+            anim.animalType == "cow" && anim.isMoving -> 6.5f
+            anim.isMoving -> 7.5f
+            else -> 4.5f
         }
-        val frameIdx = ((t * speedFps + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 6
+        val frameIdx = ((t * speedFps + phaseOffset).toInt() and 0x7FFFFFFF) % 6
         val (sprite, flipX) = when {
             isFlyingPigeon && sheet.fly.isNotEmpty() -> sheet.fly[frameIdx] to !anim.facingRight
             anim.isMoving -> when (anim.facingDir) {
@@ -1402,10 +1435,10 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
             else -> sheet.eat[frameIdx] to !anim.facingRight
         }
         val h = when (anim.animalType) {
-            "cow" -> 76f
-            "sheep", "sheep_black" -> 58f
+            "cow" -> 74f
+            "sheep", "sheep_black" -> 56f
             "rabbit" -> 42f
-            "pigeon" -> if (isFlyingPigeon) 46f else 38f
+            "pigeon" -> if (isFlyingPigeon) 46f else 36f
             else -> 54f
         }
         drawSprite(bitmap = sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = flipX)

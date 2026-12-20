@@ -1539,18 +1539,21 @@ class GameViewModel(
                                 }
                             } else {
                                 val step = when (pos.animalType) {
-                                    "rabbit" -> 64f * dt
-                                    "cow" -> 36f * dt
-                                    else -> 46f * dt
+                                    "rabbit" -> 58f * dt
+                                    "cow" -> 34f * dt
+                                    "sheep", "sheep_black" -> 42f * dt
+                                    else -> 44f * dt
                                 }
+                                val moveDist = min(step, dist)
                                 val dx = pos.targetX - pos.x
                                 val dy = pos.targetY - pos.y
-                                val nx = pos.x + (dx / dist) * step
-                                val ny = pos.y + (dy / dist) * step
+                                val nx = pos.x + (dx / dist) * moveDist
+                                val ny = pos.y + (dy / dist) * moveDist
+                                // Smooth direction hysteresis so diagonal walks don't flicker
                                 val dir = when {
-                                    kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
-                                    dy >= 0f -> AnimalFacing.DOWN
-                                    else -> AnimalFacing.UP
+                                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f -> if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                    kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.15f -> if (dy >= 0f) AnimalFacing.DOWN else AnimalFacing.UP
+                                    else -> pos.facingDir
                                 }
                                 pos.copy(x = nx, y = ny, facingRight = dx >= 0f, facingDir = dir, isMoving = true)
                             }
