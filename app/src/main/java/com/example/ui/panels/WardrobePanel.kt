@@ -132,24 +132,31 @@ fun AnimatedTierCharacterPreview(
             style = Stroke(width = 2.5f)
         )
 
-        val frameIdx = ((animTime * if (fightMode) 7.5f else 6.0f).toInt()) and 3
+        val frameIdx = ((animTime * if (fightMode) 7.2f else 6.0f).toInt()) and 3
         val bmp = if (fightMode) {
-            frames.attackRight[frameIdx]
+            val comboPhase = ((animTime * 0.9f).toInt()) % 5
+            when (comboPhase) {
+                0, 1 -> frames.attackRight[frameIdx]
+                2 -> frames.attackDown[frameIdx]
+                3 -> frames.spin
+                else -> frames.attackLeft[frameIdx]
+            }
         } else {
-            val cycle = ((animTime * 0.45f).toInt()) % 4
+            val cycle = ((animTime * 0.55f).toInt()) % 4
             when (cycle) {
                 0 -> frames.down[frameIdx]
                 1 -> frames.right[frameIdx]
-                2 -> frames.left[frameIdx]
-                else -> frames.down[frameIdx]
+                2 -> frames.up[frameIdx]
+                else -> frames.left[frameIdx]
             }
         }
 
-        val targetH = (size.height * 0.72f).coerceIn(96f, 210f)
+        val walkBob = if (!fightMode) kotlin.math.abs(kotlin.math.sin(animTime * 6.0f)) * 2.5f else 0f
+        val targetH = (size.height * 0.84f).coerceIn(112f, 230f)
         drawSprite(
             bitmap = bmp,
             cx = cx,
-            bottomY = footY + 6f,
+            bottomY = footY + 6f - walkBob,
             targetHeight = targetH
         )
     }

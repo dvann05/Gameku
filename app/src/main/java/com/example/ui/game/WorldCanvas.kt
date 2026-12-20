@@ -1343,15 +1343,36 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         drawEquippedWeapon(eqWeaponBmp, eqWeaponId!!, state, cx, cy, facingLeft, facingUp, facingDown, swingProgress, isCombatSwing)
     }
 
-    // True 4-Directional & Context-Action Animated Hero Sprite (steady upright posture)
-    val targetH = if (swingActive && state.heroAction == HeroActionKind.SKILL) 114f else 104f
+    // True 4-Directional & Context-Action Animated Hero Sprite with natural breathing & stride
+    val isTierSprite = !state.fishing.active && !(swingActive && (
+        state.heroAction == HeroActionKind.MINE ||
+        state.heroAction == HeroActionKind.CHOP ||
+        state.heroAction == HeroActionKind.FARM_HOE ||
+        state.heroAction == HeroActionKind.FARM_WATER ||
+        state.heroAction == HeroActionKind.FISH_CATCH
+    ))
+    val idleBreath = if (!state.moving && !swingActive && !state.fishing.active) sin(state.worldTime * 2.8f) else 0f
+    val walkBob = if (state.moving && !swingActive) kotlin.math.abs(sin(state.walkPhase * 1.15f)) * 2.0f else 0f
+    val heroScaleX = when {
+        swingActive -> 1f + swingPeak * 0.045f
+        state.moving -> 1f - sin(state.walkPhase * 2.3f) * 0.012f
+        else -> 1f - idleBreath * 0.010f
+    }
+    val heroScaleY = when {
+        swingActive -> 1f - swingPeak * 0.030f
+        state.moving -> 1f + sin(state.walkPhase * 2.3f) * 0.014f
+        else -> 1f + idleBreath * 0.018f
+    }
+    val targetH = if (isTierSprite) 118f else 104f
     drawSprite(
         bitmap = currentHeroSprite,
         cx = cx,
-        bottomY = cy + 26f,
+        bottomY = cy + 24f - walkBob,
         targetHeight = targetH,
         flipX = flipSprite,
-        hitFlash = state.playerHitFlash > 0f
+        hitFlash = state.playerHitFlash > 0f,
+        scaleX = heroScaleX,
+        scaleY = heroScaleY
     )
 
     if (heldBmp != null) {
