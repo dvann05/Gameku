@@ -1224,6 +1224,7 @@ private fun HudMissionGridLayer(
                 }
             }
         }
+        }
 
         // Tombol < hide misi aktif di luar sebelah kanan, lebih tebal & jelas
         Surface(
