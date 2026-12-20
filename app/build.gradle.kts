@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.lembahagung.xkrvtm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 29
-    versionName = "1.25.1"
+    versionCode = 30
+    versionName = "1.25.2"
 
     buildConfigField("String", "MP_WS_URL", "\"ws://191.222.39.82/ws\"")
 
