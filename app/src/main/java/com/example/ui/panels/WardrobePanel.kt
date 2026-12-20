@@ -113,6 +113,7 @@ fun VideoCharacterPreview(
         modifier = modifier,
         factory = { ctx ->
             TextureView(ctx).apply {
+                val tv = this
                 isOpaque = false
                 fun updateCenterCropTransform(viewW: Int, viewH: Int, videoW: Int, videoH: Int) {
                     if (viewW <= 0 || viewH <= 0 || videoW <= 0 || videoH <= 0) return
@@ -129,7 +130,7 @@ fun VideoCharacterPreview(
                     }
                     val matrix = Matrix()
                     matrix.setScale(scaleX, scaleY, viewW / 2f, viewH / 2f)
-                    setTransform(matrix)
+                    tv.setTransform(matrix)
                 }
 
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -144,10 +145,10 @@ fun VideoCharacterPreview(
                             isLooping = true
                             setVolume(0f, 0f)
                             setOnVideoSizeChangedListener { _, vw, vh ->
-                                updateCenterCropTransform(this@apply.width, this@apply.height, vw, vh)
+                                updateCenterCropTransform(tv.width, tv.height, vw, vh)
                             }
                             setOnPreparedListener { player ->
-                                updateCenterCropTransform(this@apply.width, this@apply.height, player.videoWidth, player.videoHeight)
+                                updateCenterCropTransform(tv.width, tv.height, player.videoWidth, player.videoHeight)
                                 player.start()
                             }
                             prepareAsync()
