@@ -165,6 +165,16 @@ fun WorldCanvas(
                     })
                 }
 
+                // Built Estate Structures (placed freely inside Wilayahku)
+                for (placed in state.save.placedStructures) {
+                    val struct = GameCatalog.structures.firstOrNull { it.id == placed.structureId } ?: continue
+                    if (inView(placed.x, placed.y)) {
+                        depthQueue.add((placed.y + 34f) to {
+                            drawEstateStructureSingle(struct.id, struct.name, placed.x, placed.y, t, labelPaint, atlas)
+                        })
+                    }
+                }
+
                 // Chicken Coops & Front Fence inside each Placed Pasture Pen
                 for (pen in state.save.pasturePens) {
                     val bx = pen.x - 105f
@@ -271,15 +281,6 @@ fun WorldCanvas(
                         atlas = atlas
                     )
                 })
-            }
-
-            // Built Estate Structures
-            for (struct in GameCatalog.structures) {
-                if (state.save.structures.contains(struct.id) && inView(struct.worldX, struct.worldY)) {
-                    depthQueue.add((struct.worldY + 34f) to {
-                        drawEstateStructureSingle(struct.id, struct.name, struct.worldX, struct.worldY, t, labelPaint, atlas)
-                    })
-                }
             }
 
             // Ambient Wild Birds (non-targetable, scattered moderately across world, flee when approached)
@@ -858,7 +859,36 @@ private fun DrawScope.drawEstatePlacementGhost(
     val pulse = 0.45f + 0.25f * sin(t * 6f)
     val tint = if (target.canPlace) Color(0xFF3CCB7F) else Color(0xFFFF5252)
 
-    if (target.itemId == "pasture_pen_item") {
+    val structId = GameCatalog.structureIdFromItemId(target.itemId)
+    if (structId != null) {
+        val structDef = GameCatalog.structures.firstOrNull { it.id == structId }
+        val halfW = 54f
+        val halfH = 44f
+        drawRoundRect(
+            color = tint.copy(alpha = 0.24f),
+            topLeft = Offset(tx - halfW, ty - halfH),
+            size = Size(halfW * 2f, halfH * 2f),
+            cornerRadius = CornerRadius(16f, 16f)
+        )
+        drawRoundRect(
+            color = tint.copy(alpha = 0.85f),
+            topLeft = Offset(tx - halfW, ty - halfH),
+            size = Size(halfW * 2f, halfH * 2f),
+            cornerRadius = CornerRadius(16f, 16f),
+            style = Stroke(width = 5f)
+        )
+        val previewSprite = when (structId) {
+            "windmill" -> atlas.structWindmill
+            "forge" -> atlas.structForge
+            "watchtower" -> atlas.structWatchtower
+            else -> atlas.structMonument
+        }
+        drawSprite(previewSprite, cx = tx, bottomY = ty + 34f, targetHeight = 134f, alpha = pulse)
+        drawContext.canvas.nativeCanvas.drawText(
+            if (target.canPlace) "Tekan A: Taruh ${structDef?.name ?: "Bangunan"} di Sini" else "Area Terhalang!",
+            tx, ty - halfH - 14f, labelPaint
+        )
+    } else if (target.itemId == "pasture_pen_item") {
         val left = tx - EstateBounds.PEN_HALF_W
         val top = ty - EstateBounds.PEN_HALF_H
         drawRoundRect(

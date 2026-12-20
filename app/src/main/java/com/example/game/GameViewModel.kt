@@ -795,7 +795,7 @@ class GameViewModel(
         val outX = WorldBounds.HOUSE_X
         val outY = WorldBounds.HOUSE_Y + 125f
         _uiState.update { cur ->
-            val nextHeld = if (cur.heldItemId == "farm_plot_item" || cur.heldItemId == "pasture_pen_item") null else cur.heldItemId
+            val nextHeld = if (GameCatalog.isPlaceableEstateItem(cur.heldItemId)) null else cur.heldItemId
             cur.copy(
                 inEstate = false,
                 playerX = outX,
@@ -880,7 +880,55 @@ class GameViewModel(
                 showBanner(if (left > 0) "Kandang dipasang! Sisa $left di Tas." else "Kandang Peternakan berhasil dipasang! Beli ternak di Pengurus Nara.")
                 saveImmediately()
             }
+            else -> {
+                val structId = GameCatalog.structureIdFromItemId(itemId) ?: return
+                val def = GameCatalog.structures.firstOrNull { it.id == structId } ?: return
+                val newPlaced = PlacedStructure(structureId = structId, x = targetX, y = targetY)
+                val updated = state.save
+                    .removeItem(itemId, 1)
+                    .copy(
+                        structures = if (state.save.structures.contains(structId)) state.save.structures else state.save.structures + structId,
+                        placedStructures = state.save.placedStructures.filterNot { it.structureId == structId } + newPlaced
+                    )
+                    .withRecomputedPower()
+                emitSfx(SfxType.BUILD, volume = 0.88f)
+                _uiState.update {
+                    it.copy(
+                        save = updated,
+                        heldItemId = null,
+                        swingTimer = 0.30f,
+                        heroAction = HeroActionKind.NONE,
+                        popups = it.popups + createPopup("${def.name} Dipasang!", targetX, targetY - 46f, def.colorHex)
+                    )
+                }
+                showBanner("${def.name} berhasil dipasang di Wilayahku! Dekati & tekan A jika ingin memindahkannya.")
+                saveImmediately()
+            }
         }
+    }
+
+    fun pickupEstateStructure(structureId: String) {
+        val state = _uiState.value
+        if (!state.inEstate) return
+        val placed = state.save.placedStructures.firstOrNull { it.structureId == structureId } ?: return
+        val def = GameCatalog.structures.firstOrNull { it.id == structureId } ?: return
+        val itemId = GameCatalog.structureItemId(structureId)
+        val updated = state.save
+            .copy(placedStructures = state.save.placedStructures.filterNot { it.structureId == structureId })
+            .addItem(itemId, 1)
+            .withRecomputedPower()
+        emitSfx(SfxType.BUILD, volume = 0.78f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                heldItemId = itemId,
+                swingTimer = 0.25f,
+                heroAction = HeroActionKind.NONE,
+                popups = it.popups + createPopup("${def.name} Diangkat!", placed.x, placed.y - 40f, def.colorHex)
+            )
+        }
+        showBanner("${def.name} siap dipindahkan! Jalan ke posisi baru lalu tekan A, atau tekan X untuk simpan di Tas.")
+        saveImmediately()
     }
 
     fun removeNearbyFarmPlot() {
@@ -954,13 +1002,14 @@ class GameViewModel(
                             val nextX = (px + ax * speed * dt).coerceIn(75f, EstateBounds.WIDTH - 75f)
                             val nextY = (py + ay * speed * dt).coerceIn(95f, EstateBounds.HEIGHT - 75f)
                             val pens = state.save.pasturePens
-                            val currentlyStuck = WorldLayout.isBlockedInEstate(px, py, pens)
-                            if (currentlyStuck || !WorldLayout.isBlockedInEstate(nextX, nextY, pens)) {
+                            val placedStructs = updatedSave.placedStructures
+                            val currentlyStuck = WorldLayout.isBlockedInEstate(px, py, pens, placedStructs)
+                            if (currentlyStuck || !WorldLayout.isBlockedInEstate(nextX, nextY, pens, placedStructs)) {
                                 px = nextX
                                 py = nextY
-                            } else if (!WorldLayout.isBlockedInEstate(nextX, py, pens)) {
+                            } else if (!WorldLayout.isBlockedInEstate(nextX, py, pens, placedStructs)) {
                                 px = nextX
-                            } else if (!WorldLayout.isBlockedInEstate(px, nextY, pens)) {
+                            } else if (!WorldLayout.isBlockedInEstate(px, nextY, pens, placedStructs)) {
                                 py = nextY
                             }
                         } else {
@@ -1589,6 +1638,7 @@ class GameViewModel(
             is NearbyTarget.EstateHouse -> openPanel(ActivePanel.BUILD)
             is NearbyTarget.EstateSteward -> openPanel(ActivePanel.ESTATE_SHOP)
             is NearbyTarget.PlaceEstateItem -> placeHeldEstateItem(target.itemId, target.worldX, target.worldY, target.canPlace)
+            is NearbyTarget.EstateStructure -> pickupEstateStructure(target.structureId)
             is NearbyTarget.Villager -> _uiState.update {
                 it.copy(activePanel = ActivePanel.NPC_DIALOG, activeNpc = target.npc)
             }
@@ -2234,19 +2284,25 @@ class GameViewModel(
     }
 
     fun buildStructure(structureId: String) {
-        val save = _uiState.value.save
+        val state = _uiState.value
+        val save = state.save
         val def = GameCatalog.structures.firstOrNull { it.id == structureId } ?: return
-        if (save.structures.contains(structureId)) {
-            showBanner("${def.name} sudah dibangun!")
+        val itemId = GameCatalog.structureItemId(structureId)
+        if (!save.estateUnlocked) {
+            showBanner("Beli Wilayahku terlebih dahulu (minimal Level ${GameCatalog.ESTATE_UNLOCK_LEVEL} & ${GameCatalog.ESTATE_UNLOCK_GOLD} Emas) di Gerbang Wilayahku!")
+            return
+        }
+        if (save.structures.contains(structureId) || save.countOf(itemId) > 0) {
+            showBanner("${def.name} sudah dimiliki!")
             return
         }
         if (save.gold < def.goldCost) {
             showBanner("Emas tidak cukup! Butuh ${def.goldCost} Emas.")
             return
         }
-        for ((itemId, req) in def.resourceCosts) {
-            if (save.countOf(itemId) < req) {
-                val name = GameCatalog.itemById[itemId]?.name ?: itemId
+        for ((reqId, req) in def.resourceCosts) {
+            if (save.countOf(reqId) < req) {
+                val name = GameCatalog.itemById[reqId]?.name ?: reqId
                 showBanner("Bahan kurang: butuh $req $name.")
                 return
             }
@@ -2254,18 +2310,30 @@ class GameViewModel(
         var updated = save.copy(
             gold = save.gold - def.goldCost,
             structures = save.structures + structureId
-        )
-        for ((itemId, req) in def.resourceCosts) {
-            updated = updated.removeItem(itemId, req)
+        ).addItem(itemId, 1)
+        for ((reqId, req) in def.resourceCosts) {
+            updated = updated.removeItem(reqId, req)
         }
         updated = updated.addXp(110L).withRecomputedPower()
-        _uiState.update {
-            it.copy(
-                save = updated,
-                popups = it.popups + createPopup("${def.name} Berdiri!", def.worldX, def.worldY - 40f, def.colorHex)
-            )
+        if (state.inEstate) {
+            _uiState.update {
+                it.copy(
+                    save = updated,
+                    heldItemId = itemId,
+                    activePanel = ActivePanel.NONE,
+                    popups = it.popups + createPopup("${def.name} Siap Dipasang!", state.playerX, state.playerY - 46f, def.colorHex)
+                )
+            }
+            showBanner("${def.name} siap dipasang! Jalan ke lokasi di Wilayahku lalu tekan A untuk menaruhnya.")
+        } else {
+            _uiState.update {
+                it.copy(
+                    save = updated,
+                    popups = it.popups + createPopup("${def.name} Masuk Tas!", state.playerX, state.playerY - 46f, def.colorHex)
+                )
+            }
+            showBanner("${def.name} masuk ke Tas! Masuk ke Wilayahku lalu pilih di Tas untuk menaruhnya.")
         }
-        showBanner("${def.name} selesai dibangun! +${def.powerBonus} Kekuasaan!")
         saveImmediately()
     }
 
@@ -3273,12 +3341,17 @@ class GameViewModel(
         save: PlayerSave,
         animals: List<AnimalWorldPos>
     ): NearbyTarget? {
-        // 0. If player is holding Tanah Pertanian or Kandang Peternakan -> Free Drop Preview right in front of character!
-        if ((heldItemId == "farm_plot_item" || heldItemId == "pasture_pen_item") && save.countOf(heldItemId) > 0) {
+        // 0. If player is holding Tanah Pertanian, Kandang Peternakan, or Bangunan Wilayah -> Free Drop Preview right in front of character!
+        if (heldItemId != null && GameCatalog.isPlaceableEstateItem(heldItemId) && save.countOf(heldItemId) > 0) {
             val len = hypot(fx, fy).coerceAtLeast(0.01f)
             val dirX = fx / len
             val dirY = fy / len
-            val offsetDist = if (heldItemId == "pasture_pen_item") 155f else 84f
+            val isStructure = GameCatalog.structureIdFromItemId(heldItemId) != null
+            val offsetDist = when {
+                heldItemId == "pasture_pen_item" -> 155f
+                isStructure -> 115f
+                else -> 84f
+            }
             val rawX = (px + dirX * offsetDist).coerceIn(120f, EstateBounds.WIDTH - 120f)
             val rawY = (py + dirY * offsetDist).coerceIn(140f, EstateBounds.HEIGHT - 190f)
             val tx = if (heldItemId == "farm_plot_item") {
@@ -3289,10 +3362,10 @@ class GameViewModel(
                 (kotlin.math.round(rawY / EstateBounds.FARM_GRID_SIZE) * EstateBounds.FARM_GRID_SIZE)
                     .coerceIn(160f, EstateBounds.HEIGHT - 240f)
             } else rawY
-            val ok = if (heldItemId == "pasture_pen_item") {
-                WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens)
-            } else {
-                WorldLayout.canPlaceFarmPlot(tx, ty, save.farmPlots, save.pasturePens)
+            val ok = when {
+                heldItemId == "pasture_pen_item" -> WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens)
+                isStructure -> WorldLayout.canPlaceStructure(tx, ty, save.farmPlots, save.pasturePens, save.placedStructures)
+                else -> WorldLayout.canPlaceFarmPlot(tx, ty, save.farmPlots, save.pasturePens)
             }
             return NearbyTarget.PlaceEstateItem(
                 itemId = heldItemId,
@@ -3341,6 +3414,15 @@ class GameViewModel(
         if (houseDist < 145f && houseDist < bestDist) {
             bestDist = houseDist
             best = NearbyTarget.EstateHouse(save.houseLevel.toInt())
+        }
+        // 4b. Placed Estate Structures inside Wilayahku (press A to pick up & move!)
+        for (placed in save.placedStructures) {
+            val d = WorldLayout.distance(px, py, placed.x, placed.y + 10f)
+            if (d < 115f && d < bestDist) {
+                val def = GameCatalog.structures.firstOrNull { it.id == placed.structureId } ?: continue
+                bestDist = d
+                best = NearbyTarget.EstateStructure(placed.structureId, def.name, placed.x, placed.y)
+            }
         }
         // 5. South Exit Gate back to Lembah Agung
         val exitDist = WorldLayout.distance(px, py, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y)

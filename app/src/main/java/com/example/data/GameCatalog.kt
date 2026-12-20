@@ -158,6 +158,10 @@ object GameCatalog {
         // Placeable Estate Items (Free Drop anywhere inside Wilayahku!)
         GameItemDef("farm_plot_item", "Tanah Pertanian", ItemCategory.ESTATE, 100, 250, 0, 5, 0xFF8D6E48, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 petak tanah pertanian!"),
         GameItemDef("pasture_pen_item", "Kandang Peternakan", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 kandang luas (muat 10 ayam/ternak)!"),
+        GameItemDef("struct_windmill", "Kincir Angin", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE8C85A, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Kincir Angin (+25% panen & +260 Kekuasaan)!"),
+        GameItemDef("struct_forge", "Tungku Pandai Besi", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE07A52, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tungku Pandai Besi (+1 tambang & +420 Kekuasaan)!"),
+        GameItemDef("struct_watchtower", "Menara Pengawas", ItemCategory.ESTATE, 0, null, 0, 1, 0xFF7FA6C9, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Menara Pengawas (+680 Kekuasaan)!"),
+        GameItemDef("struct_monument", "Tugu Penguasa", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFA77BFF, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tugu Penguasa (+1400 Kekuasaan)!"),
 
         // Resources (Chopping 12 Biome Trees & Mining)
         GameItemDef("wood", "Kayu Pinus", ItemCategory.RESOURCE, 6, null, 0, 1, 0xFFB07846, "Bahan utama membangun rumah, kandang, upgrade alat, & olah Kayu Lumut."),
@@ -447,11 +451,19 @@ object GameCatalog {
     )
 
     val structures: List<StructureDef> = listOf(
-        StructureDef("windmill", "Kincir Angin", "Mempercepat tumbuh panen +25% & +260 Kekuasaan", 220, mapOf("wood" to 16, "stone" to 10), 260, 3945f, 2780f, 0xFFE8C85A),
-        StructureDef("forge", "Tungku Pandai Besi", "Bonus hasil tambang +1 & +420 Kekuasaan", 380, mapOf("stone" to 22, "iron_ore" to 10), 420, 4490f, 2785f, 0xFFE07A52),
-        StructureDef("watchtower", "Menara Pengawas", "Simbol wibawa wilayah & +680 Kekuasaan", 620, mapOf("hardwood" to 14, "stone" to 24, "iron_ore" to 10), 680, 4220f, 2600f, 0xFF7FA6C9),
-        StructureDef("monument", "Tugu Penguasa", "Monumen kristal abadi +1400 Kekuasaan", 1200, mapOf("stone" to 30, "gold_ore" to 12, "crystal" to 6), 1400, 4220f, 2915f, 0xFFA77BFF)
+        StructureDef("windmill", "Kincir Angin", "Mempercepat tumbuh panen +25% & +260 Kekuasaan", 220, mapOf("wood" to 16, "stone" to 10), 260, 560f, 360f, 0xFFE8C85A),
+        StructureDef("forge", "Tungku Pandai Besi", "Bonus hasil tambang +1 & +420 Kekuasaan", 380, mapOf("stone" to 22, "iron_ore" to 10), 420, 1640f, 360f, 0xFFE07A52),
+        StructureDef("watchtower", "Menara Pengawas", "Simbol wibawa wilayah & +680 Kekuasaan", 620, mapOf("hardwood" to 14, "stone" to 24, "iron_ore" to 10), 680, 360f, 680f, 0xFF7FA6C9),
+        StructureDef("monument", "Tugu Penguasa", "Monumen kristal abadi +1400 Kekuasaan", 1200, mapOf("stone" to 30, "gold_ore" to 12, "crystal" to 6), 1400, 1840f, 680f, 0xFFA77BFF)
     )
+
+    fun structureItemId(structureId: String): String = "struct_$structureId"
+
+    fun structureIdFromItemId(itemId: String?): String? =
+        if (itemId != null && itemId.startsWith("struct_")) itemId.removePrefix("struct_") else null
+
+    fun isPlaceableEstateItem(itemId: String?): Boolean =
+        itemId == "farm_plot_item" || itemId == "pasture_pen_item" || structureIdFromItemId(itemId) != null
 
     val craftRecipes: List<CraftRecipe> = listOf(
         CraftRecipe("craft_bread", "bread", 2, mapOf("wheat" to 2), 14, cookSeconds = 120),

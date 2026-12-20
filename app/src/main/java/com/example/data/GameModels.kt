@@ -90,6 +90,26 @@ data class LivestockState(
     }
 }
 
+data class PlacedStructure(
+    val structureId: String = "",
+    val x: Float = 0f,
+    val y: Float = 0f
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "structureId" to structureId,
+        "x" to x.toDouble(),
+        "y" to y.toDouble()
+    )
+
+    companion object {
+        fun fromMap(map: Map<*, *>): PlacedStructure = PlacedStructure(
+            structureId = map["structureId"] as? String ?: "",
+            x = (map["x"] as? Number)?.toFloat() ?: 0f,
+            y = (map["y"] as? Number)?.toFloat() ?: 0f
+        )
+    }
+}
+
 data class PlayerSave(
     val userId: String = "",
     val displayName: String = "Perintis",
@@ -112,6 +132,7 @@ data class PlayerSave(
         "health_potion" to 2L
     ),
     val structures: List<String> = emptyList(),
+    val placedStructures: List<PlacedStructure> = emptyList(),
     val estateUnlocked: Boolean = false,
     val pasturePens: List<PlacedPasturePen> = emptyList(),
     val farmPlots: List<FarmPlotState> = emptyList(),

@@ -918,6 +918,7 @@ class GameRepository(
         "swordLevel" to save.swordLevel.coerceIn(1L, 5L),
         "inventory" to save.inventory.entries.take(80).associate { it.key to it.value.coerceAtLeast(0L) },
         "structures" to save.structures.take(10),
+        "placedStructures" to save.placedStructures.take(10).map { it.toMap() },
         "estateUnlocked" to save.estateUnlocked,
         "pasturePens" to save.pasturePens.take(12).map { it.toMap() },
         "farmPlots" to save.farmPlots.take(32).map { it.toMap() },
@@ -956,6 +957,10 @@ class GameRepository(
         }?.toMap() ?: emptyMap()
 
         val rawStructures = (data["structures"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+
+        val parsedPlacedStructures = (data["placedStructures"] as? List<*>)?.mapNotNull { entry ->
+            (entry as? Map<*, *>)?.let { PlacedStructure.fromMap(it) }
+        }?.filter { it.structureId.isNotBlank() && it.x > 0f && it.y > 0f } ?: emptyList()
 
         val rawEstateUnlocked = data["estateUnlocked"] as? Boolean ?: false
 
@@ -1011,6 +1016,7 @@ class GameRepository(
             swordLevel = (data["swordLevel"] as? Number)?.toLong() ?: 1L,
             inventory = rawInv,
             structures = rawStructures,
+            placedStructures = parsedPlacedStructures,
             estateUnlocked = rawEstateUnlocked,
             pasturePens = parsedPens,
             farmPlots = parsedPlots,

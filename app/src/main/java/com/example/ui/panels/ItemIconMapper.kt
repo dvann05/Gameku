@@ -40,6 +40,10 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     // Placeable Estate Items
     "farm_plot_item" -> R.drawable.spr_soil_dry
     "pasture_pen_item" -> R.drawable.spr_chicken_coop
+    "struct_windmill" -> R.drawable.spr_bldg_windmill_f0
+    "struct_forge" -> R.drawable.spr_bldg_forge_f0
+    "struct_watchtower" -> R.drawable.spr_bldg_watchtower_f0
+    "struct_monument" -> R.drawable.spr_struct_monument
 
     // Monster & Raid Boss Drop Icons
     "slime_gel" -> R.drawable.ico_drop_slime_gel

@@ -422,12 +422,30 @@ sealed interface NearbyTarget {
         override val worldX: Float,
         override val worldY: Float
     ) : NearbyTarget {
+        private val structName: String? = GameCatalog.structureIdFromItemId(itemId)?.let { sid ->
+            GameCatalog.structures.firstOrNull { it.id == sid }?.name
+        }
         override val label = when {
             !canPlace -> "Area Terhalang!"
             itemId == "pasture_pen_item" -> "Taruh Kandang"
+            structName != null -> "Taruh $structName"
             else -> "Taruh Tanah"
         }
-        override val actionVerb = if (itemId == "pasture_pen_item") "Taruh Kandang" else "Taruh Tanah"
+        override val actionVerb = when {
+            itemId == "pasture_pen_item" -> "Taruh Kandang"
+            structName != null -> "Taruh Bangunan"
+            else -> "Taruh Tanah"
+        }
+    }
+
+    data class EstateStructure(
+        val structureId: String,
+        val name: String,
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = "$name (Pindah)"
+        override val actionVerb = "Pindahkan"
     }
 
     data class Villager(val npc: NpcDef) : NearbyTarget {
@@ -1253,16 +1271,6 @@ object WorldLayout {
         if (hitBox(x, y, 1655f + ox, 200f + oy, 26f, 228f + oy)) return true
         if (hitBox(x, y, WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y - 22f, 52f, WorldBounds.RAID_ALTAR_Y + 26f)) return true
 
-        // 4. Built Estate Structures (only solid once built!)
-        if (builtStructures.isNotEmpty()) {
-            for (i in GameCatalog.structures.indices) {
-                val st = GameCatalog.structures[i]
-                if (builtStructures.contains(st.id)) {
-                    if (hitBox(x, y, st.worldX, st.worldY - 22f, 48f, st.worldY + 32f)) return true
-                }
-            }
-        }
-
         // 4b. World Animated Windmills & Watchtowers (solid, cannot walk through!)
         if (hitBox(x, y, 3620f, 1680f, 52f, 1744f)) return true
         if (hitBox(x, y, 4860f, 1660f, 52f, 1724f)) return true
@@ -1289,10 +1297,17 @@ object WorldLayout {
     fun isBlockedInEstate(
         x: Float,
         y: Float,
-        pens: List<com.example.data.PlacedPasturePen> = emptyList()
+        pens: List<com.example.data.PlacedPasturePen> = emptyList(),
+        placedStructures: List<com.example.data.PlacedStructure> = emptyList()
     ): Boolean {
         // Player House solid base inside Wilayahku
         if (hitBox(x, y, EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y - 20f, 92f, EstateBounds.HOUSE_Y + 54f)) return true
+
+        // Built Estate Structures inside Wilayahku (solid at their placed coordinates)
+        for (i in placedStructures.indices) {
+            val st = placedStructures[i]
+            if (hitBox(x, y, st.x, st.y - 22f, 48f, st.y + 32f)) return true
+        }
 
         // Solid Chicken Coops & Wooden Fences for each placed Pasture Pen (Gate at bottom-center stays open; animals stay passable)
         for (pen in pens) {
@@ -1367,6 +1382,31 @@ object WorldLayout {
             if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W * 2f + 20f &&
                 kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H * 2f + 20f
             ) return false
+        }
+        return true
+    }
+
+    fun canPlaceStructure(
+        tx: Float,
+        ty: Float,
+        plots: List<com.example.data.FarmPlotState>,
+        pens: List<com.example.data.PlacedPasturePen>,
+        placedStructures: List<com.example.data.PlacedStructure>
+    ): Boolean {
+        if (tx < 150f || tx > EstateBounds.WIDTH - 150f || ty < 170f || ty > EstateBounds.HEIGHT - 220f) return false
+        if (tx in 900f..1300f && ty in 200f..575f) return false
+        if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 110f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 150f) return false
+        for (p in plots) {
+            if (kotlin.math.abs(tx - p.x) < 92f && kotlin.math.abs(ty - p.y) < 92f) return false
+        }
+        for (pen in pens) {
+            if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W + 64f &&
+                kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H + 64f
+            ) return false
+        }
+        for (st in placedStructures) {
+            if (kotlin.math.abs(tx - st.x) < 120f && kotlin.math.abs(ty - st.y) < 110f) return false
         }
         return true
     }

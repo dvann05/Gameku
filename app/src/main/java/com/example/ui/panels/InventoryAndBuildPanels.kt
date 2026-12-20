@@ -1031,7 +1031,7 @@ fun BuildPanel(
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(GameCatalog.structures, key = { it.id }) { struct ->
                             val built = save.structures.contains(struct.id)
-                            val canBuild = !built && save.gold >= struct.goldCost &&
+                            val canBuild = save.estateUnlocked && !built && save.gold >= struct.goldCost &&
                                 struct.resourceCosts.all { (id, req) -> save.countOf(id) >= req }
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -1049,9 +1049,14 @@ fun BuildPanel(
                                             Text(struct.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
                                         }
                                         if (built) {
+                                            val isPlaced = save.placedStructures.any { it.structureId == struct.id }
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald, modifier = Modifier.size(20.dp))
-                                                Text("Berdiri", color = MeadowEmerald, style = MaterialTheme.typography.labelLarge)
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = if (isPlaced) MeadowEmerald else SovereignGold, modifier = Modifier.size(20.dp))
+                                                Text(
+                                                    if (isPlaced) "Berdiri" else "Di Tas",
+                                                    color = if (isPlaced) MeadowEmerald else SovereignGold,
+                                                    style = MaterialTheme.typography.labelLarge
+                                                )
                                             }
                                         } else {
                                             Button(
@@ -1060,13 +1065,22 @@ fun BuildPanel(
                                                 colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
                                                 modifier = Modifier.height(48.dp)
                                             ) {
-                                                Text("Bangun")
+                                                Text(if (!save.estateUnlocked) "Terkunci" else "Bangun")
                                             }
                                         }
                                     }
                                     if (!built) {
                                         Spacer(modifier = Modifier.height(8.dp))
                                         ResourceRequirementChips(save, struct.goldCost, struct.resourceCosts)
+                                        if (!save.estateUnlocked) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = "Syarat: Minimal memiliki/membeli Wilayahku pada Level ${GameCatalog.ESTATE_UNLOCK_LEVEL} (${GameCatalog.ESTATE_UNLOCK_GOLD} Emas)",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = CrimsonAlert,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
                                 }
                             }
