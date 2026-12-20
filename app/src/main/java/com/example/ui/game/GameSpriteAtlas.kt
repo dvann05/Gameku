@@ -358,7 +358,7 @@ class GameSpriteAtlas(private val resources: Resources) {
             else -> return null
         }
         val opts = BitmapFactory.Options().apply { inScaled = false }
-        val full = BitmapFactory.decodeResource(res, resId, opts) ?: return null
+        val full = BitmapFactory.decodeResource(resources, resId, opts) ?: return null
         val cols = 6
         val cw = full.width / cols
         val ch = full.height / rows
