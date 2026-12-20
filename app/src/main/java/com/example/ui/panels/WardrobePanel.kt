@@ -1,5 +1,11 @@
 package com.example.ui.panels
 
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.net.Uri
+import android.view.Surface as AndroidSurface
+import android.view.TextureView
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -10,7 +16,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +45,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SportsMartialArts
-import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -52,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -70,6 +74,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.R
 import com.example.data.CharacterTiers
 import com.example.data.PlayerSave
 import com.example.ui.game.GameSpriteAtlas
@@ -80,11 +86,95 @@ import com.example.ui.theme.DeepForestBg
 import com.example.ui.theme.ForestBorder
 import com.example.ui.theme.ForestCardSurface
 import com.example.ui.theme.ForestPanelSurface
-import com.example.ui.theme.LakeTurquoise
 import com.example.ui.theme.MeadowEmerald
 import com.example.ui.theme.MutedSageText
 import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.SovereignGold
+
+@Composable
+fun VideoCharacterPreview(
+    rawResId: Int,
+    modifier: Modifier = Modifier
+) {
+    val playerHolder = remember(rawResId) { arrayOfNulls<MediaPlayer>(1) }
+    val surfaceHolder = remember(rawResId) { arrayOfNulls<AndroidSurface>(1) }
+
+    DisposableEffect(rawResId) {
+        onDispose {
+            runCatching { playerHolder[0]?.stop() }
+            runCatching { playerHolder[0]?.release() }
+            playerHolder[0] = null
+            runCatching { surfaceHolder[0]?.release() }
+            surfaceHolder[0] = null
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                isOpaque = false
+                fun updateCenterCropTransform(viewW: Int, viewH: Int, videoW: Int, videoH: Int) {
+                    if (viewW <= 0 || viewH <= 0 || videoW <= 0 || videoH <= 0) return
+                    val viewAspect = viewW.toFloat() / viewH.toFloat()
+                    val videoAspect = videoW.toFloat() / videoH.toFloat()
+                    val scaleX: Float
+                    val scaleY: Float
+                    if (videoAspect > viewAspect) {
+                        scaleX = videoAspect / viewAspect
+                        scaleY = 1f
+                    } else {
+                        scaleX = 1f
+                        scaleY = viewAspect / videoAspect
+                    }
+                    val matrix = Matrix()
+                    matrix.setScale(scaleX, scaleY, viewW / 2f, viewH / 2f)
+                    setTransform(matrix)
+                }
+
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                        runCatching { playerHolder[0]?.release() }
+                        runCatching { surfaceHolder[0]?.release() }
+                        val s = AndroidSurface(st)
+                        surfaceHolder[0] = s
+                        val mp = MediaPlayer().apply {
+                            setSurface(s)
+                            setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/$rawResId"))
+                            isLooping = true
+                            setVolume(0f, 0f)
+                            setOnVideoSizeChangedListener { _, vw, vh ->
+                                updateCenterCropTransform(this@apply.width, this@apply.height, vw, vh)
+                            }
+                            setOnPreparedListener { player ->
+                                updateCenterCropTransform(this@apply.width, this@apply.height, player.videoWidth, player.videoHeight)
+                                player.start()
+                            }
+                            prepareAsync()
+                        }
+                        playerHolder[0] = mp
+                    }
+
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                        val mp = playerHolder[0] ?: return
+                        updateCenterCropTransform(width, height, mp.videoWidth, mp.videoHeight)
+                    }
+
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        runCatching { playerHolder[0]?.stop() }
+                        runCatching { playerHolder[0]?.release() }
+                        playerHolder[0] = null
+                        runCatching { surfaceHolder[0]?.release() }
+                        surfaceHolder[0] = null
+                        return true
+                    }
+
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                }
+            }
+        }
+    )
+}
 
 @Composable
 fun AnimatedTierCharacterPreview(
@@ -167,13 +257,11 @@ fun CharacterCreationOverlay(
     suggestedName: String,
     onConfirm: (String) -> Unit
 ) {
-    val atlas = rememberGameSpriteAtlas()
     var nameDraft by remember(suggestedName) {
         mutableStateOf(
             if (suggestedName.isBlank() || suggestedName == "Perintis" || suggestedName == "Perintis Lembah") "" else suggestedName
         )
     }
-    var fightMode by remember { mutableStateOf(false) }
     val tier1 = CharacterTiers.byTier(1)
 
     Box(
@@ -206,69 +294,37 @@ fun CharacterCreationOverlay(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // LEFT: Animated Tier 1 Character Preview Stage
+                // LEFT: Cinematic Looping Video Preview of Tier 1 Character
                 Surface(
                     modifier = Modifier
                         .weight(0.46f)
                         .fillMaxHeight(),
                     shape = RoundedCornerShape(18.dp),
                     color = DeepForestBg,
-                    border = BorderStroke(1.8.dp, SovereignGold.copy(alpha = 0.8f))
+                    border = BorderStroke(1.8.dp, SovereignGold.copy(alpha = 0.85f))
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        VideoCharacterPreview(
+                            rawResId = R.raw.preview_char_t1,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(18.dp))
+                        )
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = tier1.accentColor.copy(alpha = 0.22f),
-                            border = BorderStroke(1.dp, tier1.accentColor)
+                            color = Color(0xCC1A120B),
+                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.85f)),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 8.dp)
                         ) {
                             Text(
                                 text = "${tier1.name} (${tier1.levelRangeLabel})",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ParchmentText,
+                                color = Color(0xFFFFF4D2),
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
-                        }
-
-                        AnimatedTierCharacterPreview(
-                            tier = 1,
-                            fightMode = fightMode,
-                            atlas = atlas,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                        )
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = { fightMode = false },
-                                border = BorderStroke(1.2.dp, if (!fightMode) SovereignGold else ForestBorder),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(34.dp)
-                            ) {
-                                Icon(Icons.Filled.DirectionsWalk, contentDescription = null, tint = if (!fightMode) SovereignGold else MutedSageText, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(4.dp))
-                                Text("Jalan", style = MaterialTheme.typography.labelSmall, color = if (!fightMode) SovereignGold else MutedSageText)
-                            }
-                            OutlinedButton(
-                                onClick = { fightMode = true },
-                                border = BorderStroke(1.2.dp, if (fightMode) SovereignGold else ForestBorder),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(34.dp)
-                            ) {
-                                Icon(Icons.Filled.SportsMartialArts, contentDescription = null, tint = if (fightMode) SovereignGold else MutedSageText, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.size(4.dp))
-                                Text("Tarung", style = MaterialTheme.typography.labelSmall, color = if (fightMode) SovereignGold else MutedSageText)
-                            }
                         }
                     }
                 }
@@ -407,31 +463,42 @@ fun WardrobePanel(
                         )
                     }
 
-                    AnimatedTierCharacterPreview(
-                        tier = previewTier,
-                        fightMode = fightMode,
-                        atlas = atlas,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    )
+                    if (previewTier == 1) {
+                        VideoCharacterPreview(
+                            rawResId = R.raw.preview_char_t1,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                    } else {
+                        AnimatedTierCharacterPreview(
+                            tier = previewTier,
+                            fightMode = fightMode,
+                            atlas = atlas,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedButton(
-                            onClick = { fightMode = false },
-                            border = BorderStroke(1.dp, if (!fightMode) SovereignGold else ForestBorder),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp)
-                        ) {
-                            Text("Jalan", style = MaterialTheme.typography.labelSmall, color = if (!fightMode) SovereignGold else MutedSageText)
-                        }
-                        OutlinedButton(
-                            onClick = { fightMode = true },
-                            border = BorderStroke(1.dp, if (fightMode) SovereignGold else ForestBorder),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp)
-                        ) {
-                            Text("Tarung", style = MaterialTheme.typography.labelSmall, color = if (fightMode) SovereignGold else MutedSageText)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(
+                                onClick = { fightMode = false },
+                                border = BorderStroke(1.dp, if (!fightMode) SovereignGold else ForestBorder),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(28.dp)
+                            ) {
+                                Text("Jalan", style = MaterialTheme.typography.labelSmall, color = if (!fightMode) SovereignGold else MutedSageText)
+                            }
+                            OutlinedButton(
+                                onClick = { fightMode = true },
+                                border = BorderStroke(1.dp, if (fightMode) SovereignGold else ForestBorder),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(28.dp)
+                            ) {
+                                Text("Tarung", style = MaterialTheme.typography.labelSmall, color = if (fightMode) SovereignGold else MutedSageText)
+                            }
                         }
                     }
 

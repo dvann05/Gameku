@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -1198,7 +1199,9 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     val swingActive = state.swingTimer > 0f
     val maxSwing = when (state.heroAction) {
         HeroActionKind.SKILL -> 0.44f
-        HeroActionKind.FISH_CATCH -> 0.52f
+        HeroActionKind.FISH_CATCH -> 0.65f
+        HeroActionKind.MINE, HeroActionKind.CHOP, HeroActionKind.FARM_HOE -> 0.44f
+        HeroActionKind.FARM_WATER -> 0.50f
         else -> 0.32f
     }
     val swingProgress = if (swingActive) (1f - (state.swingTimer / maxSwing).coerceIn(0f, 1f)) else 0f
@@ -1207,56 +1210,46 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     val lungeY = if (state.heroAction == HeroActionKind.SWORD) state.facingY * 5f * swingPeak else 0f
 
     val walkIdx = (kotlin.math.abs((state.walkPhase * 1.15f).toInt())) % 4
-    var flipSprite = false
-    val tierFrames = atlas.getTierCharacterFrames(state.save.appearance.equippedTier)
+    val equippedTier = state.save.appearance.equippedTier
+    val tierFrames = atlas.getTierCharacterFrames(equippedTier)
+
+    fun DirectionalSpriteSheet.forFacing(): List<ImageBitmap> = when {
+        facingUp -> up
+        facingDown -> down
+        facingLeft -> left
+        else -> right
+    }
 
     val currentHeroSprite = when {
         state.playerHitFlash > 0.08f -> {
             tierFrames.hurt
         }
         state.fishing.active -> {
-            flipSprite = (state.fishing.castX < state.playerX) || (kotlin.math.abs(state.fishing.castX - state.playerX) < 8f && facingLeft)
-            // While waiting for bite, hero stands calmly holding fishing rod facing the water
-            if (state.fishing.isWaitingForBite) {
-                atlas.heroFishFrames[1]
-            } else {
-                val fishFrame = ((state.worldTime * 4f).toInt() % 2) + 1
-                atlas.heroFishFrames[fishFrame]
+            val fishFrames = atlas.getTierActionSheet(equippedTier, TierActionKind.FISH).forFacing()
+            val castElapsed = state.fishing.totalWaitSec - state.fishing.waitRemainingSec
+            when {
+                castElapsed < 0.35f -> fishFrames[0]
+                state.fishing.isWaitingForBite -> fishFrames[1]
+                else -> {
+                    val fishIdx = if (((state.worldTime * 5.5f).toInt() and 1) == 0) 1 else 2
+                    fishFrames[fishIdx]
+                }
             }
         }
         swingActive -> {
+            val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
             when (state.heroAction) {
                 HeroActionKind.SKILL -> tierFrames.spin
-                HeroActionKind.MINE -> {
-                    flipSprite = facingLeft
-                    val idx = (swingProgress * 4f).toInt().coerceIn(0, 3)
-                    atlas.heroMineFrames[idx]
-                }
-                HeroActionKind.CHOP -> {
-                    flipSprite = facingLeft
-                    val idx = if (swingProgress < 0.42f) 0 else 1
-                    atlas.heroChopFrames[idx]
-                }
-                HeroActionKind.FARM_HOE -> {
-                    flipSprite = facingLeft
-                    val idx = if (swingProgress < 0.42f) 0 else 1
-                    atlas.heroHoeFrames[idx]
-                }
-                HeroActionKind.FARM_WATER -> {
-                    flipSprite = facingLeft
-                    val idx = if (swingProgress < 0.50f) 0 else 1
-                    atlas.heroWaterFrames[idx]
-                }
-                HeroActionKind.FISH_CATCH -> {
-                    flipSprite = facingLeft
-                    atlas.heroFishFrames[3]
-                }
+                HeroActionKind.MINE -> atlas.getTierActionSheet(equippedTier, TierActionKind.MINE).forFacing()[actionIdx]
+                HeroActionKind.CHOP -> atlas.getTierActionSheet(equippedTier, TierActionKind.CHOP).forFacing()[actionIdx]
+                HeroActionKind.FARM_HOE -> atlas.getTierActionSheet(equippedTier, TierActionKind.HOE).forFacing()[actionIdx]
+                HeroActionKind.FARM_WATER -> atlas.getTierActionSheet(equippedTier, TierActionKind.WATER).forFacing()[actionIdx]
+                HeroActionKind.FISH_CATCH -> atlas.getTierActionSheet(equippedTier, TierActionKind.FISH).forFacing()[3]
                 else -> {
-                    val idx = (swingProgress * 4f).toInt().coerceIn(0, 3)
                     when {
-                        facingDown -> tierFrames.attackDown[idx]
-                        facingLeft -> tierFrames.attackLeft[idx]
-                        else -> tierFrames.attackRight[idx]
+                        facingDown -> tierFrames.attackDown[actionIdx]
+                        facingLeft -> tierFrames.attackLeft[actionIdx]
+                        else -> tierFrames.attackRight[actionIdx]
                     }
                 }
             }
@@ -1302,8 +1295,12 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
 
     // Fishing line & bobber cast directly into the water spot in any direction
     if (state.fishing.active) {
-        val rodTipX = cx + if (flipSprite) -32f else 32f
-        val rodTipY = cy - 42f
+        val (rodTipX, rodTipY) = when {
+            facingUp -> (cx + 18f) to (cy - 54f)
+            facingDown -> (cx - 18f) to (cy - 34f)
+            facingLeft -> (cx - 36f) to (cy - 44f)
+            else -> (cx + 36f) to (cy - 44f)
+        }
         val bobY = state.fishing.castY + sin(state.worldTime * (if (state.fishing.isWaitingForBite) 3.2f else 14f)) * (if (state.fishing.isWaitingForBite) 3f else 6f)
         val bobX = state.fishing.castX
         // Water ripple around bobber
@@ -1344,13 +1341,6 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
     }
 
     // True 4-Directional & Context-Action Animated Hero Sprite with natural breathing & stride
-    val isTierSprite = !state.fishing.active && !(swingActive && (
-        state.heroAction == HeroActionKind.MINE ||
-        state.heroAction == HeroActionKind.CHOP ||
-        state.heroAction == HeroActionKind.FARM_HOE ||
-        state.heroAction == HeroActionKind.FARM_WATER ||
-        state.heroAction == HeroActionKind.FISH_CATCH
-    ))
     val idleBreath = if (!state.moving && !swingActive && !state.fishing.active) sin(state.worldTime * 2.8f) else 0f
     val walkBob = if (state.moving && !swingActive) kotlin.math.abs(sin(state.walkPhase * 1.15f)) * 2.0f else 0f
     val heroScaleX = when {
@@ -1363,13 +1353,13 @@ private fun DrawScope.drawPlayerCharacter(state: GameWorldUiState, labelPaint: P
         state.moving -> 1f + sin(state.walkPhase * 2.3f) * 0.014f
         else -> 1f + idleBreath * 0.018f
     }
-    val targetH = if (isTierSprite) 118f else 104f
+    val targetH = 118f
     drawSprite(
         bitmap = currentHeroSprite,
         cx = cx,
         bottomY = cy + 24f - walkBob,
         targetHeight = targetH,
-        flipX = flipSprite,
+        flipX = false,
         hitFlash = state.playerHitFlash > 0f,
         scaleX = heroScaleX,
         scaleY = heroScaleY

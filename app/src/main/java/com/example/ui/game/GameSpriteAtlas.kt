@@ -95,6 +95,53 @@ class GameSpriteAtlas(private val resources: Resources) {
 
     private val houseCache = HashMap<Int, ImageBitmap>(12)
     private val tierCharCache = HashMap<Int, TierCharacterFrames>(5)
+    private val tierActionCache = HashMap<Pair<Int, TierActionKind>, DirectionalSpriteSheet>(25)
+
+    fun getTierActionSheet(tier: Int, action: TierActionKind): DirectionalSpriteSheet {
+        val t = tier.coerceIn(1, 5)
+        val key = t to action
+        tierActionCache[key]?.let { return it }
+        val resId = when (action) {
+            TierActionKind.FISH -> when (t) {
+                1 -> R.drawable.spr_char_t1_fish
+                2 -> R.drawable.spr_char_t2_fish
+                3 -> R.drawable.spr_char_t3_fish
+                4 -> R.drawable.spr_char_t4_fish
+                else -> R.drawable.spr_char_t5_fish
+            }
+            TierActionKind.HOE -> when (t) {
+                1 -> R.drawable.spr_char_t1_hoe
+                2 -> R.drawable.spr_char_t2_hoe
+                3 -> R.drawable.spr_char_t3_hoe
+                4 -> R.drawable.spr_char_t4_hoe
+                else -> R.drawable.spr_char_t5_hoe
+            }
+            TierActionKind.CHOP -> when (t) {
+                1 -> R.drawable.spr_char_t1_chop
+                2 -> R.drawable.spr_char_t2_chop
+                3 -> R.drawable.spr_char_t3_chop
+                4 -> R.drawable.spr_char_t4_chop
+                else -> R.drawable.spr_char_t5_chop
+            }
+            TierActionKind.WATER -> when (t) {
+                1 -> R.drawable.spr_char_t1_water
+                2 -> R.drawable.spr_char_t2_water
+                3 -> R.drawable.spr_char_t3_water
+                4 -> R.drawable.spr_char_t4_water
+                else -> R.drawable.spr_char_t5_water
+            }
+            TierActionKind.MINE -> when (t) {
+                1 -> R.drawable.spr_char_t1_mine
+                2 -> R.drawable.spr_char_t2_mine
+                3 -> R.drawable.spr_char_t3_mine
+                4 -> R.drawable.spr_char_t4_mine
+                else -> R.drawable.spr_char_t5_mine
+            }
+        }
+        val sheet = loadSpriteSheet4x4(resId)
+        tierActionCache[key] = sheet
+        return sheet
+    }
 
     fun getTierCharacterFrames(tier: Int): TierCharacterFrames {
         val t = tier.coerceIn(1, 5)
@@ -503,6 +550,14 @@ class GameSpriteAtlas(private val resources: Resources) {
         directionalMonsterCache[species] = sheet
         return sheet
     }
+}
+
+enum class TierActionKind {
+    FISH,
+    HOE,
+    CHOP,
+    WATER,
+    MINE
 }
 
 data class TierCharacterFrames(

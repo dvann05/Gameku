@@ -70,18 +70,18 @@ object CharacterTiers {
             bonusHp = 0,
             bonusDef = 0,
             accentHex = 0xFF8FB996,
-            description = "Pakaian petualang ringan untuk memulai perjalanan di Lembah Agung."
+            description = "Rompi kulit petualang ringan untuk memulai perjalanan di Lembah Agung."
         ),
         CharacterTierDef(
             tier = 2,
-            name = "Tier 2 • Penjelajah Rimba",
+            name = "Tier 2 • Penjelajah Perak",
             levelRangeLabel = "Lv. 5–10",
             minLevel = 5,
             bonusAtk = 2,
             bonusHp = 15,
             bonusDef = 1,
             accentHex = 0xFF4CC9F0,
-            description = "Zirah kulit tangguh dengan perlindungan ringan untuk berburu di hutan."
+            description = "Zirah besi perak tangguh untuk berburu dan menjelajah lebih jauh."
         ),
         CharacterTierDef(
             tier = 3,
@@ -92,7 +92,7 @@ object CharacterTiers {
             bonusHp = 35,
             bonusDef = 2,
             accentHex = 0xFF9B72FF,
-            description = "Baju baja tempaan fajar yang seimbang antara kecepatan dan pertahanan."
+            description = "Baju baja tempaan fajar berjubah merah yang seimbang antara kecepatan dan pertahanan."
         ),
         CharacterTierDef(
             tier = 4,
@@ -103,7 +103,7 @@ object CharacterTiers {
             bonusHp = 65,
             bonusDef = 4,
             accentHex = 0xFFF2C14E,
-            description = "Zirah kristal Aether pilihan para penakluk monster elit dan bos kuno."
+            description = "Zirah kristal putih-emas berjubah biru Aether pilihan para penakluk monster elit."
         ),
         CharacterTierDef(
             tier = 5,
@@ -114,7 +114,7 @@ object CharacterTiers {
             bonusHp = 100,
             bonusDef = 6,
             accentHex = 0xFFFF5A5F,
-            description = "Armor legendaris berapi abadi, puncak kejayaan sang penguasa Lembah Agung."
+            description = "Armor legendaris hitam-api abadi, puncak kejayaan sang penguasa Lembah Agung."
         )
     )
 

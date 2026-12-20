@@ -1581,11 +1581,16 @@ class GameViewModel(
         if (destroyed) {
             emitSfx(SfxType.COIN, volume = 0.65f, pitchJitter = 0.04f)
         }
+        val dx = node.x - state.playerX
+        val dy = node.y - state.playerY
+        val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
         _uiState.update {
             it.copy(
                 save = updatedSave.withRecomputedPower(),
                 nodes = updatedNodes,
-                swingTimer = 0.32f,
+                facingX = dx / dist,
+                facingY = dy / dist,
+                swingTimer = 0.44f,
                 heroAction = if (node.isTree) HeroActionKind.CHOP else HeroActionKind.MINE,
                 popups = it.popups + newPopups
             )
@@ -1629,12 +1634,17 @@ class GameViewModel(
                 val left = updated.countOf(intendedSeedId)
                 val cropName = GameCatalog.cropBySeedId[intendedSeedId]?.name ?: "Tanaman"
                 emitSfx(SfxType.CHOP, volume = 0.52f, pitchJitter = 0.08f)
+                val dx = px - state.playerX
+                val dy = py - state.playerY
+                val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
                 _uiState.update {
                     it.copy(
                         save = updated,
                         selectedSeedId = intendedSeedId,
                         heldItemId = if (left == 0 && it.heldItemId == intendedSeedId) null else it.heldItemId,
-                        swingTimer = 0.30f,
+                        facingX = dx / dist,
+                        facingY = dy / dist,
+                        swingTimer = 0.44f,
                         heroAction = HeroActionKind.FARM_HOE,
                         popups = it.popups + createPopup("Tanam $cropName", px, py - 26f, 0xFF3CCB7F)
                     )
@@ -1658,10 +1668,15 @@ class GameViewModel(
                     energy = (state.save.energy - 1L).coerceAtLeast(0L)
                 ).addXp(4L).withRecomputedPower()
                 emitSfx(SfxType.WATER, volume = 0.78f)
+                val dx = px - state.playerX
+                val dy = py - state.playerY
+                val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
                 _uiState.update {
                     it.copy(
                         save = updated,
-                        swingTimer = 0.32f,
+                        facingX = dx / dist,
+                        facingY = dy / dist,
+                        swingTimer = 0.50f,
                         heroAction = HeroActionKind.FARM_WATER,
                         popups = it.popups + createPopup("Disiram! 1.75x", px, py - 28f, 0xFF3BB8D8)
                     )
@@ -1681,10 +1696,15 @@ class GameViewModel(
                     .addXp(cropDef.xpReward.toLong())
                     .withRecomputedPower()
                 emitSfx(SfxType.COIN, volume = 0.76f)
+                val dx = px - state.playerX
+                val dy = py - state.playerY
+                val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
                 _uiState.update {
                     it.copy(
                         save = updated,
-                        swingTimer = 0.30f,
+                        facingX = dx / dist,
+                        facingY = dy / dist,
+                        swingTimer = 0.44f,
                         heroAction = HeroActionKind.FARM_HOE,
                         popups = it.popups + createPopup("+$qty ${cropDef.name}", px, py - 30f, cropDef.colorHex)
                     )
@@ -1812,7 +1832,7 @@ class GameViewModel(
                 it.copy(
                     save = updated,
                     fishing = FishingMinigameState(),
-                    swingTimer = 0.52f,
+                    swingTimer = 0.65f,
                     heroAction = HeroActionKind.FISH_CATCH,
                     popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", f.castX, f.castY - 35f, fishDef?.accentHex ?: 0xFF3BB8D8)
                 )
