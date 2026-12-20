@@ -754,7 +754,7 @@ fun GameScreen(
             }
 
             if (!state.fishing.active && activeRaid != null && state.activePanel == ActivePanel.NONE) {
-                val canSurrenderRaid = myParty == null || myParty.leaderUid == state.save.userId
+                val canSurrenderRaid = myParty == null || myParty.leaderId == state.save.userId
                 RaidBossHudBar(
                     raid = activeRaid,
                     telegraphProgress = state.bossTelegraphProgress,

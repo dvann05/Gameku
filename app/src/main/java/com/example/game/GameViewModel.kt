@@ -3317,7 +3317,7 @@ class GameViewModel(
     fun surrenderBossRaid() {
         val activeRaid = currentActiveRaid() ?: return
         val party = currentParty()
-        if (party != null && party.leaderUid != currentUserId) {
+        if (party != null && party.leaderId != currentUserId) {
             showBanner("Hanya Pemimpin Party yang bisa menekan Menyerah!")
             return
         }
