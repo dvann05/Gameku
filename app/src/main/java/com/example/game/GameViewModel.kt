@@ -16,6 +16,7 @@ import com.example.data.NpcDef
 import com.example.data.PartyGroup
 import com.example.data.PartyMemberInfo
 import com.example.data.PlacedPasturePen
+import com.example.data.PlacedStructure
 import com.example.data.PlayerSave
 import com.example.data.RaidBossDef
 import com.example.data.RealmProfile
