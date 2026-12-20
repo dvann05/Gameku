@@ -962,6 +962,16 @@ class GameRepository(
             (entry as? Map<*, *>)?.let { PlacedStructure.fromMap(it) }
         }?.filter { it.structureId.isNotBlank() && it.x > 0f && it.y > 0f } ?: emptyList()
 
+        // Auto-migrate legacy built structures (built before v1.27.1) into inventory so they appear in Tas!
+        val migratedInv = rawInv.toMutableMap()
+        for (sid in rawStructures) {
+            val isPlaced = parsedPlacedStructures.any { it.structureId == sid }
+            val itemId = GameCatalog.structureItemId(sid)
+            if (!isPlaced && (migratedInv[itemId] ?: 0L) <= 0L) {
+                migratedInv[itemId] = 1L
+            }
+        }
+
         val rawEstateUnlocked = data["estateUnlocked"] as? Boolean ?: false
 
         val parsedPens = (data["pasturePens"] as? List<*>)?.mapNotNull { entry ->
@@ -1014,7 +1024,7 @@ class GameRepository(
             pickaxeLevel = (data["pickaxeLevel"] as? Number)?.toLong() ?: 1L,
             rodLevel = (data["rodLevel"] as? Number)?.toLong() ?: 1L,
             swordLevel = (data["swordLevel"] as? Number)?.toLong() ?: 1L,
-            inventory = rawInv,
+            inventory = migratedInv,
             structures = rawStructures,
             placedStructures = parsedPlacedStructures,
             estateUnlocked = rawEstateUnlocked,
