@@ -140,11 +140,67 @@ data class ResourceNode(
     val isDepleted: Boolean
         get() = hp <= 0
 
+    /**
+     * Deterministic 0..11 biome tree variant synchronized across WorldCanvas sprite,
+     * tree display label, and chopping drop item. Returns -1 for non-tree nodes.
+     */
+    val treeVariantIndex: Int
+        get() = when (kind) {
+            ResourceNodeKind.PINE_TREE -> {
+                if (x >= 7500f && y < 1800f) 6 else 2
+            }
+            ResourceNodeKind.OAK_TREE -> when {
+                y >= 4200f -> 8
+                x < 3400f && y in 1600f..4400f -> 3
+                x >= 3400f && y < 3800f -> 4
+                else -> if (((x + y).toInt() % 3) == 0) 1 else 0
+            }
+            ResourceNodeKind.IRONWOOD_TREE -> when {
+                x >= 6000f && y in 2800f..4800f -> 11
+                x >= 7200f && y < 2200f -> 7
+                x in 3600f..7400f && y >= 4200f -> 10
+                x < 3600f && y >= 2400f -> 9
+                else -> 5
+            }
+            else -> -1
+        }
+
+    val treeDropItemId: String
+        get() = when (treeVariantIndex) {
+            0 -> "wood_oak"
+            1 -> "wood_apple"
+            2 -> "wood"
+            3 -> "wood_sakura"
+            4 -> "wood_maple"
+            5 -> "hardwood"
+            6 -> "wood_snow"
+            7 -> "wood_ice"
+            8 -> "wood_palm"
+            9 -> "wood_dead"
+            10 -> "wood_mushroom"
+            11 -> "wood_ember"
+            else -> "wood"
+        }
+
     val label: String
         get() = when (kind) {
-            ResourceNodeKind.PINE_TREE -> "Pohon Pinus"
-            ResourceNodeKind.OAK_TREE -> "Pohon Ek"
-            ResourceNodeKind.IRONWOOD_TREE -> "Pohon Jati Langka"
+            ResourceNodeKind.PINE_TREE,
+            ResourceNodeKind.OAK_TREE,
+            ResourceNodeKind.IRONWOOD_TREE -> when (treeVariantIndex) {
+                0 -> "Pohon Ek"
+                1 -> "Pohon Apel"
+                2 -> "Pohon Pinus"
+                3 -> "Pohon Sakura"
+                4 -> "Pohon Maple"
+                5 -> "Pohon Lumut Rawa"
+                6 -> "Pohon Pinus Salju"
+                7 -> "Pohon Kristal Es"
+                8 -> "Pohon Palem"
+                9 -> "Pohon Kering"
+                10 -> "Jamur Raksasa Ungu"
+                11 -> "Pohon Bara Vulkanik"
+                else -> "Pohon Rimba"
+            }
             ResourceNodeKind.STONE_ROCK -> "Batu Granit"
             ResourceNodeKind.IRON_VEIN -> "Urat Bijih Besi"
             ResourceNodeKind.GOLD_VEIN -> "Urat Bijih Emas"

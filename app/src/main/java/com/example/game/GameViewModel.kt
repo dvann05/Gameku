@@ -637,6 +637,17 @@ class GameViewModel(
                         WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
                     }
                 }
+                "d_rare_trees_chopped", "w_rare_trees_chopped" -> {
+                    val nearestRare = state.nodes
+                        .filter { it.isTree && !it.isDepleted && it.treeVariantIndex in setOf(3, 4, 5, 6, 7, 8, 9, 10, 11) }
+                        .minByOrNull { WorldLayout.distance(px, py, it.x, it.y) }
+                    if (nearestRare != null) {
+                        WaypointTarget("Misi: ${quest.title}", nearestRare.x, nearestRare.y, 0xFFE88FB0)
+                    } else {
+                        val lm = landmarkOf("forest")
+                        WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
+                    }
+                }
                 "d_ores_mined", "w_ores_mined" -> {
                     val nearestOre = state.nodes
                         .filter { !it.isTree && !it.isDepleted }
@@ -1851,9 +1862,9 @@ class GameViewModel(
             val hasForge = updatedSave.structures.contains("forge")
             val bonusYield = (toolPower - 1) + if (!node.isTree && hasForge) 1 else 0
             val drop: Pair<String, Int> = when (node.kind) {
-                ResourceNodeKind.PINE_TREE -> "wood" to (3 + bonusYield)
-                ResourceNodeKind.OAK_TREE -> "wood" to (4 + bonusYield)
-                ResourceNodeKind.IRONWOOD_TREE -> "hardwood" to (3 + (bonusYield / 2))
+                ResourceNodeKind.PINE_TREE -> node.treeDropItemId to (3 + bonusYield)
+                ResourceNodeKind.OAK_TREE -> node.treeDropItemId to (4 + bonusYield)
+                ResourceNodeKind.IRONWOOD_TREE -> node.treeDropItemId to (3 + (bonusYield / 2))
                 ResourceNodeKind.STONE_ROCK -> "stone" to (3 + bonusYield)
                 ResourceNodeKind.IRON_VEIN -> "iron_ore" to (3 + (bonusYield / 2))
                 ResourceNodeKind.GOLD_VEIN -> "gold_ore" to (3 + (bonusYield / 2))
@@ -1861,14 +1872,18 @@ class GameViewModel(
             }
             val itemName = GameCatalog.itemById[drop.first]?.name ?: drop.first
             val statKey = if (node.isTree) "trees_chopped" else "ores_mined"
-            val xpGain = when (node.kind) {
-                ResourceNodeKind.CRYSTAL_VEIN -> 26L
-                ResourceNodeKind.GOLD_VEIN, ResourceNodeKind.IRONWOOD_TREE -> 18L
+            val isRareTree = node.treeVariantIndex in setOf(3, 4, 5, 6, 7, 8, 9, 10, 11)
+            val xpGain = when {
+                node.kind == ResourceNodeKind.CRYSTAL_VEIN -> 26L
+                node.treeVariantIndex in setOf(7, 10, 11) -> 24L
+                node.kind == ResourceNodeKind.GOLD_VEIN || node.kind == ResourceNodeKind.IRONWOOD_TREE -> 18L
+                node.treeVariantIndex in setOf(3, 4, 6, 8) -> 14L
                 else -> 10L
             }
             updatedSave = updatedSave
                 .addItem(drop.first, drop.second)
                 .incrementQuest(statKey, 1)
+                .let { if (isRareTree) it.incrementQuest("rare_trees_chopped", 1) else it }
                 .addXp(xpGain)
             val color = GameCatalog.itemById[drop.first]?.accentHex ?: 0xFFF2C14E
             newPopups += createPopup("+${drop.second} $itemName", node.x, node.y - 36f, color)

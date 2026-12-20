@@ -159,13 +159,23 @@ object GameCatalog {
         GameItemDef("farm_plot_item", "Tanah Pertanian", ItemCategory.ESTATE, 100, 250, 0, 5, 0xFF8D6E48, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 petak tanah pertanian!"),
         GameItemDef("pasture_pen_item", "Kandang Peternakan", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 kandang luas (muat 10 ayam/ternak)!"),
 
-        // Resources (Chopping & Mining)
-        GameItemDef("wood", "Kayu Pinus", ItemCategory.RESOURCE, 6, null, 0, 1, 0xFFB07846, "Bahan utama membangun rumah & kandang."),
-        GameItemDef("hardwood", "Kayu Jati", ItemCategory.RESOURCE, 18, null, 0, 3, 0xFF7D4B28, "Kayu langka untuk vila dan benteng."),
-        GameItemDef("stone", "Batu Granit", ItemCategory.RESOURCE, 8, null, 0, 1, 0xFF8E9AA3, "Pondasi kuat untuk rumah batu."),
-        GameItemDef("iron_ore", "Bijih Besi", ItemCategory.RESOURCE, 22, null, 0, 4, 0xFF7FA6C9, "Untuk upgrade alat & bangunan kokoh."),
-        GameItemDef("gold_ore", "Bijih Emas", ItemCategory.RESOURCE, 48, null, 0, 8, 0xFFF2C14E, "Logam mulia dari tebing tambang."),
-        GameItemDef("crystal", "Kristal Aether", ItemCategory.RESOURCE, 95, null, 0, 16, 0xFFA77BFF, "Permata magis untuk Istana Agung."),
+        // Resources (Chopping 12 Biome Trees & Mining)
+        GameItemDef("wood", "Kayu Pinus", ItemCategory.RESOURCE, 6, null, 0, 1, 0xFFB07846, "Bahan utama membangun rumah, kandang, upgrade alat, & olah Kayu Lumut."),
+        GameItemDef("wood_oak", "Kayu Ek", ItemCategory.RESOURCE, 8, null, 0, 1, 0xFF9C6B3B, "Kayu kuat dari Pohon Ek. Dapat diolah menjadi Kayu Lumut Rawa & bahan bangunan."),
+        GameItemDef("wood_apple", "Kayu Apel", ItemCategory.RESOURCE, 12, null, 0, 2, 0xFFC85A3A, "Kayu harum berbuah apel. Dapat diolah di Dapur menjadi Apel Merah segar!"),
+        GameItemDef("wood_sakura", "Kayu Sakura", ItemCategory.RESOURCE, 16, null, 0, 3, 0xFFE88FB0, "Kayu berbunga merah muda. Bahan utama meracik Eliksir Pahlawan."),
+        GameItemDef("wood_maple", "Kayu Maple", ItemCategory.RESOURCE, 15, null, 0, 3, 0xFFD96B27, "Kayu musim gugur harum manis. Bahan memasak Jamuan Raja."),
+        GameItemDef("hardwood", "Kayu Lumut Rawa", ItemCategory.RESOURCE, 18, null, 0, 3, 0xFF6B7F46, "Kayu kuat berlumut untuk rumah tingkat tinggi, menara, & upgrade alat."),
+        GameItemDef("wood_snow", "Kayu Pinus Salju", ItemCategory.RESOURCE, 20, null, 0, 4, 0xFF9CC2D9, "Kayu beku dataran tinggi. Dapat diolah cepat menjadi 2x Kayu Lumut Rawa."),
+        GameItemDef("wood_ice", "Kayu Kristal Es", ItemCategory.RESOURCE, 34, null, 0, 6, 0xFF5EC2F0, "Kayu sebening es abadi. Dapat dimurnikan menjadi Kristal Aether!"),
+        GameItemDef("wood_palm", "Kayu Palem", ItemCategory.RESOURCE, 14, null, 0, 2, 0xFFC49A5A, "Kayu tropis pesisir selatan. Bahan meracik Smoothie Tropis Emas."),
+        GameItemDef("wood_dead", "Kayu Kering", ItemCategory.RESOURCE, 10, null, 0, 2, 0xFF8C735B, "Ranting kering gurun & reruntuhan. Bahan bakar peleburan Bijih Emas."),
+        GameItemDef("wood_mushroom", "Jamur Raksasa Ungu", ItemCategory.RESOURCE, 26, null, 0, 5, 0xFF9B59B6, "Jamur raksasa bercahaya. Bahan utama memasak 2x Semur Jamur Rimba (+25% DEF)."),
+        GameItemDef("wood_ember", "Kayu Bara Vulkanik", ItemCategory.RESOURCE, 42, null, 0, 8, 0xFFE85D2A, "Kayu membara dari kawah vulkanik. Dimurnikan menjadi 2x Kristal Aether!"),
+        GameItemDef("stone", "Batu Granit", ItemCategory.RESOURCE, 8, null, 0, 1, 0xFF8E9AA3, "Pondasi kuat untuk rumah batu & upgrade alat."),
+        GameItemDef("iron_ore", "Bijih Besi", ItemCategory.RESOURCE, 22, null, 0, 4, 0xFF7FA6C9, "Untuk upgrade alat, rumah, & peleburan Bijih Emas."),
+        GameItemDef("gold_ore", "Bijih Emas", ItemCategory.RESOURCE, 48, null, 0, 8, 0xFFF2C14E, "Logam mulia dari tebing tambang untuk Istana & pemurnian Kristal."),
+        GameItemDef("crystal", "Kristal Aether", ItemCategory.RESOURCE, 95, null, 0, 16, 0xFFA77BFF, "Permata magis untuk Istana Agung & Eliksir Buah Bintang."),
 
         // Seeds (32 Unlimited Varieties — Gandum 1 mnt tercepat, x2.5 per tingkat kualitas!)
         GameItemDef("wheat_seed", "Benih Gandum", ItemCategory.SEED, 4, 10, 0, 0, 0xFFE5C463, "Stok ∞ • Biasa • Tumbuh 1 mnt."),
@@ -457,7 +467,29 @@ object GameCatalog {
         CraftRecipe("craft_tropical_smoothie", "tropical_smoothie", 1, mapOf("mango" to 1, "pineapple" to 1, "coconut" to 1), 65, cookSeconds = 300),
         CraftRecipe("craft_grape_wine", "grape_wine", 1, mapOf("grape" to 2, "cherry" to 1), 70, cookSeconds = 330),
         CraftRecipe("craft_starfruit_elixir", "starfruit_elixir", 1, mapOf("starfruit" to 1, "blueberry" to 1, "crystal" to 1), 120, cookSeconds = 480),
-        CraftRecipe("craft_hardwood", "hardwood", 1, mapOf("wood" to 5), 10, cookSeconds = 120)
+        CraftRecipe("craft_hardwood", "hardwood", 1, mapOf("wood" to 5), 10, cookSeconds = 120),
+        // Pengolahan 12 Kayu Bioma & Material Agar Semua Item Berfungsi!
+        CraftRecipe("craft_oak_hardwood", "hardwood", 1, mapOf("wood_oak" to 3), 14, cookSeconds = 90),
+        CraftRecipe("craft_apple_harvest", "apple", 2, mapOf("wood_apple" to 2), 16, cookSeconds = 60),
+        CraftRecipe("craft_sakura_elixir", "hero_elixir", 1, mapOf("wood_sakura" to 2, "milk" to 1), 42, cookSeconds = 180),
+        CraftRecipe("craft_maple_feast", "royal_feast", 1, mapOf("wood_maple" to 2, "pumpkin" to 1), 38, cookSeconds = 180),
+        CraftRecipe("craft_snow_hardwood", "hardwood", 2, mapOf("wood_snow" to 2), 22, cookSeconds = 90),
+        CraftRecipe("craft_ice_crystal", "crystal", 1, mapOf("wood_ice" to 2), 45, cookSeconds = 150),
+        CraftRecipe("craft_palm_smoothie", "tropical_smoothie", 1, mapOf("wood_palm" to 2, "coconut" to 1), 58, cookSeconds = 210),
+        CraftRecipe("craft_deadwood_smelt", "gold_ore", 1, mapOf("wood_dead" to 2, "iron_ore" to 1), 28, cookSeconds = 120),
+        CraftRecipe("craft_giant_mushroom_stew", "mushroom_stew", 2, mapOf("wood_mushroom" to 2, "garlic" to 1), 54, cookSeconds = 180),
+        CraftRecipe("craft_ember_crystal", "crystal", 2, mapOf("wood_ember" to 2, "gold_ore" to 1), 65, cookSeconds = 180),
+        // Pengolahan Ternak, Ikan & Loot Monster Langka
+        CraftRecipe("craft_wool_potion", "health_potion", 2, mapOf("wool" to 2, "slime_gel" to 1), 24, cookSeconds = 90),
+        CraftRecipe("craft_horn_elixir", "hero_elixir", 2, mapOf("golden_horn" to 1, "milk" to 1), 60, cookSeconds = 210),
+        CraftRecipe("craft_koi_feast", "royal_feast", 1, mapOf("golden_koi" to 1, "wheat" to 2), 40, cookSeconds = 150),
+        CraftRecipe("craft_eel_elixir", "hero_elixir", 1, mapOf("spark_eel" to 1, "lemon" to 1), 50, cookSeconds = 180),
+        CraftRecipe("craft_aether_carp_elixir", "starfruit_elixir", 1, mapOf("aether_carp" to 1, "crystal" to 1), 110, cookSeconds = 360),
+        CraftRecipe("craft_treant_hardwood", "hardwood", 3, mapOf("loot_treant_heartwood" to 1), 32, cookSeconds = 90),
+        CraftRecipe("craft_frost_crystal", "crystal", 2, mapOf("loot_frost_crystal" to 1), 48, cookSeconds = 120),
+        CraftRecipe("craft_golem_heart_core", "golem_core", 2, mapOf("loot_golem_heart" to 1), 44, cookSeconds = 120),
+        CraftRecipe("craft_wyvern_scale_forge", "dragon_scale", 2, mapOf("loot_wyvern_scale" to 1), 56, cookSeconds = 150),
+        CraftRecipe("craft_ember_relic", "boss_relic", 1, mapOf("loot_ember_heart" to 1, "wood_ember" to 2), 95, cookSeconds = 240)
     )
 
     val weaponEffectById: Map<String, WeaponEffectDef> = mapOf(
@@ -506,24 +538,26 @@ object GameCatalog {
     )
 
     val quests: List<QuestDef> = listOf(
-        // === MISI HARIAN (14 Misi — Reset Setiap Hari) ===
-        QuestDef("qd_chop_1", "Sumpah Penebang Fajar", "Tebang 5 pohon di wilayah hutan & pinggiran desa.", "d_trees_chopped", 5, 95, 50, 40, "wheat_seed" to 4, QuestPeriod.DAILY),
+        // === MISI HARIAN (15 Misi — Reset Setiap Hari) ===
+        QuestDef("qd_chop_1", "Sumpah Penebang Fajar", "Tebang 5 pohon (Pinus, Ek, Apel, dll.) di hutan & pinggiran desa.", "d_trees_chopped", 5, 105, 55, 45, "wood_oak" to 5, QuestPeriod.DAILY),
+        QuestDef("qd_chop_rare_1", "Pemburu Kayu Bioma", "Tebang 4 pohon bioma langka (Sakura, Maple, Salju, Es, Palem, Jamur, Bara).", "d_rare_trees_chopped", 4, 195, 110, 95, "wood_sakura" to 3, QuestPeriod.DAILY),
         QuestDef("qd_mine_1", "Gema Beliung Pertama", "Tambang 5 batu atau urat mineral hari ini.", "d_ores_mined", 5, 115, 60, 50, "wood" to 8, QuestPeriod.DAILY),
         QuestDef("qd_hunt_1", "Jejak Darah Rimba", "Kalahkan 5 monster pengganggu di perbatasan.", "d_monsters_slain", 5, 180, 100, 90, "health_potion" to 3, QuestPeriod.DAILY),
         QuestDef("qd_farm_1", "Tunas Harapan Lembah", "Panen 3 hasil pertanian di Lahan Barat.", "d_crops_harvested", 3, 125, 65, 55, "carrot_seed" to 3, QuestPeriod.DAILY),
         QuestDef("qd_animal_1", "Kasih Penggembala Padang", "Kumpulkan 3 hasil ternak di Padang Peternakan.", "d_animals_collected", 3, 130, 70, 60, "bread" to 3, QuestPeriod.DAILY),
         QuestDef("qd_fish_1", "Kail Sunyi Danau Kristal", "Tangkap 3 ikan segar dari Dermaga Danau.", "d_fish_caught", 3, 150, 80, 70, "pumpkin_seed" to 2, QuestPeriod.DAILY),
-        QuestDef("qd_cook_1", "Aroma Dapur Istana", "Selesaikan memasak 2 hidangan di Dapur Kerajaan.", "d_dishes_cooked", 2, 160, 90, 75, "milk" to 2, QuestPeriod.DAILY),
+        QuestDef("qd_cook_1", "Aroma Dapur & Olah Kayu", "Selesaikan memasak atau mengolah 2 resep di Dapur Kerajaan.", "d_dishes_cooked", 2, 175, 95, 80, "wood_maple" to 3, QuestPeriod.DAILY),
         QuestDef("qd_social_1", "Sapaan Hangat Alun-Alun", "Berbincang atau beri hadiah ke warga desa 3 kali.", "d_npc_chats", 3, 105, 55, 50, "bread" to 2, QuestPeriod.DAILY),
         QuestDef("qd_trade_1", "Langkah Pedagang Fajar", "Lakukan 1 transaksi di Pasar Trade Pemain.", "d_trades_done", 1, 190, 105, 100, "gold_ore" to 2, QuestPeriod.DAILY),
         QuestDef("qd_hunt_2", "Tebasan Penjaga Perbatasan", "Tumbangkan 12 monster buas dalam sehari.", "d_monsters_slain", 12, 340, 190, 160, "health_potion" to 5, QuestPeriod.DAILY),
-        QuestDef("qd_chop_2", "Penjaga Hutan Pinus", "Tebang 12 pohon di seluruh penjuru Lembah Agung.", "d_trees_chopped", 12, 220, 120, 110, "hardwood" to 4, QuestPeriod.DAILY),
+        QuestDef("qd_chop_2", "Penjaga 12 Rimba Lembah", "Tebang 12 pohon di seluruh bioma Lembah Agung.", "d_trees_chopped", 12, 240, 130, 115, "wood_snow" to 4, QuestPeriod.DAILY),
         QuestDef("qd_mine_2", "Pemecah Batu Tebing", "Tambang 12 mineral berharga hari ini.", "d_ores_mined", 12, 250, 140, 125, "iron_ore" to 5, QuestPeriod.DAILY),
         QuestDef("qd_farm_2", "Panen Emas Tengah Hari", "Panen 8 tanaman segar dari ladangmu.", "d_crops_harvested", 8, 240, 135, 115, "strawberry_seed" to 3, QuestPeriod.DAILY),
         QuestDef("qd_fish_2", "Pemburu Kilat Danau", "Tangkap 6 ekor ikan dari Danau Lembah.", "d_fish_caught", 6, 260, 145, 130, "hero_elixir" to 1, QuestPeriod.DAILY),
 
-        // === MISI MINGGUAN (14 Misi — Reset Setiap Pekan / Pencapaian Besar) ===
-        QuestDef("qw_chop_1", "Legenda Penebang Rimba", "Tebang total 40 pohon sepanjang pekan ini.", "w_trees_chopped", 40, 620, 340, 280, "hardwood" to 12, QuestPeriod.WEEKLY),
+        // === MISI MINGGUAN (15 Misi — Reset Setiap Pekan / Pencapaian Besar) ===
+        QuestDef("qw_chop_1", "Legenda Penebang Rimba", "Tebang total 40 pohon dari berbagai bioma sepanjang pekan ini.", "w_trees_chopped", 40, 650, 360, 300, "hardwood" to 12, QuestPeriod.WEEKLY),
+        QuestDef("qw_chop_rare_1", "Kolektor Kayu Langka", "Tebang 18 pohon bioma langka (Sakura, Es, Jamur Raksasa, Bara Vulkanik).", "w_rare_trees_chopped", 18, 920, 520, 440, "wood_ember" to 6, QuestPeriod.WEEKLY),
         QuestDef("qw_mine_1", "Penguasa Tambang Aether", "Tambang total 40 batu & bijih pekan ini.", "w_ores_mined", 40, 740, 410, 340, "crystal" to 5, QuestPeriod.WEEKLY),
         QuestDef("qw_hunt_1", "Pembantai Pasukan Kegelapan", "Kalahkan 35 monster di seluruh zona buruan.", "w_monsters_slain", 35, 880, 520, 420, "hero_elixir" to 3, QuestPeriod.WEEKLY),
         QuestDef("qw_raid_1", "Sumpah Penakluk Bos Raid", "Ikut kalahkan & klaim 1 Bos Raid Kawah Naga.", "w_bosses_raided", 1, 950, 600, 550, "crystal" to 6, QuestPeriod.WEEKLY),
@@ -531,7 +565,7 @@ object GameCatalog {
         QuestDef("qw_farm_1", "Tuan Tanah Panen Raya", "Panen 25 hasil pertanian pekan ini.", "w_crops_harvested", 25, 680, 380, 310, "starfruit_seed" to 2, QuestPeriod.WEEKLY),
         QuestDef("qw_animal_1", "Juragan Padang Ternak", "Kumpulkan 18 hasil ternak pekan ini.", "w_animals_collected", 18, 640, 350, 290, "royal_feast" to 2, QuestPeriod.WEEKLY),
         QuestDef("qw_fish_1", "Master Nelayan Nusantara", "Tangkap 20 ekor ikan pekan ini.", "w_fish_caught", 20, 720, 400, 330, "aether_carp" to 2, QuestPeriod.WEEKLY),
-        QuestDef("qw_cook_1", "Koki Agung Kerajaan", "Masak 10 hidangan lezat di Dapur Kerajaan.", "w_dishes_cooked", 10, 780, 440, 360, "starfruit_elixir" to 1, QuestPeriod.WEEKLY),
+        QuestDef("qw_cook_1", "Koki & Perajin Agung", "Selesaikan 10 resep masakan atau olahan kayu/loot di Dapur.", "w_dishes_cooked", 10, 820, 460, 380, "wood_ice" to 6, QuestPeriod.WEEKLY),
         QuestDef("qw_trade_1", "Saudagar Lintas Kerajaan", "Selesaikan 5 transaksi di Pasar Trade Pemain.", "w_trades_done", 5, 820, 460, 380, "gold_ore" to 8, QuestPeriod.WEEKLY),
         QuestDef("qw_social_1", "Sahabat Sejati Lembah", "Sapa atau beri hadiah warga desa 15 kali.", "w_npc_chats", 15, 540, 300, 260, "strawberry_cake" to 2, QuestPeriod.WEEKLY),
         QuestDef("qw_house_2", "Arsitek Pondok & Vila", "Tingkatkan rumahmu minimal ke Level 2.", "house_level", 2, 320, 180, 200, "iron_ore" to 6, QuestPeriod.WEEKLY),

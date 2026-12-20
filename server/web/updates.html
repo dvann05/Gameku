@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apa yang Baru? — Artikel Update Terbaru Lembah Agung</title>
+  <meta name="description" content="Kumpulan artikel pembaruan, patch notes, fitur baru, kostum Tier 1–5, Wilayahku Lv.12, Boss Raid, dan server multiplayer Lembah Agung.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://lembahagung.my.id/updates">
+  <meta property="og:title" content="Apa yang Baru? — Update Terbaru Lembah Agung">
+  <meta property="og:description" content="Baca semua catatan pembaruan dan artikel fitur baru game RPG Android Lembah Agung.">
+  <meta property="og:image" content="https://lembahagung.my.id/assets/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lembahagung.my.id/updates">
+  <meta name="theme-color" content="#11241B">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    "name": "Apa yang Baru? — Berita & Update Lembah Agung",
+    "url": "https://lembahagung.my.id/updates",
+    "description": "Kumpulan artikel pembaruan dan patch notes resmi game RPG Android Lembah Agung.",
+    "inLanguage": "id"
+  }
+  </script>
+  <style>
+
+    :root {
+      --canopy: #11241B;
+      --canopy-mid: #1B3729;
+      --parchment: #F7EEDB;
+      --parchment-bright: #FFFBF2;
+      --parchment-shade: #EDE0C2;
+      --gold: #D49B35;
+      --gold-bright: #E8B857;
+      --gold-deep: #966412;
+      --oak: #C7A267;
+      --ink: #2C1D11;
+      --ink-muted: #5F4733;
+      --cream-text: #F6EEDB;
+      --cream-muted: rgba(246, 238, 219, 0.78);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--parchment);
+      color: var(--ink);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3 { font-family: "Cinzel", Georgia, serif; font-weight: 700; letter-spacing: -0.01em; }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 0 22px; }
+    .site-header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(17, 36, 27, 0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(212, 155, 53, 0.35); color: var(--cream-text);
+    }
+    .nav-bar { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 14px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 1.1rem; }
+    .brand img { width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--gold); }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 0.9rem; font-weight: 600; }
+    .nav-links a { color: var(--cream-muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--gold-bright); }
+    .nav-cta {
+      display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 10px;
+      background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1408 !important;
+      font-weight: 800; font-size: 0.86rem; border: 1px solid #F2CE7A;
+    }
+    .site-footer {
+      background: var(--canopy); color: var(--cream-muted); padding: 32px 0;
+      border-top: 2px solid var(--gold); font-size: 0.9rem; margin-top: 48px;
+    }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-weight: 600; }
+    .footer-links a:hover { color: var(--gold-bright); }
+    @media (max-width: 740px) { .nav-links a:not(.nav-cta) { display: none; } }
+
+    .container { max-width: 1040px; }
+    .hero {
+      background: radial-gradient(ellipse 70% 60% at 80% 30%, rgba(212, 155, 53, 0.18), transparent 65%), linear-gradient(180deg, #0D1D15 0%, var(--canopy) 100%);
+      color: var(--cream-text); padding: 50px 0 46px; border-bottom: 3px solid var(--gold);
+    }
+    .hero h1 { font-size: clamp(1.9rem, 3.8vw, 2.75rem); color: #FFF9EB; margin-bottom: 10px; }
+    .hero p { color: var(--cream-muted); max-width: 62ch; font-size: 1rem; margin-bottom: 22px; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .filter-btn {
+      font-family: inherit; padding: 9px 16px; border-radius: 999px;
+      border: 1px solid rgba(212, 155, 53, 0.45); background: rgba(255, 251, 242, 0.06);
+      color: var(--cream-text); font-weight: 700; font-size: 0.86rem; cursor: pointer;
+    }
+    .filter-btn:hover { border-color: var(--gold-bright); }
+    .filter-btn[aria-pressed="true"] {
+      background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+      color: #1F1306; border-color: #F7DA94;
+    }
+    .articles-wrap { padding: 44px 0 40px; }
+    .articles-list { display: grid; gap: 22px; }
+    .article-card {
+      background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 18px;
+      overflow: hidden; display: grid; grid-template-columns: 220px minmax(0, 1fr);
+      box-shadow: 0 8px 22px rgba(44, 29, 17, 0.06);
+    }
+    .article-card.featured { border: 2px solid var(--gold); box-shadow: 0 12px 30px rgba(150, 100, 18, 0.14); }
+    .article-thumb {
+      background: radial-gradient(circle at center, rgba(212, 155, 53, 0.18), rgba(17, 36, 27, 0.92));
+      padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; border-right: 1px solid rgba(199, 162, 103, 0.5);
+    }
+    .article-thumb img { max-height: 118px; max-width: 140px; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.32)); }
+    .ver-pill {
+      display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 0.78rem;
+      font-weight: 800; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306;
+    }
+    .article-body { padding: 24px 28px; }
+    .article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.82rem; color: var(--ink-muted); font-weight: 600; margin-bottom: 8px; }
+    .tag { padding: 2px 9px; border-radius: 999px; background: var(--parchment-shade); color: var(--gold-deep); font-weight: 800; font-size: 0.75rem; }
+    .article-body h2 { font-size: 1.28rem; color: var(--canopy); line-height: 1.28; margin-bottom: 10px; }
+    .article-body h2 a:hover { color: var(--gold-deep); text-decoration: underline; }
+    .article-lead { font-size: 0.95rem; color: var(--ink-muted); margin-bottom: 14px; }
+    .article-points { padding-left: 19px; display: grid; gap: 7px; font-size: 0.91rem; color: var(--ink); }
+    .article-points strong { color: var(--canopy); }
+    .article-footer {
+      margin-top: 16px; padding-top: 12px; border-top: 1px dashed rgba(199, 162, 103, 0.65);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .read-link { font-weight: 800; font-size: 0.9rem; color: var(--gold-deep); }
+    .read-link:hover { text-decoration: underline; }
+    .dl-mini {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 9px;
+      background: var(--canopy); color: var(--gold-bright); font-weight: 700; font-size: 0.84rem;
+    }
+    @media (max-width: 740px) {
+      .article-card { grid-template-columns: 1fr; }
+      .article-thumb { border-right: none; border-bottom: 1px solid rgba(199, 162, 103, 0.5); flex-direction: row; justify-content: flex-start; padding: 18px 20px; }
+      .article-thumb img { max-height: 76px; }
+      .article-body { padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="/" class="brand">
+        <img src="/assets/icon.png" alt="Logo Lembah Agung">
+        <span>Lembah Agung</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/">Beranda</a>
+        <a href="/updates" class="active">Apa yang Baru?</a>
+        <a href="/status">Status Server</a>
+        <a href="/privacy">Privasi</a>
+        <a href="/download/LembahAgung-v1.26.1.apk" download class="nav-cta">Unduh v1.26.1</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Apa yang Baru di Lembah Agung?</h1>
+      <p>Kumpulan artikel pembaruan resmi, catatan rilis, fitur gameplay baru, kostum karakter, hingga peningkatan server multiplayer Lembah Agung.</p>
+      <div class="filter-row" role="group" aria-label="Filter kategori artikel">
+        <button type="button" class="filter-btn" aria-pressed="true" data-filter="all">Semua Artikel (10)</button>
+        <button type="button" class="filter-btn" aria-pressed="false" data-filter="server">Server &amp; Sistem</button>
+        <button type="button" class="filter-btn" aria-pressed="false" data-filter="karakter">Karakter &amp; Sosial</button>
+        <button type="button" class="filter-btn" aria-pressed="false" data-filter="dunia">Wilayahku &amp; Gameplay</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="container articles-wrap">
+    <div class="articles-list">
+      <article class="article-card featured" data-cat="dunia">
+        <a class="article-thumb" href="/updates/v1-27-0-12-kayu-bioma-resep-misi-baru">
+          <img src="/assets/catalog/ico_wood_sakura.webp" alt="12 Hasil Penebangan Pohon Bioma, 20 Resep Pengolahan Baru &amp; Tombol Hide Misi Tegas" loading="lazy">
+          <span class="ver-pill">v1.27.0 · Terbaru</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Dunia &amp; Crafting</span>
+            <time datetime="2026-12-21">21 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-27-0-12-kayu-bioma-resep-misi-baru">12 Hasil Penebangan Pohon Bioma, 20 Resep Pengolahan Baru &amp; Tombol Hide Misi Tegas</a></h2>
+          <p class="article-lead">Setiap pohon di 12 bioma Lembah Agung kini menjatuhkan kayu khasnya sendiri yang semuanya bisa diolah di Dapur Kerajaan, lengkap dengan misi bioma langka dan tombol hide misi yang jauh lebih jelas.</p>
+          <ul class="article-points">
+            <li><strong>12 Kayu Bioma Tersinkronisasi Penuh:</strong> Menebang Pohon Ek, Apel, Pinus, Sakura, Maple, Lumut Rawa, Pinus Salju, Kristal Es, Palem, Kering, Jamur Raksasa Ungu, dan Bara Vulkanik kini menjatuhkan 12 jenis kayu unik dengan ikon baru yang tajam.</li>
+            <li><strong>20 Resep Pengolahan Baru (Semua Item Berfungsi!):</strong> Seluruh 12 kayu bioma, hasil ternak (Wol, Tanduk Emas), ikan langka (Koi Emas, Belut Kilat, Karper Aether), hingga loot monster langka kini dapat diolah menjadi Kayu Lumut, Bijih Emas, Kristal Aether, Jamuan Raja, Eliksir, hingga Relik Raid.</li>
+            <li><strong>30 Misi Harian &amp; Mingguan + Penunjuk Arah Bioma:</strong> Misi diperbarui menjadi 15 Harian &amp; 15 Mingguan termasuk misi Pemburu Kayu Bioma dan Kolektor Kayu Langka dengan panah navigasi langsung ke pohon bioma langka terdekat.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-27-0-12-kayu-bioma-resep-misi-baru" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="server">
+        <a class="article-thumb" href="/updates/v1-26-1-domain-resmi-ssl-website">
+          <img src="/assets/icon.png" alt="Peluncuran Domain Resmi lembahagung.my.id &amp; Koneksi Multiplayer SSL (WSS)" loading="lazy">
+          <span class="ver-pill">v1.26.1</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Server &amp; Website</span>
+            <time datetime="2026-12-20">20 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-26-1-domain-resmi-ssl-website">Peluncuran Domain Resmi lembahagung.my.id &amp; Koneksi Multiplayer SSL (WSS)</a></h2>
+          <p class="article-lead">Lembah Agung kini resmi memiliki rumah sendiri di web dengan enkripsi penuh dari sisi website hingga server multiplayer di dalam aplikasi Android.</p>
+          <ul class="article-points">
+            <li><strong>Server Multiplayer Terenkripsi SSL:</strong> Aplikasi Android kini terhubung ke wss://lembahagung.my.id/ws dengan sertifikat Let&#x27;s Encrypt aktif dan cleartextTrafficPermitted dimatikan agar koneksi jauh lebih aman.</li>
+            <li><strong>Website &amp; Ensiklopedia 151 Aset Asli:</strong> Portal resmi lembahagung.my.id menampilkan 5 video kostum karakter Tier 1–5, 12 Istana Wilayahku, 30 pedang, 32 buah &amp; sayur, 28 monster, 3 Boss Raid, dan 13 resep Dapur Kerajaan.</li>
+            <li><strong>Halaman Status Server Live &amp; Privasi:</strong> Pemain bisa memantau jumlah pemain online, tick rate 12 Hz, dan ping server secara real-time di halaman /status serta membaca Kebijakan Privasi resmi di /privacy.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-26-1-domain-resmi-ssl-website" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="karakter">
+        <a class="article-thumb" href="/updates/v1-26-0-misi-penunjuk-arah-chat-4-detik">
+          <img src="/assets/catalog/ui_btn_misi.webp" alt="Misi Aktif Hide/Show + Penunjuk Arah, Gelembung Chat 4 Detik &amp; Video Kostum Tier 2–5" loading="lazy">
+          <span class="ver-pill">v1.26.0</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Karakter &amp; Sosial</span>
+            <time datetime="2026-12-20">20 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-26-0-misi-penunjuk-arah-chat-4-detik">Misi Aktif Hide/Show + Penunjuk Arah, Gelembung Chat 4 Detik &amp; Video Kostum Tier 2–5</a></h2>
+          <p class="article-lead">Navigasi misi dan interaksi sosial antar pemain di dunia terbuka kini jauh lebih hidup dan praktis digunakan di layar HP.</p>
+          <ul class="article-points">
+            <li><strong>Penunjuk Arah Misi Otomatis:</strong> Ketuk ikon panah di kotak Misi Aktif untuk menyalakan penunjuk arah langsung ke lokasi misi baik di peta utama maupun Wilayahku, plus tombol &lt; / &gt; untuk menyembunyikan daftar misi.</li>
+            <li><strong>Nama, Gelar &amp; Gelembung Chat di Atas Kepala:</strong> Pesan yang dikirim pemain di Chat Desa kini muncul selama 4 detik tepat di atas kepala karakter dengan bingkai Royal Parchment.</li>
+            <li><strong>Chat Sosial Kiri/Kanan Berbeda Warna:</strong> Panel Sosial menampilkan pesan sendiri di kiri (Hijau Zamrud) dan pesan pemain lain di kanan (Biru Safir) agar mudah dibaca.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-26-0-misi-penunjuk-arah-chat-4-detik" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="server">
+        <a class="article-thumb" href="/updates/v1-25-hud-awan-batas-dunia-privasi">
+          <img src="/assets/catalog/ui_btn_peta.webp" alt="Perapian HUD Kiri Atas, Awan Batas Dunia &amp; Pembersihan Izin Aplikasi" loading="lazy">
+          <span class="ver-pill">v1.25.0 – v1.25.2</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Server &amp; Sistem</span>
+            <time datetime="2026-12-20">20 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-25-hud-awan-batas-dunia-privasi">Perapian HUD Kiri Atas, Awan Batas Dunia &amp; Pembersihan Izin Aplikasi</a></h2>
+          <p class="article-lead">Tampilan layar utama dibuat lebih lapang, batas peta kini terasa menyatu dengan alam, dan izin Android dibersihkan agar lebih ramah privasi.</p>
+          <ul class="article-points">
+            <li><strong>Layer Grid Misi Transparan:</strong> Daftar 2 misi aktif teratas tampil rapi tepat di bawah kartu profil kiri lengkap dengan progress bar tipis yang bisa diketuk langsung.</li>
+            <li><strong>Awan Batas Dunia Alami:</strong> Area tepi daratan dan pantai selatan kini dihiasi hamparan awan semi-transparan dan ombak laut berombak.</li>
+            <li><strong>Pembersihan Izin Galeri &amp; Storage:</strong> Menghapus permintaan izin foto/galeri karena cadangan lokal memakai penyimpanan internal privat aplikasi yang aman, hanya mempertahankan izin notifikasi opsional.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-25-hud-awan-batas-dunia-privasi" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="karakter">
+        <a class="article-thumb" href="/updates/v1-21-kostum-tier-5-mancing-360">
+          <img src="/assets/catalog/ui_btn_kostum.webp" alt="Hadirnya 5 Tier Kostum Karakter, 25 Animasi Aksi &amp; Memancing 360 Derajat" loading="lazy">
+          <span class="ver-pill">v1.21.0 – v1.23.0</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Karakter &amp; Sosial</span>
+            <time datetime="2026-12-20">20 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-21-kostum-tier-5-mancing-360">Hadirnya 5 Tier Kostum Karakter, 25 Animasi Aksi &amp; Memancing 360 Derajat</a></h2>
+          <p class="article-lead">Kustomisasi karakter naik ke level berikutnya dengan 5 tingkat kostum dari Perintis hingga Maharaja Lembah, lengkap dengan animasi khusus untuk setiap aktivitas.</p>
+          <ul class="article-points">
+            <li><strong>5 Tier Kostum &amp; Layar Buat Karakter:</strong> Pemain baru memilih nama karakter dengan pratinjau animasi hidup, lalu membuka Tier 1–5 seiring naik level (Lv.1 hingga Lv.50) beserta bonus atribut adil.</li>
+            <li><strong>25 Spritesheet Aksi Penuh:</strong> Setiap Tier kostum punya animasi khusus saat menebang pohon, menambang batu, mencangkul tanah, menyiram tanaman, memancing, berlari, dan bertarung.</li>
+            <li><strong>Memancing 360 Derajat di Mana Saja:</strong> Karakter otomatis menghadap titik air terdekat saat memancing di tepi danau maupun pantai tanpa harus antre di dermaga.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-21-kostum-tier-5-mancing-360" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="server">
+        <a class="article-thumb" href="/updates/v1-19-server-multiplayer-12hz-bangunan-animasi">
+          <img src="/assets/catalog/spr_bldg_windmill_f0.webp" alt="Peluncuran Server Multiplayer Live 12 Hz &amp; Bangunan Desa Bergerak" loading="lazy">
+          <span class="ver-pill">v1.19.0 – v1.20.0</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Server &amp; Sistem</span>
+            <time datetime="2026-12-20">20 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-19-server-multiplayer-12hz-bangunan-animasi">Peluncuran Server Multiplayer Live 12 Hz &amp; Bangunan Desa Bergerak</a></h2>
+          <p class="article-lead">Lembah Agung kini ditenagai server WebSocket khusus 24/7 yang membuat dunia desa terasa hidup bersama pemain lain.</p>
+          <ul class="article-points">
+            <li><strong>Multiplayer Real-Time 12 Hz:</strong> Gerakan karakter, jumlah pemain online per room, chat desa anti-spam, dan aksi Boss Raid tersinkronisasi mulus setiap saat.</li>
+            <li><strong>Bangunan Animasi &amp; Burung Liar:</strong> Penambahan Kincir Angin berputar, Pandai Besi menyala, Menara Penjaga, 12 pohon bioma baru, dan burung liar yang terbang menjauh saat didekati.</li>
+            <li><strong>Menu Setengah Layar &amp; Popup Detail:</strong> Semua panel menu dibuat ringkas 58% lebar layar dengan popup detail item yang nyaman disentuh di HP.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-19-server-multiplayer-12hz-bangunan-animasi" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="karakter">
+        <a class="article-thumb" href="/updates/v1-15-sistem-stat-rpg-anti-reset-cloud-save">
+          <img src="/assets/catalog/ico_sword_30.webp" alt="Sistem Stat Karakter RPG (STR/INT/VIT/AGI/LUK) &amp; Backup Anti-Reset Progres" loading="lazy">
+          <span class="ver-pill">v1.15.0 – v1.15.1</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Karakter &amp; Sosial</span>
+            <time datetime="2026-12-19">19 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-15-sistem-stat-rpg-anti-reset-cloud-save">Sistem Stat Karakter RPG (STR/INT/VIT/AGI/LUK) &amp; Backup Anti-Reset Progres</a></h2>
+          <p class="article-lead">Bangun karakter sesuai gaya mainmu sendiri dan nikmati penyimpanan cloud + lokal yang menjaga progres tidak pernah hilang.</p>
+          <ul class="article-points">
+            <li><strong>+5 Poin Stat Tiap Naik Level:</strong> Alokasikan poin ke STR (+ATK fisik), INT (+Max MP &amp; Skill), VIT (+Max HP &amp; DEF), AGI (+Kecepatan &amp; Hindar), atau LUK (+Kritis &amp; Bonus Emas).</li>
+            <li><strong>Local-First Backup + Cloud Sync:</strong> Progres selalu tersimpan instan di perangkat sebelum disinkronkan ke akun Google Firestore, lalu memulihkan progres tertinggi secara otomatis saat login.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-15-sistem-stat-rpg-anti-reset-cloud-save" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="dunia">
+        <a class="article-thumb" href="/updates/v1-14-wilayahku-istana-lv12-peternakan-ayam">
+          <img src="/assets/catalog/spr_house_lv12.webp" alt="Pembukaan Wilayahku Pribadi, 12 Tingkat Istana, Grid Ladang &amp; Peternakan Ayam" loading="lazy">
+          <span class="ver-pill">v1.14.0 – v1.14.5</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Wilayahku &amp; Gameplay</span>
+            <time datetime="2026-12-18">18 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-14-wilayahku-istana-lv12-peternakan-ayam">Pembukaan Wilayahku Pribadi, 12 Tingkat Istana, Grid Ladang &amp; Peternakan Ayam</a></h2>
+          <p class="article-lead">Pemain Level 10 ke atas kini bisa membeli hamparan wilayah pribadi sendiri yang luas untuk bertani, beternak, dan membangun istana megah.</p>
+          <ul class="article-points">
+            <li><strong>12 Level Rumah hingga Istana Maharaja Agung:</strong> Mulai dari Gubuk Perintis (Lv.1) sampai Istana Maharaja Agung (Lv.12) menggunakan hasil penebangan, tambang, dan material drop monster.</li>
+            <li><strong>Bebas Tata Ladang Grid 80×80 &amp; Kandang:</strong> Beli tanah pertanian dan kandang dari Pengurus Nara, lalu susun rapi di mana saja dengan pratinjau bayangan hijau/merah.</li>
+            <li><strong>Peternakan Hingga 100 Ayam Aktif:</strong> Ayam berjalan 4 arah di dalam kandang berpagar kayu rapi dan bertelur rutin setiap 3 menit.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-14-wilayahku-istana-lv12-peternakan-ayam" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="dunia">
+        <a class="article-thumb" href="/updates/v1-12-dapur-kerajaan-buff-28-misi-30-pedang">
+          <img src="/assets/catalog/ico_crop_starfruit.webp" alt="Sistem 3 Bar (HP/MP/STA), Dapur Kerajaan 13 Resep Buff &amp; 28 Misi Harian/Mingguan" loading="lazy">
+          <span class="ver-pill">v1.12.0 – v1.13.0</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Wilayahku &amp; Gameplay</span>
+            <time datetime="2026-12-17">17 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-12-dapur-kerajaan-buff-28-misi-30-pedang">Sistem 3 Bar (HP/MP/STA), Dapur Kerajaan 13 Resep Buff &amp; 28 Misi Harian/Mingguan</a></h2>
+          <p class="article-lead">Strategi bertahan hidup dan ekonomi desa diperdalam melalui manajemen stamina, resep masakan buff, dan 30 pedang berefek elemen.</p>
+          <ul class="article-points">
+            <li><strong>Dapur Kerajaan &amp; Buff Tempur Live:</strong> Olah 32 hasil panen buah &amp; sayur menjadi masakan seperti Sup Labu, Sate Cabai, Semur Jamur, hingga Eliksir Buah Bintang (+35% ATK, +25% Speed, +30% DEF).</li>
+            <li><strong>28 Misi Harian &amp; Mingguan:</strong> 14 Misi Harian dan 14 Misi Mingguan dengan reset otomatis serta hadiah emas, XP, dan item langka.</li>
+            <li><strong>30 Pedang Berefek Elemen:</strong> Seluruh 30 pedang dari Biasa hingga Mitologi memiliki efek tempur nyata dan percikan tebasan warna sesuai elemen.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-12-dapur-kerajaan-buff-28-misi-30-pedang" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+      <article class="article-card" data-cat="dunia">
+        <a class="article-thumb" href="/updates/v1-10-rebalance-28-monster-3-boss-raid">
+          <img src="/assets/catalog/spr_boss_dragon.webp" alt="Rebalance 28 Monster Zona &amp; 3 Boss Raid Legendaris Kawah Naga" loading="lazy">
+          <span class="ver-pill">v1.10.0</span>
+        </a>
+        <div class="article-body">
+          <div class="article-meta">
+            <span class="tag">Wilayahku &amp; Gameplay</span>
+            <time datetime="2026-12-16">16 Desember 2026</time>
+          </div>
+          <h2><a href="/updates/v1-10-rebalance-28-monster-3-boss-raid">Rebalance 28 Monster Zona &amp; 3 Boss Raid Legendaris Kawah Naga</a></h2>
+          <p class="article-lead">Tantangan pertempuran RPG diseimbangkan agar setiap zona dan Boss Raid memberi rasa progres dan hadiah yang sepadan.</p>
+          <ul class="article-points">
+            <li><strong>3 Boss Raid Epik:</strong> Tantang Titan Kristal Aether (9.500 HP), Raja Naga Ignis (22.000 HP), dan Maharaja Abyssal Kronos (48.000 HP) demi Relik Raid Agung.</li>
+            <li><strong>28 Monster Zona (Lv.1–Lv.30):</strong> Tersebar di Rimba Goblin, Hutan Purba, Sabana Oasis, Reruntuhan Golem, Dataran Kristal, Gletser Utara, hingga Kawah Naga.</li>
+          </ul>
+          <div class="article-footer">
+            <a href="/updates/v1-10-rebalance-28-monster-3-boss-raid" class="read-link">Baca Artikel Lengkap &rarr;</a>
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2026 Lembah Agung (lembahagung.my.id). Seluruh hak cipta dilindungi.</div>
+      <div class="footer-links">
+        <a href="/">Beranda</a>
+        <a href="/updates">Apa yang Baru?</a>
+        <a href="/download/LembahAgung-v1.26.1.apk" download>Unduh APK</a>
+        <a href="/status">Status Server</a>
+        <a href="/privacy">Kebijakan Privasi</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function setupFilters() {
+      const buttons = document.querySelectorAll('.filter-btn');
+      const cards = document.querySelectorAll('.article-card');
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = btn.getAttribute('data-filter');
+          buttons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          cards.forEach((c) => {
+            c.style.display = (f === 'all' || c.getAttribute('data-cat') === f) ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1166,27 +1166,12 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
 
     if (node.isTree) {
         val sway = sin(t * 1.8f + node.x * 0.01f) * 2.0f
-        val (treeSprite, treeH) = when (node.kind) {
-            ResourceNodeKind.PINE_TREE -> {
-                val bmp = if (node.y < 1800f && node.x > 8500f) atlas.newBiomeTrees[6] else atlas.newBiomeTrees[2]
-                bmp to 144f
-            }
-            ResourceNodeKind.OAK_TREE -> {
-                val bmp = when {
-                    node.x < 3400f && node.y in 2500f..4400f -> atlas.newBiomeTrees[3] // Sakura
-                    node.y > 7200f -> atlas.newBiomeTrees[8] // Palm
-                    else -> if (((node.x + node.y).toInt() and 3) == 0) atlas.newBiomeTrees[1] else atlas.newBiomeTrees[0]
-                }
-                bmp to 142f
-            }
-            else -> {
-                val bmp = when {
-                    node.x > 9200f && node.y > 4600f -> atlas.newBiomeTrees[11] // Ember tree
-                    node.x > 7500f && node.y > 7000f -> atlas.newBiomeTrees[10] // Giant mushroom
-                    else -> atlas.newBiomeTrees[5] // Willow / Banyan
-                }
-                bmp to 156f
-            }
+        val variantIdx = node.treeVariantIndex.coerceIn(0, atlas.newBiomeTrees.lastIndex)
+        val treeSprite = atlas.newBiomeTrees[variantIdx]
+        val treeH = when (node.kind) {
+            ResourceNodeKind.PINE_TREE -> 144f
+            ResourceNodeKind.OAK_TREE -> 142f
+            else -> 156f
         }
         drawSprite(
             bitmap = treeSprite,

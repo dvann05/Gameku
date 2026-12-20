@@ -5,8 +5,19 @@ import com.example.R
 
 @DrawableRes
 fun itemIconRes(itemId: String): Int? = when (itemId) {
-    // Core Resources & Consumables
-    "wood", "hardwood" -> R.drawable.ico_wood
+    // Core Resources & Consumables (12 Synced Wood Icons + Ores + Consumables)
+    "wood" -> R.drawable.ico_wood_pine
+    "hardwood" -> R.drawable.ico_wood_swamp
+    "wood_oak" -> R.drawable.ico_wood_oak
+    "wood_apple" -> R.drawable.ico_wood_apple
+    "wood_sakura" -> R.drawable.ico_wood_sakura
+    "wood_maple" -> R.drawable.ico_wood_maple
+    "wood_snow" -> R.drawable.ico_wood_snow
+    "wood_ice" -> R.drawable.ico_wood_ice
+    "wood_palm" -> R.drawable.ico_wood_palm
+    "wood_dead" -> R.drawable.ico_wood_dead
+    "wood_mushroom" -> R.drawable.ico_wood_mushroom
+    "wood_ember" -> R.drawable.ico_wood_ember
     "stone", "iron_ore" -> R.drawable.ico_iron_ore
     "gold_ore" -> R.drawable.ico_gold_ore
     "crystal" -> R.drawable.ico_crystal

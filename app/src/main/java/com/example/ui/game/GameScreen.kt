@@ -986,29 +986,30 @@ private fun HudMissionGridLayer(
         Surface(
             onClick = onToggleHidden,
             shape = RoundedCornerShape(8.dp),
-            color = DeepForestBg.copy(alpha = 0.62f),
+            color = DeepForestBg.copy(alpha = 0.85f),
             border = BorderStroke(
-                width = 1.dp,
-                color = if (claimableQuestCount > 0) SovereignGold.copy(alpha = 0.85f) else ForestBorder.copy(alpha = 0.75f)
+                width = 1.6.dp,
+                color = SovereignGold
             ),
             modifier = Modifier.testTag("hud_mission_expand_btn")
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Assignment,
                     contentDescription = "Tampilkan Misi",
                     tint = SovereignGold,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = ">",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 15.sp,
                     color = SovereignGold,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Black
                 )
                 if (claimableQuestCount > 0) {
                     Box(
@@ -1037,50 +1038,50 @@ private fun HudMissionGridLayer(
             .take(2)
     }
 
-    Surface(
-        onClick = onOpenQuests,
-        shape = RoundedCornerShape(8.dp),
-        color = DeepForestBg.copy(alpha = 0.60f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (claimableQuestCount > 0) SovereignGold.copy(alpha = 0.85f) else ForestBorder.copy(alpha = 0.75f)
-        ),
-        modifier = Modifier
-            .width(246.dp)
-            .testTag("hud_mission_grid_layer")
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column {
-            // Grid Header Bar (dengan tombol < untuk hide misi aktif)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SovereignGold.copy(alpha = 0.16f))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+        Surface(
+            onClick = onOpenQuests,
+            shape = RoundedCornerShape(8.dp),
+            color = DeepForestBg.copy(alpha = 0.60f),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (claimableQuestCount > 0) SovereignGold.copy(alpha = 0.85f) else ForestBorder.copy(alpha = 0.75f)
+            ),
+            modifier = Modifier
+                .width(246.dp)
+                .testTag("hud_mission_grid_layer")
+        ) {
+            Column {
+                // Grid Header Bar
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SovereignGold.copy(alpha = 0.16f))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Assignment,
-                        contentDescription = "Misi",
-                        tint = SovereignGold,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Text(
-                        text = "MISI AKTIF",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.5.sp,
-                        color = SovereignGold,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Assignment,
+                            contentDescription = "Misi",
+                            tint = SovereignGold,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = "MISI AKTIF",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.5.sp,
+                            color = SovereignGold,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     if (claimableQuestCount > 0) {
                         Text(
                             text = "$claimableQuestCount Klaim",
@@ -1090,24 +1091,7 @@ private fun HudMissionGridLayer(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Surface(
-                        onClick = onToggleHidden,
-                        shape = RoundedCornerShape(4.dp),
-                        color = ForestPanelSurface.copy(alpha = 0.72f),
-                        border = BorderStroke(0.75.dp, ForestBorder.copy(alpha = 0.7f)),
-                        modifier = Modifier.testTag("hud_mission_hide_btn")
-                    ) {
-                        Text(
-                            text = "<",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = SovereignGold,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 0.dp)
-                        )
-                    }
                 }
-            }
 
             // Horizontal Grid Line
             Box(
@@ -1238,6 +1222,28 @@ private fun HudMissionGridLayer(
                         }
                     }
                 }
+            }
+        }
+
+        // Tombol < hide misi aktif di luar sebelah kanan, lebih tebal & jelas
+        Surface(
+            onClick = onToggleHidden,
+            shape = RoundedCornerShape(8.dp),
+            color = DeepForestBg.copy(alpha = 0.88f),
+            border = BorderStroke(1.6.dp, SovereignGold),
+            modifier = Modifier
+                .width(24.dp)
+                .height(34.dp)
+                .testTag("hud_mission_hide_btn")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = "<",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 15.sp,
+                    color = SovereignGold,
+                    fontWeight = FontWeight.Black
+                )
             }
         }
     }
