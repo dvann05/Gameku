@@ -650,7 +650,7 @@ class GameViewModel(
                 }
                 "d_monsters_slain", "w_monsters_slain" -> {
                     val nearestMonster = state.monsters
-                        .filter { it.alive }
+                        .filter { it.isAlive }
                         .minByOrNull { WorldLayout.distance(px, py, it.x, it.y) }
                     if (nearestMonster != null) {
                         WaypointTarget("Misi: ${quest.title}", nearestMonster.x, nearestMonster.y, 0xFFE85D5D)
