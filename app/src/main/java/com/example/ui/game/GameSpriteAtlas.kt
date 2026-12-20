@@ -323,6 +323,60 @@ class GameSpriteAtlas(private val resources: Resources) {
         load(R.drawable.spr_chicken_peck_1)
     )
     val chickenCoop: ImageBitmap = load(R.drawable.spr_chicken_coop)
+    val penSheep: ImageBitmap = load(R.drawable.spr_pen_sheep)
+    val penCow: ImageBitmap = load(R.drawable.spr_pen_cow)
+    val penPigeon: ImageBitmap = load(R.drawable.spr_pen_pigeon)
+    val penRabbit: ImageBitmap = load(R.drawable.spr_pen_rabbit)
+
+    fun penBuildingFor(penType: String): ImageBitmap = when (penType) {
+        "sheep" -> penSheep
+        "cow" -> penCow
+        "pigeon" -> penPigeon
+        "rabbit" -> penRabbit
+        else -> chickenCoop
+    }
+
+    data class AnimalSpriteSheet(
+        val down: List<ImageBitmap>,
+        val up: List<ImageBitmap>,
+        val left: List<ImageBitmap>,
+        val right: List<ImageBitmap>,
+        val eat: List<ImageBitmap>,
+        val fly: List<ImageBitmap> = emptyList()
+    )
+
+    private val animalSheetCache = mutableMapOf<String, AnimalSpriteSheet>()
+
+    fun getAnimalSheet(animalType: String): AnimalSpriteSheet? {
+        animalSheetCache[animalType]?.let { return it }
+        val (resId, rows) = when (animalType) {
+            "sheep" -> R.drawable.spr_sheep_white_sheet to 5
+            "sheep_black" -> R.drawable.spr_sheep_black_sheet to 5
+            "cow" -> R.drawable.spr_cow_sheet to 5
+            "rabbit" -> R.drawable.spr_rabbit_sheet to 5
+            "pigeon" -> R.drawable.spr_pigeon_sheet to 6
+            else -> return null
+        }
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val full = BitmapFactory.decodeResource(res, resId, opts) ?: return null
+        val cols = 6
+        val cw = full.width / cols
+        val ch = full.height / rows
+        fun sliceRow(r: Int): List<ImageBitmap> = List(cols) { c ->
+            Bitmap.createBitmap(full, c * cw, r * ch, cw, ch).asImageBitmap()
+        }
+        val sheet = AnimalSpriteSheet(
+            down = sliceRow(0),
+            up = sliceRow(1),
+            left = sliceRow(2),
+            right = sliceRow(3),
+            eat = sliceRow(4),
+            fly = if (rows >= 6) sliceRow(5) else emptyList()
+        )
+        full.recycle()
+        animalSheetCache[animalType] = sheet
+        return sheet
+    }
     val fencePost: ImageBitmap = load(R.drawable.spr_fence_post)
     val fenceStraight: ImageBitmap = load(R.drawable.spr_fence_straight)
     val fenceH: ImageBitmap = load(R.drawable.spr_fence_h)

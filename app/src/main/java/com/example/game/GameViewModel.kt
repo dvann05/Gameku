@@ -860,32 +860,35 @@ class GameViewModel(
                 showBanner(if (left > 0) "Tanah dipasang! Sisa $left di Tas — jalan & tekan A untuk taruh lagi." else "Tanah Pertanian berhasil dipasang!")
                 saveImmediately()
             }
-            "pasture_pen_item" -> {
+            "pasture_pen_item", "pen_sheep_item", "pen_rabbit_item", "pen_cow_item", "pen_pigeon_item" -> {
                 if (state.save.pasturePens.size >= GameCatalog.MAX_PASTURE_PENS) {
                     showBanner("Jumlah Kandang Peternakan sudah maksimal (${GameCatalog.MAX_PASTURE_PENS})!")
                     return
                 }
+                val penType = GameCatalog.penTypeFromItemId(itemId) ?: "chicken"
+                val penName = GameCatalog.penLabel(penType)
                 val newPen = PlacedPasturePen(
-                    penId = "pen_${System.currentTimeMillis()}_${state.save.pasturePens.size}",
+                    penId = "pen_${penType}_${System.currentTimeMillis()}_${state.save.pasturePens.size}",
                     x = targetX,
-                    y = targetY
+                    y = targetY,
+                    penType = penType
                 )
                 val updated = state.save
-                    .removeItem("pasture_pen_item", 1)
+                    .removeItem(itemId, 1)
                     .copy(pasturePens = state.save.pasturePens + newPen)
                     .withRecomputedPower()
-                val left = updated.countOf("pasture_pen_item")
+                val left = updated.countOf(itemId)
                 emitSfx(SfxType.BUILD, volume = 0.86f)
                 _uiState.update {
                     it.copy(
                         save = updated,
-                        heldItemId = if (left > 0) "pasture_pen_item" else null,
+                        heldItemId = if (left > 0) itemId else null,
                         swingTimer = 0.30f,
                         heroAction = HeroActionKind.NONE,
-                        popups = it.popups + createPopup("Kandang Peternakan Dipasang!", targetX, targetY - 46f, 0xFFF2C14E)
+                        popups = it.popups + createPopup("$penName Dipasang!", targetX, targetY - 46f, 0xFFF2C14E)
                     )
                 }
-                showBanner(if (left > 0) "Kandang dipasang! Sisa $left di Tas." else "Kandang Peternakan berhasil dipasang! Beli ternak di Pengurus Nara.")
+                showBanner(if (left > 0) "$penName dipasang! Sisa $left di Tas." else "$penName berhasil dipasang! Beli ternak di Pengurus Nara.")
                 saveImmediately()
             }
             else -> {
@@ -1361,6 +1364,8 @@ class GameViewModel(
                     }
 
                     // Lively livestock wandering inside their assigned placed Kandang Peternakan in Wilayahku
+                    // Special AI for Merpati (pigeon): roams freely across entire Wilayahku, flies & lands to forage,
+                    // flees directly into its coop when player approaches, hides 3s, then flies back out!
                     val penById = updatedSave.pasturePens.associateBy { it.penId }
                     val fallbackPen = updatedSave.pasturePens.firstOrNull()
                     val updatedAnimals = state.animalPositions.map { pos ->
@@ -1368,15 +1373,158 @@ class GameViewModel(
                         val pen = penById[animState?.penId] ?: fallbackPen
                         if (pen == null) {
                             pos
+                        } else if (pos.animalType == "pigeon") {
+                            val coopDoorX = pen.x
+                            val coopDoorY = pen.y - 42f
+                            when (pos.pigeonState) {
+                                3 -> {
+                                    // Inside coop waiting 3 seconds before flying back out
+                                    val rem = pos.pigeonTimer - dt
+                                    if (rem <= 0f) {
+                                        val rx = 180f + Random.nextFloat() * (EstateBounds.WIDTH - 360f)
+                                        val ry = 220f + Random.nextFloat() * (EstateBounds.HEIGHT - 440f)
+                                        pos.copy(
+                                            x = coopDoorX,
+                                            y = coopDoorY,
+                                            targetX = rx,
+                                            targetY = ry,
+                                            facingRight = rx >= coopDoorX,
+                                            facingDir = if (rx >= coopDoorX) AnimalFacing.RIGHT else AnimalFacing.LEFT,
+                                            isMoving = true,
+                                            pigeonState = 1,
+                                            pigeonTimer = 0f,
+                                            altitude = 24f
+                                        )
+                                    } else {
+                                        pos.copy(x = coopDoorX, y = coopDoorY, pigeonTimer = rem, altitude = 0f, isMoving = false)
+                                    }
+                                }
+                                2 -> {
+                                    // Fleeing straight into the pigeon coop!
+                                    val distCoop = WorldLayout.distance(pos.x, pos.y, coopDoorX, coopDoorY)
+                                    if (distCoop < 18f) {
+                                        pos.copy(
+                                            x = coopDoorX,
+                                            y = coopDoorY,
+                                            targetX = coopDoorX,
+                                            targetY = coopDoorY,
+                                            isMoving = false,
+                                            pigeonState = 3,
+                                            pigeonTimer = 3.0f,
+                                            altitude = 0f
+                                        )
+                                    } else {
+                                        val step = 195f * dt
+                                        val dx = coopDoorX - pos.x
+                                        val dy = coopDoorY - pos.y
+                                        val alt = (pos.altitude + (38f - pos.altitude) * (dt * 6f)).coerceIn(8f, 48f)
+                                        pos.copy(
+                                            x = pos.x + (dx / distCoop) * step,
+                                            y = pos.y + (dy / distCoop) * step,
+                                            targetX = coopDoorX,
+                                            targetY = coopDoorY,
+                                            facingRight = dx >= 0f,
+                                            facingDir = if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT,
+                                            isMoving = true,
+                                            pigeonState = 2,
+                                            altitude = alt
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    // Ground foraging (0) or free flight (1) across Wilayahku
+                                    val playerNear = state.inEstate && WorldLayout.distance(pos.x, pos.y, px, py) < 135f
+                                    if (playerNear) {
+                                        val dx = coopDoorX - pos.x
+                                        pos.copy(
+                                            targetX = coopDoorX,
+                                            targetY = coopDoorY,
+                                            facingRight = dx >= 0f,
+                                            facingDir = if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT,
+                                            isMoving = true,
+                                            pigeonState = 2,
+                                            altitude = max(pos.altitude, 16f)
+                                        )
+                                    } else if (pos.pigeonState == 1) {
+                                        // Flying to a new forage spot in Wilayahku
+                                        val dist = WorldLayout.distance(pos.x, pos.y, pos.targetX, pos.targetY)
+                                        if (dist < 18f) {
+                                            pos.copy(isMoving = false, pigeonState = 0, altitude = 0f, pigeonTimer = 2.5f + Random.nextFloat() * 3.5f)
+                                        } else {
+                                            val step = 132f * dt
+                                            val dx = pos.targetX - pos.x
+                                            val dy = pos.targetY - pos.y
+                                            val targetAlt = if (dist < 90f) (dist / 90f) * 44f else 44f
+                                            val alt = pos.altitude + (targetAlt - pos.altitude) * (dt * 5f)
+                                            pos.copy(
+                                                x = pos.x + (dx / dist) * step,
+                                                y = pos.y + (dy / dist) * step,
+                                                facingRight = dx >= 0f,
+                                                facingDir = if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT,
+                                                isMoving = true,
+                                                altitude = alt.coerceIn(0f, 52f)
+                                            )
+                                        }
+                                    } else {
+                                        // On ground foraging / pecking
+                                        val dist = WorldLayout.distance(pos.x, pos.y, pos.targetX, pos.targetY)
+                                        if (dist < 10f) {
+                                            val nextTimer = pos.pigeonTimer - dt
+                                            if (nextTimer <= 0f) {
+                                                if (Random.nextFloat() < 0.55f) {
+                                                    // Take off and fly somewhere else in Wilayahku!
+                                                    val rx = 180f + Random.nextFloat() * (EstateBounds.WIDTH - 360f)
+                                                    val ry = 220f + Random.nextFloat() * (EstateBounds.HEIGHT - 440f)
+                                                    pos.copy(
+                                                        targetX = rx,
+                                                        targetY = ry,
+                                                        facingRight = rx >= pos.x,
+                                                        facingDir = if (rx >= pos.x) AnimalFacing.RIGHT else AnimalFacing.LEFT,
+                                                        isMoving = true,
+                                                        pigeonState = 1,
+                                                        altitude = 10f
+                                                    )
+                                                } else {
+                                                    // Short walk on ground to peck nearby
+                                                    val rx = (pos.x + Random.nextFloat() * 160f - 80f).coerceIn(160f, EstateBounds.WIDTH - 160f)
+                                                    val ry = (pos.y + Random.nextFloat() * 120f - 60f).coerceIn(200f, EstateBounds.HEIGHT - 200f)
+                                                    val dx = rx - pos.x
+                                                    val dy = ry - pos.y
+                                                    val dir = when {
+                                                        kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                                        dy >= 0f -> AnimalFacing.DOWN
+                                                        else -> AnimalFacing.UP
+                                                    }
+                                                    pos.copy(targetX = rx, targetY = ry, facingRight = dx >= 0f, facingDir = dir, isMoving = true, pigeonTimer = 2.0f + Random.nextFloat() * 2.5f)
+                                                }
+                                            } else {
+                                                pos.copy(isMoving = false, pigeonTimer = nextTimer, altitude = 0f)
+                                            }
+                                        } else {
+                                            val step = 42f * dt
+                                            val dx = pos.targetX - pos.x
+                                            val dy = pos.targetY - pos.y
+                                            val dir = when {
+                                                kotlin.math.abs(dx) >= kotlin.math.abs(dy) -> if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                                dy >= 0f -> AnimalFacing.DOWN
+                                                else -> AnimalFacing.UP
+                                            }
+                                            pos.copy(x = pos.x + (dx / dist) * step, y = pos.y + (dy / dist) * step, facingRight = dx >= 0f, facingDir = dir, isMoving = true, altitude = 0f)
+                                        }
+                                    }
+                                }
+                            }
                         } else {
+                            val hw = EstateBounds.penHalfW(pen.penType) - 36f
+                            val hh = EstateBounds.penHalfH(pen.penType) - 32f
                             val dist = WorldLayout.distance(pos.x, pos.y, pos.targetX, pos.targetY)
                             if (dist < 10f) {
                                 if (Random.nextFloat() < dt * 0.95f) {
-                                    // Pick a free spot inside the wider pen (avoiding the coop building at upper-left)
-                                    var tx = pen.x + (Random.nextFloat() * 310f - 155f)
-                                    var ty = pen.y + (Random.nextFloat() * 190f - 85f)
-                                    if (tx < pen.x - 30f && ty < pen.y + 10f) {
-                                        tx = pen.x + (Random.nextFloat() * 150f + 5f)
+                                    // Pick a free spot inside the pen (avoiding the coop building at upper-left)
+                                    var tx = pen.x + (Random.nextFloat() * (hw * 2f) - hw)
+                                    var ty = pen.y + (Random.nextFloat() * (hh * 2f) - hh)
+                                    if (tx < pen.x - 18f && ty < pen.y + 14f) {
+                                        tx = pen.x + (Random.nextFloat() * hw)
                                     }
                                     val dx = tx - pos.x
                                     val dy = ty - pos.y
@@ -1390,7 +1538,11 @@ class GameViewModel(
                                     pos.copy(isMoving = false)
                                 }
                             } else {
-                                val step = 48f * dt
+                                val step = when (pos.animalType) {
+                                    "rabbit" -> 64f * dt
+                                    "cow" -> 36f * dt
+                                    else -> 46f * dt
+                                }
                                 val dx = pos.targetX - pos.x
                                 val dy = pos.targetY - pos.y
                                 val nx = pos.x + (dx / dist) * step
@@ -2129,18 +2281,22 @@ class GameViewModel(
                 if (it.animalId == animalId) it.copy(readyAtMs = nextReady) else it
             }
             val prodName = GameCatalog.itemById[def.productItemId]?.name ?: def.productItemId
-            val updated = state.save
+            var updated = state.save
                 .copy(animals = newAnimals)
                 .addItem(def.productItemId, 1)
                 .incrementQuest("animals_collected", 1)
                 .addXp(def.xpReward.toLong())
-                .withRecomputedPower()
+            val bonusPopup = if (animal.animalType == "pigeon") {
+                updated = updated.addItem("pigeon_feather", 1)
+                " & +1 Bulu Merpati"
+            } else ""
+            updated = updated.withRecomputedPower()
             emitSfx(SfxType.COIN, volume = 0.74f)
             _uiState.update {
                 it.copy(
                     save = updated,
                     heroAction = HeroActionKind.NONE,
-                    popups = it.popups + createPopup("+1 $prodName", pos.x, pos.y - 34f, def.colorHex)
+                    popups = it.popups + createPopup("+1 $prodName$bonusPopup", pos.x, pos.y - 34f, def.colorHex)
                 )
             }
             scheduleCloudSave()
@@ -2504,23 +2660,34 @@ class GameViewModel(
             showBanner("Beli Wilayahku terlebih dahulu untuk berternak!")
             return
         }
-        if (save.pasturePens.isEmpty()) {
-            showBanner("Beli & taruh minimal 1 Kandang Peternakan di Wilayahku dulu!")
-            return
-        }
-        val maxCap = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(100)
-        if (save.animals.size >= maxCap) {
-            showBanner("Kandang penuh ($maxCap/$maxCap)! Taruh Kandang Peternakan baru untuk menambah kapasitas.")
+        val reqPenType = GameCatalog.requiredPenTypeForAnimal(animalType)
+        val matchingPens = save.pasturePens.filter { it.penType == reqPenType }
+        if (matchingPens.isEmpty()) {
+            showBanner("Beli & taruh ${GameCatalog.penLabel(reqPenType)} di Wilayahku dulu!")
             return
         }
         if (save.gold < def.buyPrice) {
             showBanner("Emas tidak cukup! Butuh ${def.buyPrice} Emas.")
             return
         }
-        // Assign to a placed pen that still has room (< ANIMALS_PER_PEN)
-        val countByPen = save.animals.groupingBy { it.penId }.eachCount()
-        val chosenPen = save.pasturePens.firstOrNull { (countByPen[it.penId] ?: 0) < GameCatalog.ANIMALS_PER_PEN }
-            ?: save.pasturePens.first()
+        val penCap = GameCatalog.penCapacity(reqPenType)
+        val chosenPen = matchingPens.firstOrNull { pen ->
+            val inPen = save.animals.filter { it.penId == pen.penId }
+            when (animalType) {
+                "sheep" -> inPen.count { it.animalType == "sheep" } < 4 && inPen.size < penCap
+                "sheep_black" -> inPen.count { it.animalType == "sheep_black" } < 4 && inPen.size < penCap
+                else -> inPen.size < penCap
+            }
+        }
+        if (chosenPen == null) {
+            val msg = when (animalType) {
+                "sheep" -> "Kandang Domba penuh untuk Domba Putih (maks 4 putih + 4 hitam per kandang)!"
+                "sheep_black" -> "Kandang Domba penuh untuk Domba Hitam (maks 4 putih + 4 hitam per kandang)!"
+                else -> "${GameCatalog.penLabel(reqPenType)} penuh (maks $penCap ekor per kandang)! Taruh kandang baru."
+            }
+            showBanner(msg)
+            return
+        }
 
         val names = listOf("Milo", "Bubu", "Sora", "Kiko", "Nala", "Lulu", "Toby", "Bima", "Ciko", "Momo")
         val newAnimal = LivestockState(
@@ -2537,7 +2704,7 @@ class GameViewModel(
         val newPos = buildAnimalWorldPositions(updated.animals, updated.pasturePens)
         emitSfx(SfxType.COIN, volume = 0.78f)
         _uiState.update { it.copy(save = updated, animalPositions = newPos) }
-        showBanner("${def.name} (${newAnimal.name}) masuk ke Kandang Peternakanmu!")
+        showBanner("${def.name} (${newAnimal.name}) masuk ke ${GameCatalog.penLabel(reqPenType)}!")
         saveImmediately()
     }
 
@@ -3165,20 +3332,40 @@ class GameViewModel(
         if (pens.isEmpty()) return emptyList()
         val penById = pens.associateBy { it.penId }
         val existingMap = _uiState.value.animalPositions.associateBy { it.animalId }
-        return animals.filter { it.animalType != "cow" }.mapIndexed { idx, anim ->
+        return animals.mapIndexed { idx, anim ->
             val pen = penById[anim.penId] ?: pens[idx % pens.size]
             val prev = existingMap[anim.animalId]
-            if (prev != null && kotlin.math.abs(prev.x - pen.x) <= EstateBounds.PEN_HALF_W &&
-                kotlin.math.abs(prev.y - pen.y) <= EstateBounds.PEN_HALF_H
+            if (prev != null && (anim.animalType == "pigeon" ||
+                (kotlin.math.abs(prev.x - pen.x) <= EstateBounds.penHalfW(pen.penType) &&
+                kotlin.math.abs(prev.y - pen.y) <= EstateBounds.penHalfH(pen.penType)))
             ) {
                 prev
+            } else if (anim.animalType == "pigeon") {
+                val rx = 180f + Random.nextFloat() * (EstateBounds.WIDTH - 360f)
+                val ry = 220f + Random.nextFloat() * (EstateBounds.HEIGHT - 440f)
+                AnimalWorldPos(
+                    animalId = anim.animalId,
+                    animalType = anim.animalType,
+                    name = anim.name,
+                    x = pen.x + (Random.nextFloat() * 140f - 70f),
+                    y = pen.y + (Random.nextFloat() * 100f - 50f),
+                    targetX = rx,
+                    targetY = ry,
+                    facingRight = rx >= pen.x,
+                    facingDir = if (rx >= pen.x) AnimalFacing.RIGHT else AnimalFacing.LEFT,
+                    isMoving = true,
+                    pigeonState = 1,
+                    altitude = 20f
+                )
             } else {
-                val col = idx % 5
-                val row = (idx / 5) % 2
-                val x = pen.x - 110f + col * 62f
-                val y = pen.y + 18f + row * 56f
-                val tx = pen.x + (Random.nextFloat() * 260f - 110f)
-                val ty = pen.y + (Random.nextFloat() * 160f - 60f)
+                val hw = EstateBounds.penHalfW(pen.penType) - 42f
+                val hh = EstateBounds.penHalfH(pen.penType) - 36f
+                val col = idx % 4
+                val row = (idx / 4) % 2
+                val x = (pen.x - hw * 0.6f + col * (hw * 0.45f)).coerceIn(pen.x - hw, pen.x + hw)
+                val y = (pen.y + 12f + row * 52f).coerceIn(pen.y - hh, pen.y + hh)
+                val tx = pen.x + (Random.nextFloat() * (hw * 1.8f) - hw * 0.9f)
+                val ty = pen.y + (Random.nextFloat() * (hh * 1.6f) - hh * 0.8f)
                 AnimalWorldPos(
                     animalId = anim.animalId,
                     animalType = anim.animalType,
@@ -3414,8 +3601,9 @@ class GameViewModel(
                 (kotlin.math.round(rawY / EstateBounds.FARM_GRID_SIZE) * EstateBounds.FARM_GRID_SIZE)
                     .coerceIn(160f, EstateBounds.HEIGHT - 240f)
             } else rawY
+            val penTypeForHold = GameCatalog.penTypeFromItemId(heldItemId)
             val ok = when {
-                heldItemId == "pasture_pen_item" -> WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens)
+                penTypeForHold != null -> WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens, penTypeForHold)
                 isStructure -> WorldLayout.canPlaceStructure(tx, ty, save.farmPlots, save.pasturePens, save.placedStructures)
                 else -> WorldLayout.canPlaceFarmPlot(tx, ty, save.farmPlots, save.pasturePens)
             }

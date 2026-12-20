@@ -108,6 +108,20 @@ object EstateBounds {
     const val SPAWN_Y = 1350f
     const val PEN_HALF_W = 200f
     const val PEN_HALF_H = 135f
+
+    fun penHalfW(penType: String): Float = when (penType) {
+        "sheep" -> 245f
+        "cow" -> 225f
+        "pigeon" -> 86f
+        else -> PEN_HALF_W
+    }
+
+    fun penHalfH(penType: String): Float = when (penType) {
+        "sheep" -> 165f
+        "cow" -> 150f
+        "pigeon" -> 76f
+        else -> PEN_HALF_H
+    }
     const val PLOT_HALF_SIZE = 40f
     const val FARM_GRID_SIZE = 80f
 }
@@ -256,7 +270,11 @@ data class AnimalWorldPos(
     val targetY: Float,
     val facingRight: Boolean = true,
     val facingDir: AnimalFacing = AnimalFacing.RIGHT,
-    val isMoving: Boolean = false
+    val isMoving: Boolean = false,
+    /** Pigeon state: 0=ground forage/peck, 1=flying roam, 2=fleeing into coop, 3=inside coop (3s timer) */
+    val pigeonState: Int = 0,
+    val pigeonTimer: Float = 0f,
+    val altitude: Float = 0f
 )
 
 data class FloatingPopup(
@@ -427,12 +445,12 @@ sealed interface NearbyTarget {
         }
         override val label = when {
             !canPlace -> "Area Terhalang!"
-            itemId == "pasture_pen_item" -> "Taruh Kandang"
+            GameCatalog.isPenItem(itemId) -> "Taruh ${GameCatalog.penLabel(GameCatalog.penTypeFromItemId(itemId) ?: "chicken")}"
             structName != null -> "Taruh $structName"
             else -> "Taruh Tanah"
         }
         override val actionVerb = when {
-            itemId == "pasture_pen_item" -> "Taruh Kandang"
+            GameCatalog.isPenItem(itemId) -> "Taruh Kandang"
             structName != null -> "Taruh Bangunan"
             else -> "Taruh Tanah"
         }
@@ -1375,27 +1393,34 @@ object WorldLayout {
             if (hitBox(x, y, st.x, st.y - 22f, 48f, st.y + 32f)) return true
         }
 
-        // Solid Chicken Coops & Wooden Fences for each placed Pasture Pen (Gate at bottom-center stays open; animals stay passable)
+        // Solid Coops & Wooden Fences for each placed Pasture Pen (Pigeon pen has NO fence!)
         for (pen in pens) {
-            val left = pen.x - EstateBounds.PEN_HALF_W
-            val right = pen.x + EstateBounds.PEN_HALF_W
-            val top = pen.y - EstateBounds.PEN_HALF_H
-            val bottom = pen.y + EstateBounds.PEN_HALF_H
+            if (pen.penType == "pigeon") {
+                // Pigeon dovecote tower footprint only — NO FENCE
+                if (hitBox(x, y, pen.x, pen.y - 44f, 52f, pen.y + 18f)) return true
+                continue
+            }
+            val halfW = EstateBounds.penHalfW(pen.penType)
+            val halfH = EstateBounds.penHalfH(pen.penType)
+            val left = pen.x - halfW
+            val right = pen.x + halfW
+            val top = pen.y - halfH
+            val bottom = pen.y + halfH
 
-            // Chicken Coop building solid footprint
-            val bx = pen.x - 105f
-            val by = pen.y - 24f
-            if (hitBox(x, y, bx, by - 62f, 64f, by + 6f)) return true
+            // Coop / Barn building solid footprint at upper-left of pen
+            val bx = pen.x - halfW + 95f
+            val by = pen.y - halfH + 110f
+            if (hitBox(x, y, bx, by - 62f, 68f, by + 6f)) return true
 
             // Back fence (top edge)
-            if (hitBox(x, y, pen.x, top - 8f, EstateBounds.PEN_HALF_W + 4f, top + 16f)) return true
+            if (hitBox(x, y, pen.x, top - 8f, halfW + 4f, top + 16f)) return true
             // Left fence
             if (hitBox(x, y, left + 8f, top, 14f, bottom)) return true
             // Right fence
             if (hitBox(x, y, right - 8f, top, 14f, bottom)) return true
             // Front fence (left & right of the open center gate: pen.x - 42..pen.x + 42)
             val gateHalfW = 42f
-            val sideW = (EstateBounds.PEN_HALF_W - gateHalfW) / 2f
+            val sideW = (halfW - gateHalfW) / 2f
             if (hitBox(x, y, left + sideW, bottom - 10f, sideW + 2f, bottom + 12f)) return true
             if (hitBox(x, y, right - sideW, bottom - 10f, sideW + 2f, bottom + 12f)) return true
         }
@@ -1419,8 +1444,8 @@ object WorldLayout {
         }
         // Prevent overlap with existing pasture pens
         for (pen in pens) {
-            if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W + 46f &&
-                kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H + 46f
+            if (kotlin.math.abs(tx - pen.x) < EstateBounds.penHalfW(pen.penType) + 46f &&
+                kotlin.math.abs(ty - pen.y) < EstateBounds.penHalfH(pen.penType) + 46f
             ) return false
         }
         return true
@@ -1430,23 +1455,26 @@ object WorldLayout {
         tx: Float,
         ty: Float,
         plots: List<com.example.data.FarmPlotState>,
-        pens: List<com.example.data.PlacedPasturePen>
+        pens: List<com.example.data.PlacedPasturePen>,
+        penType: String = "chicken"
     ): Boolean {
-        if (tx < 235f || tx > EstateBounds.WIDTH - 235f || ty < 210f || ty > EstateBounds.HEIGHT - 250f) return false
+        val hw = EstateBounds.penHalfW(penType)
+        val hh = EstateBounds.penHalfH(penType)
+        if (tx < hw + 35f || tx > EstateBounds.WIDTH - hw - 35f || ty < hh + 75f || ty > EstateBounds.HEIGHT - hh - 115f) return false
         // Keep clear of House courtyard, Steward NPC, and Exit Gate
-        if (tx in 820f..1380f && ty in 160f..615f) return false
-        if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 165f) return false
-        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 190f) return false
+        if (tx in (1020f - hw)..(1180f + hw) && ty in (295f - hh)..(480f + hh)) return false
+        if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < hw * 0.72f + 45f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < hh + 75f) return false
         // Prevent overlap with existing farm plots
         for (p in plots) {
-            if (kotlin.math.abs(tx - p.x) < EstateBounds.PEN_HALF_W + 46f &&
-                kotlin.math.abs(ty - p.y) < EstateBounds.PEN_HALF_H + 46f
+            if (kotlin.math.abs(tx - p.x) < hw + 46f &&
+                kotlin.math.abs(ty - p.y) < hh + 46f
             ) return false
         }
         // Prevent overlap with existing pasture pens
         for (pen in pens) {
-            if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W * 2f + 20f &&
-                kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H * 2f + 20f
+            if (kotlin.math.abs(tx - pen.x) < hw + EstateBounds.penHalfW(pen.penType) + 20f &&
+                kotlin.math.abs(ty - pen.y) < hh + EstateBounds.penHalfH(pen.penType) + 20f
             ) return false
         }
         return true

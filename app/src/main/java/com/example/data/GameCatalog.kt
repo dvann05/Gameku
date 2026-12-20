@@ -157,7 +157,11 @@ object GameCatalog {
     val items: List<GameItemDef> = listOf(
         // Placeable Estate Items (Free Drop anywhere inside Wilayahku!)
         GameItemDef("farm_plot_item", "Tanah Pertanian", ItemCategory.ESTATE, 100, 250, 0, 5, 0xFF8D6E48, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 petak tanah pertanian!"),
-        GameItemDef("pasture_pen_item", "Kandang Peternakan", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh 1 kandang luas (muat 10 ayam/ternak)!"),
+        GameItemDef("pasture_pen_item", "Kandang Ayam", ItemCategory.ESTATE, 240, 600, 0, 12, 0xFF9C5D32, "Kandang berpagar kayu untuk Ayam Kampung (maks 10 ekor)."),
+        GameItemDef("pen_sheep_item", "Kandang Domba", ItemCategory.ESTATE, 320, 820, 0, 16, 0xFFD9C7A3, "Kandang berpagar luas untuk Domba Putih (maks 4) & Domba Hitam (maks 4) — total 8 ekor!"),
+        GameItemDef("pen_rabbit_item", "Kandang Kelinci", ItemCategory.ESTATE, 280, 720, 0, 14, 0xFFD9A066, "Kandang berpagar kayu untuk Kelinci Lembah (maks 8 ekor)."),
+        GameItemDef("pen_cow_item", "Kandang Sapi", ItemCategory.ESTATE, 420, 1050, 0, 22, 0xFFB8734A, "Kandang berpagar lebar untuk Sapi Perah (maks 6 ekor)."),
+        GameItemDef("pen_pigeon_item", "Kandang Merpati", ItemCategory.ESTATE, 300, 780, 0, 16, 0xFF9FB4C7, "Menara kandang TANPA PAGAR! Maks 10 Merpati bebas terbang di seluruh Wilayahku."),
         GameItemDef("struct_windmill", "Kincir Angin", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE8C85A, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Kincir Angin (+25% panen & +260 Kekuasaan)!"),
         GameItemDef("struct_forge", "Tungku Pandai Besi", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE07A52, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tungku Pandai Besi (+1 tambang & +420 Kekuasaan)!"),
         GameItemDef("struct_watchtower", "Menara Pengawas", ItemCategory.ESTATE, 0, null, 0, 1, 0xFF7FA6C9, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Menara Pengawas (+680 Kekuasaan)!"),
@@ -282,10 +286,24 @@ object GameCatalog {
         GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, 9500, 0, 2200, 0xFFFFF176, "Mitologi Tertinggi • +550 ATK • Aether (+55% DMG, +30% Crit, +65% Bos!)."),
 
         // Livestock Products
-        GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan ayam ternak."),
-        GameItemDef("wool", "Wol Lembut", ItemCategory.LIVESTOCK, 48, null, 0, 4, 0xFFE6ECF2, "Komoditas populer di pasar pemain."),
-        GameItemDef("milk", "Susu Murni", ItemCategory.LIVESTOCK, 64, null, 30, 5, 0xFFD9F1FA, "Minuman bergizi pemulih stamina."),
+        GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan Ayam Kampung. Bahan kue, sate & Keju Lembah."),
+        GameItemDef("wool", "Wol Putih", ItemCategory.LIVESTOCK, 48, null, 0, 4, 0xFFE6ECF2, "Bulu Domba Putih. Bahan utama menenun Kain Wol Putih & Boneka Kelinci."),
+        GameItemDef("wool_black", "Wol Hitam", ItemCategory.LIVESTOCK, 62, null, 0, 6, 0xFF424852, "Bulu Domba Hitam langka. Bahan menenun Kain Wol Hitam berkualitas tinggi."),
+        GameItemDef("rabbit_fur", "Bulu Kelinci Lembut", ItemCategory.LIVESTOCK, 56, null, 0, 5, 0xFFD9B38C, "Bulu halus Kelinci Lembah. Bahan Kain Wol Hitam, Boneka Kelinci & Zirah Kelam."),
+        GameItemDef("milk", "Susu Sapi Murni", ItemCategory.LIVESTOCK, 64, null, 30, 5, 0xFFD9F1FA, "Susu segar Sapi Perah. Pemulih stamina & bahan utama Keju Lembah."),
+        GameItemDef("pigeon_egg", "Telur Merpati", ItemCategory.LIVESTOCK, 52, null, 24, 5, 0xFFF4EFE6, "Telur bergizi dari Merpati Pos. Dapat dimakan atau diolah menjadi Jamuan."),
+        GameItemDef("pigeon_feather", "Bulu Merpati", ItemCategory.LIVESTOCK, 68, null, 0, 6, 0xFFB8C7D9, "Bulu ringan berkilau dari Merpati Pos. Bahan Kain Sutra Aether & Zirah Agung."),
         GameItemDef("golden_horn", "Tanduk Emas", ItemCategory.LIVESTOCK, 150, null, 0, 18, 0xFFF7C948, "Relik langka dari Rusa Emas."),
+
+        // Processed Livestock, Cloth & Armor Craft Chain (Kualitas: Biasa -> Langka -> Epik)
+        GameItemDef("cheese", "Keju Lembah", ItemCategory.CONSUMABLE, 165, null, 65, 9, 0xFFF5C842, "+65 STA • Buff +18% DEF (3 mnt). Diolah dari Susu Sapi Murni & Telur."),
+        GameItemDef("rabbit_charm", "Boneka Kelinci", ItemCategory.CONSUMABLE, 190, null, 40, 12, 0xFFF2D6C9, "Jimat lucu dari Bulu Kelinci & Wol Putih! +40 STA • Buff +25% Speed (3,5 mnt)."),
+        GameItemDef("cloth_linen", "Kain Wol Putih", ItemCategory.RESOURCE, 145, null, 0, 10, 0xFFECEFF1, "Biasa • Tenunan dari 3 Wol Putih. Syarat membuat Baju Zirah Wol."),
+        GameItemDef("cloth_velvet", "Kain Wol Hitam", ItemCategory.RESOURCE, 245, null, 0, 18, 0xFF455A64, "Langka • Tenunan Wol Hitam & Bulu Kelinci. Syarat Baju Zirah Wol Kelam & Kain Aether."),
+        GameItemDef("cloth_aether", "Kain Sutra Aether", ItemCategory.RESOURCE, 460, null, 0, 32, 0xFF7E57C2, "Epik • Kain mistis dari Kain Wol Hitam, Bulu Merpati & Kristal. Syarat Zirah Agung Aether."),
+        GameItemDef("armor_wool", "Baju Zirah Wol", ItemCategory.CONSUMABLE, 340, null, 50, 24, 0xFFB0BEC5, "Biasa • Zirah hangat berlapis Kain Wol Putih & Besi. +50 STA • Buff +20% DEF (4 mnt)."),
+        GameItemDef("armor_shadow", "Baju Zirah Wol Kelam", ItemCategory.CONSUMABLE, 620, null, 70, 44, 0xFF5C6BC0, "Langka • Zirah ringan Kain Wol Hitam & Emas. +70 STA • Buff +30% DEF & +15% Speed (5 mnt)."),
+        GameItemDef("armor_aether", "Baju Zirah Agung Aether", ItemCategory.CONSUMABLE, 1180, null, 100, 82, 0xFFAB47BC, "Epik • Zirah tertinggi Kain Sutra Aether & Sisik Naga! Full STA • Buff +40% DEF & +20% ATK (6 mnt)."),
 
         // Fish
         GameItemDef("tilapia", "Ikan Nila", ItemCategory.FISH, 28, null, 22, 2, 0xFF4FB3D9, "Ikan segar dari Danau Lembah."),
@@ -416,7 +434,11 @@ object GameCatalog {
 
     val animals: List<AnimalDef> = listOf(
         AnimalDef("chicken", "Ayam Kampung", 120, "egg", 180L, 45, 18, 0xFFF7E5C8),
-        AnimalDef("sheep", "Domba Lembah", 240, "wool", 150L, 95, 32, 0xFFE8EEF2),
+        AnimalDef("sheep", "Domba Putih", 240, "wool", 150L, 95, 32, 0xFFE8EEF2),
+        AnimalDef("sheep_black", "Domba Hitam", 290, "wool_black", 160L, 115, 38, 0xFF4B525C),
+        AnimalDef("rabbit", "Kelinci Lembah", 210, "rabbit_fur", 140L, 85, 28, 0xFFD9A679),
+        AnimalDef("cow", "Sapi Perah", 360, "milk", 180L, 140, 46, 0xFFD9F1FA),
+        AnimalDef("pigeon", "Merpati Pos", 220, "pigeon_egg", 150L, 90, 30, 0xFFB8C7D9),
         AnimalDef("golden_stag", "Rusa Emas", 880, "golden_horn", 360L, 380, 95, 0xFFF5C842)
     )
 
@@ -462,8 +484,45 @@ object GameCatalog {
     fun structureIdFromItemId(itemId: String?): String? =
         if (itemId != null && itemId.startsWith("struct_")) itemId.removePrefix("struct_") else null
 
+    fun penTypeFromItemId(itemId: String?): String? = when (itemId) {
+        "pasture_pen_item" -> "chicken"
+        "pen_sheep_item" -> "sheep"
+        "pen_rabbit_item" -> "rabbit"
+        "pen_cow_item" -> "cow"
+        "pen_pigeon_item" -> "pigeon"
+        else -> null
+    }
+
+    fun isPenItem(itemId: String?): Boolean = penTypeFromItemId(itemId) != null
+
+    fun requiredPenTypeForAnimal(animalType: String): String = when (animalType) {
+        "chicken" -> "chicken"
+        "sheep", "sheep_black" -> "sheep"
+        "rabbit" -> "rabbit"
+        "cow" -> "cow"
+        "pigeon" -> "pigeon"
+        else -> "chicken"
+    }
+
+    fun penCapacity(penType: String): Int = when (penType) {
+        "chicken" -> 10
+        "sheep" -> 8 // maks 4 domba putih + 4 domba hitam
+        "rabbit" -> 8
+        "cow" -> 6
+        "pigeon" -> 10
+        else -> 10
+    }
+
+    fun penLabel(penType: String): String = when (penType) {
+        "sheep" -> "Kandang Domba"
+        "rabbit" -> "Kandang Kelinci"
+        "cow" -> "Kandang Sapi"
+        "pigeon" -> "Kandang Merpati"
+        else -> "Kandang Ayam"
+    }
+
     fun isPlaceableEstateItem(itemId: String?): Boolean =
-        itemId == "farm_plot_item" || itemId == "pasture_pen_item" || structureIdFromItemId(itemId) != null
+        itemId == "farm_plot_item" || isPenItem(itemId) || structureIdFromItemId(itemId) != null
 
     val craftRecipes: List<CraftRecipe> = listOf(
         CraftRecipe("craft_bread", "bread", 2, mapOf("wheat" to 2), 14, cookSeconds = 120),
@@ -491,7 +550,15 @@ object GameCatalog {
         CraftRecipe("craft_deadwood_smelt", "gold_ore", 1, mapOf("wood_dead" to 2, "iron_ore" to 1), 28, cookSeconds = 120),
         CraftRecipe("craft_giant_mushroom_stew", "mushroom_stew", 2, mapOf("wood_mushroom" to 2, "garlic" to 1), 54, cookSeconds = 180),
         CraftRecipe("craft_ember_crystal", "crystal", 2, mapOf("wood_ember" to 2, "gold_ore" to 1), 65, cookSeconds = 180),
-        // Pengolahan Ternak, Ikan & Loot Monster Langka
+        // Pengolahan Ternak, Kain, Baju Zirah, Ikan & Loot Monster Langka
+        CraftRecipe("craft_cheese", "cheese", 1, mapOf("milk" to 2, "egg" to 1), 36, cookSeconds = 120),
+        CraftRecipe("craft_rabbit_charm", "rabbit_charm", 1, mapOf("rabbit_fur" to 2, "wool" to 1), 42, cookSeconds = 120),
+        CraftRecipe("craft_cloth_linen", "cloth_linen", 1, mapOf("wool" to 3), 30, cookSeconds = 90),
+        CraftRecipe("craft_cloth_velvet", "cloth_velvet", 1, mapOf("wool_black" to 3, "rabbit_fur" to 1), 48, cookSeconds = 120),
+        CraftRecipe("craft_cloth_aether", "cloth_aether", 1, mapOf("cloth_velvet" to 1, "pigeon_feather" to 3, "crystal" to 1), 75, cookSeconds = 180),
+        CraftRecipe("craft_armor_wool", "armor_wool", 1, mapOf("cloth_linen" to 2, "iron_ore" to 2), 60, cookSeconds = 150),
+        CraftRecipe("craft_armor_shadow", "armor_shadow", 1, mapOf("cloth_velvet" to 2, "gold_ore" to 2, "rabbit_fur" to 2), 95, cookSeconds = 210),
+        CraftRecipe("craft_armor_aether", "armor_aether", 1, mapOf("cloth_aether" to 2, "dragon_scale" to 2, "pigeon_feather" to 2), 160, cookSeconds = 300),
         CraftRecipe("craft_wool_potion", "health_potion", 2, mapOf("wool" to 2, "slime_gel" to 1), 24, cookSeconds = 90),
         CraftRecipe("craft_horn_elixir", "hero_elixir", 2, mapOf("golden_horn" to 1, "milk" to 1), 60, cookSeconds = 210),
         CraftRecipe("craft_koi_feast", "royal_feast", 1, mapOf("golden_koi" to 1, "wheat" to 2), 40, cookSeconds = 150),
@@ -546,7 +613,12 @@ object GameCatalog {
         "mushroom_stew" to FoodBuffDef("+25% DEF", defBonusPercent = 25, durationSec = 180),
         "tropical_smoothie" to FoodBuffDef("+20% ATK • +20% Speed", atkBonusPercent = 20, speedBonusPercent = 20, durationSec = 210),
         "grape_wine" to FoodBuffDef("+25% ATK • +20% DEF", atkBonusPercent = 25, defBonusPercent = 20, durationSec = 210),
-        "starfruit_elixir" to FoodBuffDef("+35% ATK • +25% Spd • +30% DEF", atkBonusPercent = 35, speedBonusPercent = 25, defBonusPercent = 30, durationSec = 300)
+        "starfruit_elixir" to FoodBuffDef("+35% ATK • +25% Spd • +30% DEF", atkBonusPercent = 35, speedBonusPercent = 25, defBonusPercent = 30, durationSec = 300),
+        "cheese" to FoodBuffDef("+18% DEF", defBonusPercent = 18, durationSec = 180),
+        "rabbit_charm" to FoodBuffDef("+25% Speed", speedBonusPercent = 25, durationSec = 210),
+        "armor_wool" to FoodBuffDef("Zirah Wol: +20% DEF", defBonusPercent = 20, durationSec = 240),
+        "armor_shadow" to FoodBuffDef("Zirah Kelam: +30% DEF • +15% Spd", defBonusPercent = 30, speedBonusPercent = 15, durationSec = 300),
+        "armor_aether" to FoodBuffDef("Zirah Aether: +40% DEF • +20% ATK", defBonusPercent = 40, atkBonusPercent = 20, durationSec = 360)
     )
 
     val quests: List<QuestDef> = listOf(

@@ -175,31 +175,50 @@ fun WorldCanvas(
                     }
                 }
 
-                // Chicken Coops & Front Fence inside each Placed Pasture Pen
+                // Coops, Barns & Front Fence inside each Placed Pasture Pen (Pigeon pen has NO fence!)
                 for (pen in state.save.pasturePens) {
-                    val bx = pen.x - 105f
-                    val by = pen.y - 24f
+                    if (pen.penType == "pigeon") {
+                        if (inView(pen.x, pen.y)) {
+                            depthQueue.add((pen.y + 18f) to {
+                                drawBuildingFoundation(pen.x, pen.y + 6f, width = 108f, height = 34f)
+                                drawSprite(atlas.penPigeon, cx = pen.x, bottomY = pen.y + 18f, targetHeight = 176f)
+                            })
+                        }
+                        continue
+                    }
+                    val halfW = EstateBounds.penHalfW(pen.penType)
+                    val halfH = EstateBounds.penHalfH(pen.penType)
+                    val bx = pen.x - halfW + 95f
+                    val by = pen.y - halfH + 110f
+                    val buildingH = when (pen.penType) {
+                        "cow" -> 168f
+                        "sheep" -> 160f
+                        else -> 152f
+                    }
                     if (inView(bx, by)) {
                         depthQueue.add(by to {
-                            drawBuildingFoundation(bx, by - 14f, width = 136f, height = 44f)
-                            drawSprite(atlas.chickenCoop, cx = bx, bottomY = by, targetHeight = 152f)
+                            drawBuildingFoundation(bx, by - 14f, width = 144f, height = 46f)
+                            drawSprite(atlas.penBuildingFor(pen.penType), cx = bx, bottomY = by, targetHeight = buildingH)
                         })
                     }
                     // Front wooden fence with a clear OPEN ENTRANCE ("sela masuk") at bottom-center (depth-sorted)
-                    val bottomY = pen.y + EstateBounds.PEN_HALF_H
+                    val bottomY = pen.y + halfH
                     if (inView(pen.x, bottomY)) {
                         depthQueue.add((bottomY + 6f) to {
-                            val left = pen.x - EstateBounds.PEN_HALF_W
-                            val right = pen.x + EstateBounds.PEN_HALF_W
-                            // Left side of entrance
-                            drawSprite(atlas.fenceStraight, cx = left + 40f, bottomY = bottomY + 6f, targetHeight = 48f)
-                            drawSprite(atlas.fenceStraight, cx = left + 114f, bottomY = bottomY + 6f, targetHeight = 48f)
-                            drawSprite(atlas.fencePost, cx = pen.x - 48f, bottomY = bottomY + 6f, targetHeight = 48f)
-                            // Center (pen.x - 48f .. pen.x + 48f) is OPEN ENTRANCE for player!
-                            // Right side of entrance
-                            drawSprite(atlas.fencePost, cx = pen.x + 48f, bottomY = bottomY + 6f, targetHeight = 48f)
-                            drawSprite(atlas.fenceStraight, cx = right - 114f, bottomY = bottomY + 6f, targetHeight = 48f)
-                            drawSprite(atlas.fenceStraight, cx = right - 40f, bottomY = bottomY + 6f, targetHeight = 48f)
+                            val left = pen.x - halfW
+                            val right = pen.x + halfW
+                            val gateHalfW = 48f
+                            val sideSpan = (halfW - gateHalfW).coerceAtLeast(60f)
+                            val segsPerSide = if (sideSpan > 155f) 3 else 2
+                            val segStep = sideSpan / segsPerSide
+                            for (i in 0 until segsPerSide) {
+                                val lx = left + segStep * (i + 0.5f)
+                                val rx = right - segStep * (i + 0.5f)
+                                drawSprite(atlas.fenceStraight, cx = lx, bottomY = bottomY + 6f, targetHeight = 48f)
+                                drawSprite(atlas.fenceStraight, cx = rx, bottomY = bottomY + 6f, targetHeight = 48f)
+                            }
+                            drawSprite(atlas.fencePost, cx = pen.x - gateHalfW, bottomY = bottomY + 6f, targetHeight = 48f)
+                            drawSprite(atlas.fencePost, cx = pen.x + gateHalfW, bottomY = bottomY + 6f, targetHeight = 48f)
                         })
                     }
                 }
@@ -733,12 +752,23 @@ private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: Game
 }
 
 private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen, atlas: GameSpriteAtlas) {
-    val left = pen.x - EstateBounds.PEN_HALF_W
-    val right = pen.x + EstateBounds.PEN_HALF_W
-    val top = pen.y - EstateBounds.PEN_HALF_H
-    val bottom = pen.y + EstateBounds.PEN_HALF_H
-    val w = EstateBounds.PEN_HALF_W * 2f
-    val h = EstateBounds.PEN_HALF_H * 2f
+    if (pen.penType == "pigeon") {
+        // Pigeon dovecote has NO fence — just a subtle grassy/dirt clearing underneath
+        drawOval(
+            color = Color(0xFF7EC85A).copy(alpha = 0.24f),
+            topLeft = Offset(pen.x - 76f, pen.y - 46f),
+            size = Size(152f, 92f)
+        )
+        return
+    }
+    val halfW = EstateBounds.penHalfW(pen.penType)
+    val halfH = EstateBounds.penHalfH(pen.penType)
+    val left = pen.x - halfW
+    val right = pen.x + halfW
+    val top = pen.y - halfH
+    val bottom = pen.y + halfH
+    val w = halfW * 2f
+    val h = halfH * 2f
 
     // Lush pasture floor
     drawRoundRect(
@@ -754,8 +784,8 @@ private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen, atlas: G
         size = Size(84f, 40f),
         cornerRadius = CornerRadius(14f, 14f)
     )
-    // Back wooden fence along top edge (5 neat straight segments, smaller than the 152f chicken coop!)
-    val topSteps = 5
+    // Back wooden fence along top edge
+    val topSteps = if (w > 440f) 6 else 5
     val segStep = (w - 16f) / topSteps
     for (i in 0 until topSteps) {
         val fx = left + 8f + segStep * (i + 0.5f)
@@ -767,7 +797,7 @@ private fun DrawScope.drawPlacedPasturePenGround(pen: PlacedPasturePen, atlas: G
     drawRect(Color(0xFF6E3F1C), Offset(right - 12f, top + 6f), Size(8f, h - 12f))
     drawRect(Color(0xFFA66B3B), Offset(right - 10f, top + 6f), Size(4f, h - 12f))
 
-    val sideSteps = 4
+    val sideSteps = if (h > 300f) 5 else 4
     val yStep = (h - 24f) / sideSteps
     for (i in 0..sideSteps) {
         val fy = top + 14f + yStep * i
@@ -888,25 +918,30 @@ private fun DrawScope.drawEstatePlacementGhost(
             if (target.canPlace) "Tekan A: Taruh ${structDef?.name ?: "Bangunan"} di Sini" else "Area Terhalang!",
             tx, ty - halfH - 14f, labelPaint
         )
-    } else if (target.itemId == "pasture_pen_item") {
-        val left = tx - EstateBounds.PEN_HALF_W
-        val top = ty - EstateBounds.PEN_HALF_H
+    } else if (GameCatalog.isPenItem(target.itemId)) {
+        val penType = GameCatalog.penTypeFromItemId(target.itemId) ?: "chicken"
+        val halfW = EstateBounds.penHalfW(penType)
+        val halfH = EstateBounds.penHalfH(penType)
+        val left = tx - halfW
+        val top = ty - halfH
         drawRoundRect(
             color = tint.copy(alpha = 0.24f),
             topLeft = Offset(left, top),
-            size = Size(EstateBounds.PEN_HALF_W * 2f, EstateBounds.PEN_HALF_H * 2f),
+            size = Size(halfW * 2f, halfH * 2f),
             cornerRadius = CornerRadius(20f, 20f)
         )
         drawRoundRect(
             color = tint.copy(alpha = 0.85f),
             topLeft = Offset(left, top),
-            size = Size(EstateBounds.PEN_HALF_W * 2f, EstateBounds.PEN_HALF_H * 2f),
+            size = Size(halfW * 2f, halfH * 2f),
             cornerRadius = CornerRadius(20f, 20f),
             style = Stroke(width = 6f)
         )
-        drawSprite(atlas.chickenCoop, cx = tx - 105f, bottomY = ty - 24f, targetHeight = 146f, alpha = pulse)
+        val previewX = if (penType == "pigeon") tx else tx - halfW + 95f
+        val previewY = if (penType == "pigeon") ty + 18f else ty - halfH + 110f
+        drawSprite(atlas.penBuildingFor(penType), cx = previewX, bottomY = previewY, targetHeight = 148f, alpha = pulse)
         drawContext.canvas.nativeCanvas.drawText(
-            if (target.canPlace) "Tekan A: Taruh Kandang di Sini" else "Area Terhalang!",
+            if (target.canPlace) "Tekan A: Taruh ${GameCatalog.penLabel(penType)} di Sini" else "Area Terhalang!",
             tx, top - 14f, labelPaint
         )
     } else {
@@ -1305,13 +1340,24 @@ private fun DrawScope.drawDepletedStump(node: ResourceNode) {
 }
 
 private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Float, atlas: GameSpriteAtlas) {
-    if (anim.animalType == "cow") return
-    val phase = t * 6.5f + anim.x * 0.05f
-    val hop = if (anim.isMoving) kotlin.math.abs(sin(phase)) * 3.5f else 0f
-    val x = anim.x
-    val y = anim.y - hop
+    // Pigeon hiding inside its coop for 3 seconds — do not draw outside!
+    if (anim.animalType == "pigeon" && anim.pigeonState == 3) return
 
-    drawGroundedShadow(anim.x, anim.y + 16f, 36f, 12f, alpha = 0.36f)
+    val phase = t * 6.5f + anim.x * 0.05f
+    val isFlyingPigeon = anim.animalType == "pigeon" && (anim.pigeonState == 1 || anim.pigeonState == 2)
+    val hop = if (anim.isMoving && !isFlyingPigeon) kotlin.math.abs(sin(phase)) * 3.5f else 0f
+    val x = anim.x
+    val y = anim.y - hop - anim.altitude
+
+    val shadowScale = (1f - (anim.altitude / 90f)).coerceIn(0.45f, 1f)
+    val shadowW = when (anim.animalType) {
+        "cow" -> 52f
+        "sheep", "sheep_black" -> 44f
+        "pigeon" -> 28f * shadowScale
+        "rabbit" -> 30f
+        else -> 36f
+    }
+    drawGroundedShadow(anim.x, anim.y + 16f, shadowW, 12f * shadowScale, alpha = 0.36f * shadowScale)
 
     if (anim.animalType == "chicken") {
         val frameIdx = ((t * 7.5f + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 4
@@ -1327,13 +1373,42 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
             atlas.chickenPeckFrames[peckIdx] to !anim.facingRight
         }
         val h = 44f
-        drawSprite(
-            bitmap = sprite,
-            cx = x,
-            bottomY = y + 20f,
-            targetHeight = h,
-            flipX = flipX
-        )
+        drawSprite(bitmap = sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = flipX)
+        if (ready) {
+            val bob = sin(t * 6f) * 3f
+            drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))
+            drawCircle(Color(0xFF121F18), 4f, Offset(x, y - h + 12f + bob))
+        }
+        return
+    }
+
+    val sheet = atlas.getAnimalSheet(anim.animalType)
+    if (sheet != null) {
+        val speedFps = when {
+            isFlyingPigeon -> 11.5f
+            anim.animalType == "rabbit" -> 9.0f
+            anim.isMoving -> 7.0f
+            else -> 4.2f
+        }
+        val frameIdx = ((t * speedFps + anim.animalId.hashCode()).toInt() and 0x7FFFFFFF) % 6
+        val (sprite, flipX) = when {
+            isFlyingPigeon && sheet.fly.isNotEmpty() -> sheet.fly[frameIdx] to !anim.facingRight
+            anim.isMoving -> when (anim.facingDir) {
+                AnimalFacing.DOWN -> sheet.down[frameIdx] to false
+                AnimalFacing.UP -> sheet.up[frameIdx] to false
+                AnimalFacing.LEFT -> sheet.left[frameIdx] to false
+                AnimalFacing.RIGHT -> sheet.right[frameIdx] to false
+            }
+            else -> sheet.eat[frameIdx] to !anim.facingRight
+        }
+        val h = when (anim.animalType) {
+            "cow" -> 76f
+            "sheep", "sheep_black" -> 58f
+            "rabbit" -> 42f
+            "pigeon" -> if (isFlyingPigeon) 46f else 38f
+            else -> 54f
+        }
+        drawSprite(bitmap = sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = flipX)
         if (ready) {
             val bob = sin(t * 6f) * 3f
             drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))

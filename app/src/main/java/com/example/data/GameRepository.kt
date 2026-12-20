@@ -940,7 +940,7 @@ class GameRepository(
         "estateUnlocked" to save.estateUnlocked,
         "pasturePens" to save.pasturePens.take(12).map { it.toMap() },
         "farmPlots" to save.farmPlots.take(32).map { it.toMap() },
-        "animals" to save.animals.filter { it.animalType != "cow" }.take(100).map { it.toMap() },
+        "animals" to save.animals.take(100).map { it.toMap() },
         "questProgress" to save.questProgress.entries.take(40).associate { it.key to it.value.coerceAtLeast(0L) },
         "claimedQuests" to save.claimedQuests.take(40),
         "npcAffinity" to save.npcAffinity.entries.take(20).associate { it.key to it.value.coerceAtLeast(0L) },
@@ -1005,7 +1005,7 @@ class GameRepository(
 
         val parsedAnimals = (data["animals"] as? List<*>)?.mapNotNull { entry ->
             (entry as? Map<*, *>)?.let { LivestockState.fromMap(it) }
-        }?.filter { it.animalType != "cow" } ?: emptyList()
+        } ?: emptyList()
 
         val rawQuests = (data["questProgress"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
             val key = k as? String ?: return@mapNotNull null

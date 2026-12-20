@@ -249,7 +249,9 @@ fun EstateShopPanel(
                             val placedInfo = if (item.id == "farm_plot_item") {
                                 "Terpasang: ${save.farmPlots.size}/${GameCatalog.MAX_FARM_PLOTS} petak • Di Tas: $inBag"
                             } else {
-                                "Terpasang: ${save.pasturePens.size}/${GameCatalog.MAX_PASTURE_PENS} kandang • Di Tas: $inBag"
+                                val pType = GameCatalog.penTypeFromItemId(item.id) ?: "chicken"
+                                val countThisType = save.pasturePens.count { it.penType == pType }
+                                "Terpasang: $countThisType (Total ${save.pasturePens.size}/${GameCatalog.MAX_PASTURE_PENS}) • Di Tas: $inBag"
                             }
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -376,9 +378,11 @@ fun EstateShopPanel(
                                             )
                                         }
                                     }
+                                    val reqPenType = GameCatalog.requiredPenTypeForAnimal(anim.type)
+                                    val hasMatchingPen = save.pasturePens.any { it.penType == reqPenType }
                                     Button(
                                         onClick = { onBuyAnimal(anim.type) },
-                                        enabled = save.gold >= anim.buyPrice && save.pasturePens.isNotEmpty() && save.animals.size < maxAnimals,
+                                        enabled = save.gold >= anim.buyPrice && hasMatchingPen,
                                         colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
                                         modifier = Modifier.height(46.dp)
                                     ) {

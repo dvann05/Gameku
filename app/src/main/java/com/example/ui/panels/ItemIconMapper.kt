@@ -21,7 +21,21 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "stone", "iron_ore" -> R.drawable.ico_iron_ore
     "gold_ore" -> R.drawable.ico_gold_ore
     "crystal" -> R.drawable.ico_crystal
-    "egg", "milk" -> R.drawable.ico_milk_egg
+    "egg" -> R.drawable.ico_milk_egg
+    "milk" -> R.drawable.ico_milk_bottle
+    "wool" -> R.drawable.ico_wool_white
+    "wool_black" -> R.drawable.ico_wool_black
+    "rabbit_fur" -> R.drawable.ico_rabbit_fur
+    "pigeon_egg" -> R.drawable.ico_pigeon_egg
+    "pigeon_feather" -> R.drawable.ico_pigeon_feather
+    "cheese" -> R.drawable.ico_cheese
+    "rabbit_charm" -> R.drawable.ico_rabbit_charm
+    "cloth_linen" -> R.drawable.ico_wool_white
+    "cloth_velvet" -> R.drawable.ico_wool_black
+    "cloth_aether" -> R.drawable.ico_pigeon_feather
+    "armor_wool" -> R.drawable.ico_loot_patched_hide
+    "armor_shadow" -> R.drawable.ico_loot_polar_plate
+    "armor_aether" -> R.drawable.ico_loot_rusted_shield
     "tilapia", "spark_eel" -> R.drawable.ico_tilapia
     "golden_koi", "aether_carp" -> R.drawable.ico_golden_koi
     "bread" -> R.drawable.ico_bread
@@ -40,6 +54,10 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     // Placeable Estate Items
     "farm_plot_item" -> R.drawable.spr_soil_dry
     "pasture_pen_item" -> R.drawable.spr_chicken_coop
+    "pen_sheep_item" -> R.drawable.spr_pen_sheep
+    "pen_rabbit_item" -> R.drawable.spr_pen_rabbit
+    "pen_cow_item" -> R.drawable.spr_pen_cow
+    "pen_pigeon_item" -> R.drawable.spr_pen_pigeon
     "struct_windmill" -> R.drawable.spr_bldg_windmill_f0
     "struct_forge" -> R.drawable.spr_bldg_forge_f0
     "struct_watchtower" -> R.drawable.spr_bldg_watchtower_f0

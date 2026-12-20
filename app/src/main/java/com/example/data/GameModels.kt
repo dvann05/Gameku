@@ -47,19 +47,22 @@ data class FarmPlotState(
 data class PlacedPasturePen(
     val penId: String = "",
     val x: Float = 900f,
-    val y: Float = 860f
+    val y: Float = 860f,
+    val penType: String = "chicken"
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "penId" to penId,
         "x" to x.toDouble(),
-        "y" to y.toDouble()
+        "y" to y.toDouble(),
+        "penType" to penType
     )
 
     companion object {
         fun fromMap(map: Map<*, *>): PlacedPasturePen = PlacedPasturePen(
             penId = map["penId"] as? String ?: "pen_${System.currentTimeMillis()}",
             x = (map["x"] as? Number)?.toFloat() ?: 900f,
-            y = (map["y"] as? Number)?.toFloat() ?: 860f
+            y = (map["y"] as? Number)?.toFloat() ?: 860f,
+            penType = map["penType"] as? String ?: "chicken"
         )
     }
 }
