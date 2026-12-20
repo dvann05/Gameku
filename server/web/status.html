@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Status Server Live — Lembah Agung</title>
+  <meta name="description" content="Pantau status server multiplayer Lembah Agung secara real-time.">
+  <meta name="theme-color" content="#11241B">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --canopy: #11241B;
+      --canopy-mid: #1B3729;
+      --parchment: #F7EEDB;
+      --parchment-bright: #FFFBF2;
+      --gold: #D49B35;
+      --gold-bright: #E8B857;
+      --oak: #C7A267;
+      --ink: #2C1D11;
+      --ink-muted: #5F4733;
+      --emerald: #2ECC71;
+      --ruby: #D94A4A;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(212, 155, 53, 0.16), transparent 60%),
+        var(--canopy);
+      color: #F6EEDB;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    .topbar {
+      border-bottom: 1px solid rgba(212, 155, 53, 0.35);
+      background: rgba(17, 36, 27, 0.95);
+      padding: 14px 20px;
+    }
+    .topbar-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar a {
+      color: #F6EEDB;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .topbar a:hover { color: var(--gold-bright); }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    .status-banner {
+      background: linear-gradient(155deg, rgba(37, 74, 56, 0.72), rgba(17, 36, 27, 0.95));
+      border: 1.5px solid rgba(212, 155, 53, 0.55);
+      border-radius: 20px;
+      padding: 30px 28px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .dot-ring {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #9CA3AF;
+      flex-shrink: 0;
+    }
+    .dot-ring.online {
+      background: var(--emerald);
+      box-shadow: 0 0 0 6px rgba(46, 204, 113, 0.22);
+    }
+    .dot-ring.offline {
+      background: var(--ruby);
+      box-shadow: 0 0 0 6px rgba(217, 74, 74, 0.22);
+    }
+    h1 {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      color: #FFF9EB;
+      line-height: 1.2;
+    }
+    .sub {
+      font-size: 0.9rem;
+      color: rgba(246, 238, 219, 0.76);
+      margin-top: 2px;
+    }
+    .refresh-btn {
+      font-family: inherit;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(212, 155, 53, 0.55);
+      background: rgba(255, 251, 242, 0.08);
+      color: #FFF9EB;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .refresh-btn:hover { background: rgba(212, 155, 53, 0.2); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .metric {
+      background: rgba(255, 251, 242, 0.05);
+      border: 1px solid rgba(212, 155, 53, 0.32);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .metric .val {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .metric .lbl {
+      font-size: 0.85rem;
+      color: rgba(246, 238, 219, 0.76);
+    }
+    .info-card {
+      background: var(--parchment-bright);
+      color: var(--ink);
+      border: 1.5px solid var(--oak);
+      border-radius: 16px;
+      padding: 24px 26px;
+    }
+    .info-card h2 {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.18rem;
+      color: var(--canopy);
+      margin-bottom: 14px;
+    }
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    .info-table td {
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(199, 162, 103, 0.4);
+    }
+    .info-table tr:last-child td { border-bottom: none; }
+    .info-table td:first-child {
+      color: var(--ink-muted);
+      font-weight: 600;
+      width: 42%;
+    }
+    .info-table td:last-child {
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .rooms-empty {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+    .updated-note {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: rgba(246, 238, 219, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/">&larr; Kembali ke Lembah Agung</a>
+      <a href="/download/LembahAgung-v1.26.1.apk" download>Unduh APK v1.26.1</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="status-banner">
+      <div class="status-left">
+        <span id="dot" class="dot-ring"></span>
+        <div>
+          <h1 id="headline">Memeriksa Server...</h1>
+          <p class="sub" id="subline">Menghubungkan ke server multiplayer Lembah Agung</p>
+        </div>
+      </div>
+      <button type="button" class="refresh-btn" id="btn-refresh">Perbarui Sekarang</button>
+    </section>
+
+    <section class="metrics" aria-live="polite">
+      <div class="metric">
+        <div class="val" id="m-online">-</div>
+        <div class="lbl">Pemain Online</div>
+      </div>
+      <div class="metric">
+        <div class="val" id="m-rooms">-</div>
+        <div class="lbl">Room Aktif</div>
+      </div>
+      <div class="metric">
+        <div class="val" id="m-hz">-</div>
+        <div class="lbl">Tick Rate Live</div>
+      </div>
+      <div class="metric">
+        <div class="val" id="m-ping">-</div>
+        <div class="lbl">Respon Server</div>
+      </div>
+    </section>
+
+    <section class="info-card">
+      <h2>Detail Layanan Multiplayer</h2>
+      <table class="info-table">
+        <tr><td>Nama Layanan</td><td id="d-service">lembahagung-multiplayer</td></tr>
+        <tr><td>Alamat WebSocket</td><td>wss://lembahagung.my.id/ws</td></tr>
+        <tr><td>Enkripsi</td><td>SSL / TLS Aktif (HTTPS &amp; WSS)</td></tr>
+        <tr><td>Waktu Aktif (Uptime)</td><td id="d-uptime">-</td></tr>
+        <tr><td>Ringkasan Room</td><td id="d-rooms">-</td></tr>
+      </table>
+    </section>
+
+    <p class="updated-note" id="updated-note">Diperbarui otomatis setiap 10 detik</p>
+  </main>
+
+  <script>
+    function formatUptime(sec) {
+      if (typeof sec !== 'number' || sec < 0) return '-';
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (d > 0) return d + ' hari ' + h + ' jam ' + m + ' menit';
+      if (h > 0) return h + ' jam ' + m + ' menit';
+      return m + ' menit';
+    }
+
+    async function refreshStatus() {
+      const dot = document.getElementById('dot');
+      const headline = document.getElementById('headline');
+      const subline = document.getElementById('subline');
+      const t0 = performance.now();
+      try {
+        const res = await fetch('/health', { cache: 'no-store' });
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        dot.className = 'dot-ring online';
+        headline.textContent = 'Semua Sistem Normal';
+        subline.textContent = 'Server multiplayer aktif dan siap menerima pemain.';
+        document.getElementById('m-online').textContent = String(data.online ?? 0);
+        document.getElementById('m-rooms').textContent = String(data.rooms ?? 0);
+        document.getElementById('m-hz').textContent = (data.broadcastHz ?? 12) + ' Hz';
+        document.getElementById('m-ping').textContent = ms + ' ms';
+        document.getElementById('d-service').textContent = data.service || 'lembahagung-multiplayer';
+        document.getElementById('d-uptime').textContent = formatUptime(data.uptimeSec);
+
+        const summary = data.roomSummary || {};
+        const entries = Object.entries(summary);
+        document.getElementById('d-rooms').textContent = entries.length
+          ? entries.map(([k, v]) => k + ' (' + v + ' pemain)').join(', ')
+          : 'Belum ada pemain di dalam room saat ini';
+
+        const now = new Date().toLocaleTimeString('id-ID');
+        document.getElementById('updated-note').textContent = 'Terakhir diperbarui pukul ' + now + ' (otomatis tiap 10 detik)';
+      } catch (e) {
+        dot.className = 'dot-ring offline';
+        headline.textContent = 'Server Sedang Pemeliharaan';
+        subline.textContent = 'Tidak dapat terhubung ke server multiplayer untuk sementara.';
+        document.getElementById('m-ping').textContent = '-';
+      }
+    }
+
+    document.getElementById('btn-refresh').addEventListener('click', refreshStatus);
+    refreshStatus();
+    setInterval(refreshStatus, 10000);
+  </script>
+</body>
+</html>

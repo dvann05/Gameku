@@ -29,5 +29,6 @@ google-services.json
 server/node_modules/
 server/.env
 server/logs/
+server/web/assets/
 *service-account*.json
 firebase-service-account.json

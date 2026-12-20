@@ -16,10 +16,10 @@ android {
     applicationId = "com.aistudio.lembahagung.xkrvtm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 31
-    versionName = "1.26.0"
+    versionCode = 32
+    versionName = "1.26.1"
 
-    buildConfigField("String", "MP_WS_URL", "\"ws://191.222.39.82/ws\"")
+    buildConfigField("String", "MP_WS_URL", "\"wss://lembahagung.my.id/ws\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

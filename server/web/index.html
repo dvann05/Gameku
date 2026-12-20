@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android</title>
+  <meta name="description" content="Unduh Lembah Agung v1.26.1 untuk Android. Game RPG 2D Nusantara dengan 5 Tier kostum karakter, 12 tingkat Istana Wilayahku, 30 senjata, 32 bibit panen, Boss Raid, dan multiplayer real-time.">
+  <meta property="og:title" content="Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android">
+  <meta property="og:description" content="Jelajahi dunia luas, bangun Wilayahku hingga Istana Lv.12, koleksi 30 pedang, tumbangkan Boss Raid, dan bermain live bersama pemain lain.">
+  <meta property="og:image" content="https://lembahagung.my.id/assets/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lembahagung.my.id">
+  <meta name="theme-color" content="#11241B">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --canopy: #11241B;
+      --canopy-mid: #1B3729;
+      --canopy-light: #254A38;
+      --parchment: #F7EEDB;
+      --parchment-bright: #FFFBF2;
+      --parchment-shade: #EDE0C2;
+      --gold: #D49B35;
+      --gold-bright: #E8B857;
+      --gold-deep: #966412;
+      --oak: #C7A267;
+      --ink: #2C1D11;
+      --ink-muted: #5F4733;
+      --cream-text: #F6EEDB;
+      --cream-muted: rgba(246, 238, 219, 0.78);
+      --emerald-live: #2ECC71;
+      --ruby: #D94A4A;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--parchment);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: "Cinzel", Georgia, "Times New Roman", serif;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    img, video { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    /* Navigation */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(17, 36, 27, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(212, 155, 53, 0.35);
+      color: var(--cream-text);
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold);
+    }
+
+    .brand-name {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--cream-text);
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      display: block;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--cream-muted);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .nav-links a {
+      color: var(--cream-muted);
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover, .nav-links a:focus-visible {
+      color: var(--gold-bright);
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+      color: #1F1408 !important;
+      font-weight: 800;
+      font-size: 0.88rem;
+      border: 1px solid #F2CE7A;
+      box-shadow: 0 4px 14px rgba(212, 155, 53, 0.25);
+    }
+
+    .nav-cta:hover { filter: brightness(1.06); }
+
+    /* Hero Band */
+    .hero-band {
+      background:
+        radial-gradient(ellipse 75% 65% at 72% 38%, rgba(212, 155, 53, 0.2), transparent 68%),
+        radial-gradient(ellipse 60% 55% at 12% 85%, rgba(46, 204, 113, 0.12), transparent 65%),
+        linear-gradient(180deg, #0D1D15 0%, var(--canopy) 55%, #163023 100%);
+      color: var(--cream-text);
+      padding: 52px 0 68px;
+      border-bottom: 3px solid var(--gold);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 44px;
+      align-items: center;
+    }
+
+    .server-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 251, 242, 0.08);
+      border: 1px solid rgba(212, 155, 53, 0.4);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--cream-text);
+      margin-bottom: 18px;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #9CA3AF;
+      flex-shrink: 0;
+    }
+
+    .pulse-dot.online {
+      background: var(--emerald-live);
+      box-shadow: 0 0 0 4px rgba(46, 204, 113, 0.24);
+    }
+
+    .pulse-dot.offline { background: var(--ruby); }
+
+    .hero-title {
+      font-size: clamp(2.1rem, 4.1vw, 3.25rem);
+      line-height: 1.12;
+      color: #FFF9EB;
+      margin-bottom: 16px;
+    }
+
+    .hero-desc {
+      font-size: 1.04rem;
+      color: var(--cream-muted);
+      max-width: 56ch;
+      margin-bottom: 26px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 26px;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 26px;
+      border-radius: 13px;
+      background: linear-gradient(180deg, #EFC264 0%, var(--gold) 100%);
+      color: #1F1306;
+      font-weight: 800;
+      font-size: 1.02rem;
+      border: 1.5px solid #F7DA94;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(150, 100, 18, 0.4);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-download:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
+    .btn-download small {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      opacity: 0.84;
+      line-height: 1.15;
+    }
+
+    .btn-outline-light {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 15px 22px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(246, 238, 219, 0.34);
+      background: rgba(255, 251, 242, 0.05);
+      color: var(--cream-text);
+      font-weight: 700;
+      font-size: 0.96rem;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn-outline-light:hover {
+      background: rgba(255, 251, 242, 0.12);
+      border-color: var(--gold-bright);
+    }
+
+    .hero-facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(212, 155, 53, 0.25);
+      max-width: 560px;
+    }
+
+    .fact-num {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.2;
+    }
+
+    .fact-label {
+      font-size: 0.8rem;
+      color: var(--cream-muted);
+    }
+
+    /* Interactive Character Tier Stage */
+    .stage-panel {
+      background: linear-gradient(160deg, rgba(37, 74, 56, 0.82), rgba(17, 36, 27, 0.96));
+      border: 1.5px solid rgba(212, 155, 53, 0.58);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 24px 52px rgba(0, 0, 0, 0.42);
+    }
+
+    .stage-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stage-title {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1rem;
+      color: #FFF4D8;
+    }
+
+    .stage-level {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--gold-bright);
+      background: rgba(212, 155, 53, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 155, 53, 0.38);
+      white-space: nowrap;
+    }
+
+    .video-shell {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #183024 0%, #0A150F 100%);
+      border: 1px solid rgba(212, 155, 53, 0.35);
+      width: min(100%, 248px);
+      aspect-ratio: 9 / 16;
+      margin: 0 auto 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-shell video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .tier-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin-bottom: 11px;
+    }
+
+    .tier-btn {
+      font-family: inherit;
+      padding: 9px 4px;
+      border-radius: 9px;
+      border: 1px solid rgba(246, 238, 219, 0.22);
+      background: rgba(255, 251, 242, 0.06);
+      color: var(--cream-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tier-btn:hover {
+      border-color: var(--gold-bright);
+      color: #FFF;
+    }
+
+    .tier-btn[aria-selected="true"] {
+      background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+      color: #1F1306;
+      border-color: #F7DA94;
+    }
+
+    .tier-desc {
+      font-size: 0.85rem;
+      color: var(--cream-muted);
+      text-align: center;
+      min-height: 2.6em;
+    }
+
+    /* Section Base */
+    .band { padding: 68px 0; }
+
+    .band-dark {
+      background: linear-gradient(180deg, #13281E 0%, #193527 100%);
+      color: var(--cream-text);
+      border-top: 2px solid var(--gold);
+      border-bottom: 2px solid var(--gold);
+    }
+
+    .band-shaded {
+      background: var(--parchment-shade);
+      border-top: 1px solid rgba(150, 100, 18, 0.22);
+      border-bottom: 1px solid rgba(150, 100, 18, 0.22);
+    }
+
+    .section-head {
+      max-width: 72ch;
+      margin-bottom: 32px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.65rem, 3vw, 2.3rem);
+      line-height: 1.2;
+      color: var(--canopy);
+      margin-bottom: 10px;
+    }
+
+    .band-dark .section-head h2 { color: #FFF7E4; }
+    .section-head p { font-size: 0.99rem; color: var(--ink-muted); }
+    .band-dark .section-head p { color: var(--cream-muted); }
+
+    /* Game Systems Strip (10 Real HUD Icons) */
+    .systems-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .system-card {
+      background: var(--parchment-bright);
+      border: 1.5px solid var(--oak);
+      border-radius: var(--radius-md);
+      padding: 16px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .system-card img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 5px rgba(44, 29, 17, 0.16));
+    }
+
+    .system-card h3 {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: var(--canopy);
+      margin-bottom: 2px;
+    }
+
+    .system-card p {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    /* Interactive Game Encyclopedia */
+    .cat-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .cat-tab {
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: 1.5px solid var(--oak);
+      background: var(--parchment-bright);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .cat-tab:hover { border-color: var(--gold-deep); }
+
+    .cat-tab[aria-selected="true"] {
+      background: var(--canopy);
+      border-color: var(--gold);
+      color: #FFF7E4;
+      box-shadow: 0 6px 16px rgba(17, 36, 27, 0.22);
+    }
+
+    .cat-count {
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(212, 155, 53, 0.2);
+      color: var(--gold-deep);
+    }
+
+    .cat-tab[aria-selected="true"] .cat-count {
+      background: rgba(212, 155, 53, 0.28);
+      color: var(--gold-bright);
+    }
+
+    .cat-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--parchment-bright);
+      border: 1px solid rgba(199, 162, 103, 0.65);
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    .cat-meta strong { color: var(--canopy); }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 14px;
+    }
+
+    .catalog-grid.wide {
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    }
+
+    .item-card {
+      background: var(--parchment-bright);
+      border: 1.5px solid var(--oak);
+      border-radius: var(--radius-md);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+    }
+
+    .item-art {
+      height: 92px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      background: radial-gradient(circle, rgba(212, 155, 53, 0.14) 0%, transparent 72%);
+      border-radius: 10px;
+    }
+
+    .catalog-grid.wide .item-art { height: 132px; }
+
+    .item-art img {
+      max-height: 82px;
+      max-width: 90%;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 10px rgba(44, 29, 17, 0.16));
+    }
+
+    .catalog-grid.wide .item-art img { max-height: 122px; }
+
+    .item-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      border: 1px solid transparent;
+    }
+
+    .r-biasa { background: #EFE7D4; color: #5F4733; border-color: #C7A267; }
+    .r-langka { background: #E1F2E8; color: #196B42; border-color: #6CC296; }
+    .r-epik { background: #E3ECF8; color: #1F4E8C; border-color: #7FA7D9; }
+    .r-legendaris { background: #FBF0D3; color: #966412; border-color: #D49B35; }
+    .r-mitologi { background: #F7E1E6; color: #942038; border-color: #D87488; }
+
+    .item-title {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--canopy);
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+
+    .item-sub {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      line-height: 1.4;
+    }
+
+    /* Live Multiplayer Band */
+    .mp-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 32px;
+      align-items: center;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .telemetry-cell {
+      background: rgba(255, 251, 242, 0.06);
+      border: 1px solid rgba(212, 155, 53, 0.35);
+      border-radius: var(--radius-md);
+      padding: 18px;
+    }
+
+    .telemetry-val {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    .telemetry-lbl { font-size: 0.84rem; color: var(--cream-muted); }
+
+    .mp-points {
+      list-style: none;
+      display: grid;
+      gap: 11px;
+      margin-top: 18px;
+    }
+
+    .mp-points li {
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 251, 242, 0.06);
+      border-left: 3px solid var(--gold);
+      font-size: 0.93rem;
+      color: var(--cream-text);
+    }
+
+    /* Download & Install Section */
+    .download-box {
+      background: var(--parchment-bright);
+      border: 2px solid var(--gold);
+      border-radius: var(--radius-lg);
+      padding: 34px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 22px;
+      font-size: 0.92rem;
+    }
+
+    .spec-table td {
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(199, 162, 103, 0.45);
+    }
+
+    .spec-table td:first-child { color: var(--ink-muted); font-weight: 600; width: 44%; }
+    .spec-table td:last-child { font-weight: 700; color: var(--ink); }
+
+    .steps-list {
+      list-style: none;
+      display: grid;
+      gap: 13px;
+      counter-reset: install-step;
+    }
+
+    .steps-list li {
+      counter-increment: install-step;
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 14px;
+      align-items: start;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--parchment);
+      border: 1px solid rgba(199, 162, 103, 0.55);
+    }
+
+    .steps-list li::before {
+      content: counter(install-step);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--canopy);
+      color: var(--gold-bright);
+      font-family: "Cinzel", Georgia, serif;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+    }
+
+    .steps-list strong { display: block; color: var(--canopy); margin-bottom: 2px; font-size: 0.95rem; }
+    .steps-list span { font-size: 0.87rem; color: var(--ink-muted); }
+
+    /* Changelog & FAQ */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 30px;
+      align-items: start;
+    }
+
+    .changelog-card {
+      background: var(--parchment-bright);
+      border: 1.5px solid var(--oak);
+      border-radius: var(--radius-md);
+      padding: 24px 26px;
+    }
+
+    .changelog-card h3 { font-size: 1.25rem; color: var(--canopy); margin-bottom: 6px; }
+    .changelog-meta { font-size: 0.85rem; color: var(--ink-muted); margin-bottom: 14px; }
+    .changelog-card ul { padding-left: 18px; display: grid; gap: 8px; font-size: 0.92rem; }
+
+    .faq-list { display: grid; gap: 12px; }
+
+    details.faq-item {
+      background: var(--parchment-bright);
+      border: 1.5px solid var(--oak);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+    }
+
+    details.faq-item summary {
+      font-weight: 700;
+      color: var(--canopy);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    details.faq-item summary::after { content: "+"; font-size: 1.25rem; font-weight: 700; color: var(--gold-deep); }
+    details.faq-item[open] summary::after { content: "\2212"; }
+    details.faq-item p { margin-top: 10px; font-size: 0.91rem; color: var(--ink-muted); }
+
+    /* Footer */
+    .site-footer {
+      background: var(--canopy);
+      color: var(--cream-muted);
+      padding: 34px 0;
+      border-top: 2px solid var(--gold);
+      font-size: 0.9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; font-weight: 600; }
+    .footer-links a:hover { color: var(--gold-bright); }
+
+    a:focus-visible, button:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--gold-bright);
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 1020px) {
+      .systems-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 940px) {
+      .hero-grid, .mp-grid, .download-box, .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .nav-links a:not(.nav-cta) { display: none; }
+      .hero-band { padding: 34px 0 48px; }
+      .band { padding: 48px 0; }
+      .hero-facts { grid-template-columns: repeat(2, 1fr); }
+      .systems-grid { grid-template-columns: 1fr; }
+      .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .catalog-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .download-box { padding: 22px 18px; }
+      .btn-download, .btn-outline-light { width: 100%; justify-content: center; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn-download, .btn-outline-light, .tier-btn, .cat-tab { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="/" class="brand">
+        <img src="/assets/icon.png" alt="Ikon Lembah Agung">
+        <span>
+          <span class="brand-name">Lembah Agung</span>
+          <span class="brand-sub">RPG Petualangan Nusantara</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#fitur">Sistem Game</a>
+        <a href="#ensiklopedia">Ensiklopedia</a>
+        <a href="#server">Server Live</a>
+        <a href="#unduh">Unduh</a>
+        <a href="/status">Status</a>
+        <a href="/download/LembahAgung-v1.26.1.apk" download class="nav-cta">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Unduh APK
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero + Full-Body Tier 1-5 Stage -->
+    <section class="hero-band">
+      <div class="container hero-grid">
+        <div>
+          <div class="server-pill">
+            <span id="hero-dot" class="pulse-dot"></span>
+            <span id="hero-status">Menghubungkan ke server multiplayer...</span>
+          </div>
+          <h1 class="hero-title">Jelajahi Lembah Agung, Bangun Istana, dan Bertarung Bersama</h1>
+          <p class="hero-desc">
+            Game RPG 2D Android bernuansa kerajaan Nusantara. Miliki Wilayahku hingga Istana Lv.12, koleksi 30 pedang dan 5 Tier kostum karakter, panen 32 buah dan sayur, kalahkan Boss Raid, dan bermain live bersama pemain lain.
+          </p>
+          <div class="hero-actions">
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="btn-download">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>
+                Unduh APK v1.26.1
+                <small>Android 7.0+ (32,8 MB) — Gratis</small>
+              </span>
+            </a>
+            <a href="#ensiklopedia" class="btn-outline-light">Lihat Semua Isi Game</a>
+          </div>
+          <div class="hero-facts">
+            <div>
+              <div class="fact-num">5 Tier</div>
+              <div class="fact-label">Kostum Karakter</div>
+            </div>
+            <div>
+              <div class="fact-num">30</div>
+              <div class="fact-label">Senjata Pedang</div>
+            </div>
+            <div>
+              <div class="fact-num">12 Lv</div>
+              <div class="fact-label">Istana Wilayahku</div>
+            </div>
+            <div>
+              <div class="fact-num">32</div>
+              <div class="fact-label">Bibit Panen</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-panel" aria-label="Pratinjau Kostum Karakter Tier 1 sampai 5">
+          <div class="stage-top">
+            <h2 class="stage-title" id="tier-title">Kostum Tier 1 — Perintis Lembah</h2>
+            <span class="stage-level" id="tier-req">Lv. 1 – 5</span>
+          </div>
+          <div class="video-shell">
+            <video id="tier-video" src="/assets/videos/preview_char_t1.mp4" autoplay loop muted playsinline preload="metadata"></video>
+          </div>
+          <div class="tier-tabs" role="tablist" aria-label="Pilih Tier Kostum">
+            <button type="button" class="tier-btn" role="tab" aria-selected="true" data-tier="1">Tier 1</button>
+            <button type="button" class="tier-btn" role="tab" aria-selected="false" data-tier="2">Tier 2</button>
+            <button type="button" class="tier-btn" role="tab" aria-selected="false" data-tier="3">Tier 3</button>
+            <button type="button" class="tier-btn" role="tab" aria-selected="false" data-tier="4">Tier 4</button>
+            <button type="button" class="tier-btn" role="tab" aria-selected="false" data-tier="5">Tier 5</button>
+          </div>
+          <p class="tier-desc" id="tier-desc">Pakaian petualang awal untuk memulai penjelajahan, bertani, memancing, dan bertarung di Alun-Alun.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10 Core Game Systems with Real In-Game HUD Icons -->
+    <section id="fitur" class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>10 Sistem Lengkap di Dalam Lembah Agung</h2>
+          <p>Semua fitur utama tersedia langsung dari HUD permainan dan saling terhubung dalam satu dunia RPG multiplayer.</p>
+        </div>
+        <div class="systems-grid">
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_tas.webp" alt="Menu Tas" loading="lazy">
+            <div><h3>Tas Grid &amp; Dapur</h3><p>Kelola hasil panen, pedang, potion, dan masak 9 resep buff kerajaan.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_kostum.webp" alt="Menu Kostum" loading="lazy">
+            <div><h3>Kostum Tier 1–5</h3><p>Buka 5 tingkat kostum karakter dengan animasi aksi dan bonus atribut.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_bangun.webp" alt="Menu Bangun" loading="lazy">
+            <div><h3>Wilayahku Lv.12</h3><p>Bangun istana pribadi, tata ladang grid, dan pelihara hingga 100 ternak.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_misi.webp" alt="Menu Misi" loading="lazy">
+            <div><h3>28 Misi &amp; Penunjuk</h3><p>14 Misi Harian dan 14 Misi Mingguan dengan panah penunjuk arah otomatis.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_raid.webp" alt="Menu Boss Raid" loading="lazy">
+            <div><h3>Boss Raid Epik</h3><p>Tumbangkan Titan Kristal dan Raja Naga Ignis demi relik langka.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_party.webp" alt="Menu Party" loading="lazy">
+            <div><h3>Party Bersama</h3><p>Bentuk tim dengan pemain lain untuk berburu monster dan Boss Raid.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_trade.webp" alt="Menu Trade" loading="lazy">
+            <div><h3>Pasar Trade</h3><p>Jual beli hasil panen, bijih tambang, dan loot antar pemain secara bebas.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_sosial.webp" alt="Menu Sosial" loading="lazy">
+            <div><h3>Chat Desa Live</h3><p>Chat real-time dengan gelembung pesan 4 detik langsung di atas karakter.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_rank.webp" alt="Menu Peringkat" loading="lazy">
+            <div><h3>Leaderboard</h3><p>Papan peringkat level, kekayaan emas, dan kekuatan karakter se-Lembah.</p></div>
+          </div>
+          <div class="system-card">
+            <img src="/assets/catalog/ui_btn_peta.webp" alt="Menu Peta" loading="lazy">
+            <div><h3>Peta &amp; Bioma Luas</h3><p>Jelajahi Alun-Alun, Hutan Rimba, Tambang Kristal, Danau, dan Pantai.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full Visual Game Encyclopedia (All 127 Real Sprites) -->
+    <section id="ensiklopedia" class="band band-shaded">
+      <div class="container">
+        <div class="section-head">
+          <h2>Ensiklopedia Visual Lengkap Lembah Agung</h2>
+          <p>Pilih kategori di bawah untuk melihat seluruh aset asli yang bisa kamu temui, bangun, panen, dan koleksi di dalam game.</p>
+        </div>
+
+        <div class="cat-tabs" role="tablist" aria-label="Kategori Ensiklopedia Game">
+          <button type="button" class="cat-tab" role="tab" aria-selected="true" data-cat="houses">Istana Wilayahku <span class="cat-count">12</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="swords">Senjata Pedang <span class="cat-count">30</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="crops">Buah &amp; Sayur <span class="cat-count">32</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="monsters">Monster &amp; Boss <span class="cat-count">15</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="world">Bangunan, NPC &amp; Ternak <span class="cat-count">18</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="items">Material, Ikan &amp; Dapur <span class="cat-count">10</span></button>
+        </div>
+
+        <div class="cat-meta" id="cat-meta"></div>
+        <div class="catalog-grid wide" id="catalog-grid"></div>
+      </div>
+    </section>
+
+    <!-- Live Multiplayer Band -->
+    <section id="server" class="band band-dark">
+      <div class="container mp-grid">
+        <div>
+          <div class="section-head" style="margin-bottom: 18px;">
+            <h2>Server Multiplayer Resmi Aktif 24/7</h2>
+            <p>Terhubung aman melalui WebSocket terenkripsi SSL (<code>wss://lembahagung.my.id/ws</code>) dengan sinkronisasi posisi live, chat desa, dan cloud save akun Google.</p>
+          </div>
+          <ul class="mp-points">
+            <li><strong>Gelembung Chat Live:</strong> Pesan yang dikirim muncul langsung di atas kepala karakter dan tersusun rapi di panel Sosial.</li>
+            <li><strong>Anti-Hilang Progres:</strong> Auto-save ke akun Google plus cadangan lokal otomatis setiap 20 detik.</li>
+            <li><strong>Pantau Live:</strong> Lihat detail lengkap ping, room aktif, dan uptime di <a href="/status" style="color: var(--gold-bright); text-decoration: underline;">halaman Status Server</a>.</li>
+          </ul>
+        </div>
+        <div class="telemetry-grid" aria-live="polite">
+          <div class="telemetry-cell">
+            <div class="telemetry-val" id="stat-state">Memeriksa</div>
+            <div class="telemetry-lbl">Status Server</div>
+          </div>
+          <div class="telemetry-cell">
+            <div class="telemetry-val" id="stat-players">-</div>
+            <div class="telemetry-lbl">Pemain Online</div>
+          </div>
+          <div class="telemetry-cell">
+            <div class="telemetry-val" id="stat-hz">-</div>
+            <div class="telemetry-lbl">Tick Rate Live</div>
+          </div>
+          <div class="telemetry-cell">
+            <div class="telemetry-val" id="stat-uptime">-</div>
+            <div class="telemetry-lbl">Waktu Aktif Server</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download & Installation Guide -->
+    <section id="unduh" class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>Unduh Lembah Agung untuk Android</h2>
+          <p>File APK resmi langsung dari server <strong>lembahagung.my.id</strong>, gratis dimainkan, dan selalu diperbarui.</p>
+        </div>
+
+        <div class="download-box">
+          <div>
+            <h3 style="font-size: 1.45rem; color: var(--canopy); margin-bottom: 6px;">Lembah Agung v1.26.1</h3>
+            <p style="color: var(--ink-muted); font-size: 0.94rem;">Paket pemasangan resmi Android (signed release APK).</p>
+
+            <table class="spec-table">
+              <tr><td>Versi Terbaru</td><td>v1.26.1 (Build 32)</td></tr>
+              <tr><td>Ukuran File</td><td>32,8 MB</td></tr>
+              <tr><td>Sistem Operasi</td><td>Android 7.0 (Nougat) atau lebih baru</td></tr>
+              <tr><td>Koneksi</td><td>Internet (Login Google &amp; Multiplayer)</td></tr>
+              <tr><td>Server Resmi</td><td>lembahagung.my.id (HTTPS / WSS)</td></tr>
+            </table>
+
+            <a href="/download/LembahAgung-v1.26.1.apk" download class="btn-download" style="width: 100%; justify-content: center;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>
+                Unduh LembahAgung-v1.26.1.apk
+                <small>Unduhan langsung &amp; aman via HTTPS</small>
+              </span>
+            </a>
+          </div>
+
+          <div>
+            <h3 style="font-size: 1.2rem; color: var(--canopy); margin-bottom: 14px;">Langkah Pemasangan di HP Android</h3>
+            <ol class="steps-list">
+              <li>
+                <div>
+                  <strong>Unduh File APK</strong>
+                  <span>Ketuk tombol Unduh dan tunggu hingga file 32,8 MB selesai tersimpan di perangkatmu.</span>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <strong>Izinkan Pemasangan Aplikasi</strong>
+                  <span>Buka file APK yang baru diunduh. Jika diminta Android, aktifkan opsi <em>Izinkan dari sumber ini</em> untuk browser kamu.</span>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <strong>Masuk dengan Akun Google</strong>
+                  <span>Buka Lembah Agung, masuk dengan Google agar progres tersimpan aman di cloud, buat karakter, dan mulai berpetualang.</span>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Changelog & FAQ -->
+    <section class="band band-shaded">
+      <div class="container bottom-grid">
+        <div class="changelog-card">
+          <h3>Pembaruan Terbaru (v1.26.1)</h3>
+          <div class="changelog-meta">Dirilis 20 Desember 2026</div>
+          <ul>
+            <li>Koneksi server multiplayer kini menggunakan domain resmi terenkripsi SSL (<code>wss://lembahagung.my.id/ws</code>) untuk koneksi lebih aman dan stabil.</li>
+            <li>Kotak Misi Aktif kini bisa disembunyikan atau ditampilkan kapan saja, lengkap dengan panah penunjuk arah ke lokasi misi.</li>
+            <li>Nama, Gelar, dan gelembung Chat muncul langsung di atas kepala karakter selama 4 detik secara live.</li>
+            <li>Tampilan Chat Sosial baru bergaya grid dinamis (pesan sendiri di kiri, pemain lain di kanan).</li>
+            <li>Video pratinjau animasi penuh untuk seluruh Kostum Karakter Tier 1 hingga Tier 5 di menu Kostum.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 style="font-size: 1.35rem; color: var(--canopy); margin-bottom: 14px;">Pertanyaan Umum</h3>
+          <div class="faq-list">
+            <details class="faq-item" open>
+              <summary>Apakah game Lembah Agung gratis dimainkan?</summary>
+              <p>Ya, Lembah Agung sepenuhnya gratis diunduh dan dimainkan. Semua 30 senjata, 32 bibit tanaman, dan 5 Tier kostum bisa didapatkan langsung dari progres bermain.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Apakah progres hilang saat ganti HP atau update APK?</summary>
+              <p>Tidak. Progres tersimpan otomatis ke akun Google kamu di Firebase Firestore dan juga dibackup di perangkat. Saat memasang versi APK baru, cukup timpa tanpa perlu uninstall.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Kenapa muncul peringatan saat memasang file APK?</summary>
+              <p>Itu adalah pesan standar Android untuk aplikasi yang diunduh langsung dari situs resmi di luar Play Store. File APK di lembahagung.my.id ditandatangani dengan sertifikat rilis resmi pengembang.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2026 Lembah Agung (lembahagung.my.id). Seluruh hak cipta dilindungi.</div>
+      <div class="footer-links">
+        <a href="/">Beranda</a>
+        <a href="/download/LembahAgung-v1.26.1.apk" download>Unduh APK</a>
+        <a href="/privacy">Kebijakan Privasi</a>
+        <a href="/status">Status Server</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // 1. Interactive Tier 1-5 Character Video Stage
+    (function setupTierStage() {
+      const tiers = {
+        1: { title: 'Kostum Tier 1 — Perintis Lembah', req: 'Lv. 1 – 5', src: '/assets/videos/preview_char_t1.mp4', desc: 'Pakaian petualang awal untuk memulai penjelajahan, bertani, memancing, dan bertarung di Alun-Alun.' },
+        2: { title: 'Kostum Tier 2 — Penjaga Rimba', req: 'Lv. 5 – 10', src: '/assets/videos/preview_char_t2.mp4', desc: 'Zirah ringan penjelajah hutan dengan tambahan ketahanan dan kelincahan saat memburu monster.' },
+        3: { title: 'Kostum Tier 3 — Ksatria Nusantara', req: 'Lv. 10 – 20', src: '/assets/videos/preview_char_t3.mp4', desc: 'Zirah baja berukir emas yang cocok untuk memasuki Wilayahku dan menghadapi Golem di zona tambang.' },
+        4: { title: 'Kostum Tier 4 — Panglima Aether', req: 'Lv. 20 – 35', src: '/assets/videos/preview_char_t4.mp4', desc: 'Busana tempur elite dengan aura kuat untuk memimpin Party dalam pertempuran Boss Raid.' },
+        5: { title: 'Kostum Tier 5 — Maharaja Lembah', req: 'Lv. 35 – 50', src: '/assets/videos/preview_char_t5.mp4', desc: 'Kostum puncak bertabur emas kerajaan dengan bonus atribut tertinggi bagi legenda Lembah Agung.' }
+      };
+      const video = document.getElementById('tier-video');
+      const titleEl = document.getElementById('tier-title');
+      const reqEl = document.getElementById('tier-req');
+      const descEl = document.getElementById('tier-desc');
+      const buttons = document.querySelectorAll('.tier-btn');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const info = tiers[btn.getAttribute('data-tier')];
+          if (!info) return;
+          buttons.forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+          titleEl.textContent = info.title;
+          reqEl.textContent = info.req;
+          descEl.textContent = info.desc;
+          if (video.getAttribute('src') !== info.src) {
+            video.setAttribute('src', info.src);
+            video.load();
+            video.play().catch(() => {});
+          }
+        });
+      });
+    })();
+
+    // 2. Full Visual Encyclopedia (100% Authentic In-Game Catalog & Sprites)
+    (function setupEncyclopedia() {
+      const P = '/assets/catalog/';
+      const catalog = {
+        houses: {
+          wide: true,
+          meta: '<strong>12 Tingkat Rumah Wilayahku</strong> — Mulai dari Gubuk Perintis (Player Lv.10) hingga Istana Maharaja Agung (Player Lv.340).',
+          items: [
+            { img: 'spr_house_lv1.webp', badge: 'Lv. 1 · Player Lv.10', cls: 'r-biasa', title: 'Gubuk Perintis', sub: 'Rumah awal saat membeli Wilayahku' },
+            { img: 'spr_house_lv2.webp', badge: 'Lv. 2 · Player Lv.15', cls: 'r-biasa', title: 'Pondok Kayu Tua', sub: 'Pondok kayu kokoh dengan cerobong asap' },
+            { img: 'spr_house_lv3.webp', badge: 'Lv. 3 · Player Lv.25', cls: 'r-langka', title: 'Pondok Jerami Rapi', sub: 'Rumah kayu rapi dengan tumpukan kayu bakar' },
+            { img: 'spr_house_lv4.webp', badge: 'Lv. 4 · Player Lv.40', cls: 'r-langka', title: 'Rumah Kayu Batu', sub: 'Pondasi batu kuat dengan perapian hangat' },
+            { img: 'spr_house_lv5.webp', badge: 'Lv. 5 · Player Lv.60', cls: 'r-langka', title: 'Rumah Genteng Hangat', sub: 'Berjendela bunga & beratap genteng merah' },
+            { img: 'spr_house_lv6.webp', badge: 'Lv. 6 · Player Lv.85', cls: 'r-epik', title: 'Rumah Balkon Dua Lantai', sub: 'Balkon kayu luas dengan lantai dasar batu' },
+            { img: 'spr_house_lv7.webp', badge: 'Lv. 7 · Player Lv.115', cls: 'r-epik', title: 'Vila Atap Biru', sub: 'Vila bangsawan megah beratap biru laut' },
+            { img: 'spr_house_lv8.webp', badge: 'Lv. 8 · Player Lv.150', cls: 'r-epik', title: 'Manor Kaca Patri', sub: 'Manor batu putih elegan dengan kaca patri' },
+            { img: 'spr_house_lv9.webp', badge: 'Lv. 9 · Player Lv.190', cls: 'r-legendaris', title: 'Puri Teras Megah', sub: 'Puri luas beranda kayu khas Tuan Tanah' },
+            { img: 'spr_house_lv10.webp', badge: 'Lv. 10 · Player Lv.235', cls: 'r-legendaris', title: 'Istana Bangsawan Biru', sub: 'Istana megah beratap biru berlapis emas' },
+            { img: 'spr_house_lv11.webp', badge: 'Lv. 11 · Player Lv.285', cls: 'r-mitologi', title: 'Istana Zamrud Adipati', sub: 'Istana zamrud dengan taman bunga kerajaan' },
+            { img: 'spr_house_lv12.webp', badge: 'Lv. 12 · Player Lv.340', cls: 'r-mitologi', title: 'Istana Maharaja Agung', sub: 'Takhta tertinggi dengan kubah kaca emas' }
+          ]
+        },
+        swords: {
+          wide: false,
+          meta: '<strong>30 Senjata Pedang</strong> — Semua bisa dibeli di Kios Senjata, langsung terlihat di tangan karakter, dan punya efek tebasan elemen.',
+          items: [
+            ['01','Pedang Kayu Latihan','Biasa','r-biasa'], ['02','Belati Besi Tua','Biasa','r-biasa'], ['03','Pedang Tembaga','Biasa','r-biasa'],
+            ['04','Pedang Perunggu','Biasa','r-biasa'], ['05','Pedang Baja Desa','Biasa','r-biasa'], ['06','Pedang Ksatria Perak','Biasa','r-biasa'],
+            ['07','Golok Lengkung Angin','Langka','r-langka'], ['08','Pedang Safir Biru','Langka','r-langka'], ['09','Pedang Daun Rimba','Langka','r-langka'],
+            ['10','Pedang Bangsawan Emas','Langka','r-langka'], ['11','Pedang Rune Zamrud','Langka','r-langka'], ['12','Pedang Kristal Aether','Langka','r-langka'],
+            ['13','Pedang Magma Kawah','Epik','r-epik'], ['14','Pedang Es Abadi','Epik','r-epik'], ['15','Pedang Halilintar','Epik','r-epik'],
+            ['16','Pedang Batu Golem','Epik','r-epik'], ['17','Pedang Bayangan Kelam','Epik','r-epik'], ['18','Bilah Racun Naga','Epik','r-epik'],
+            ['19','Pedang Bulan Sabit','Legendaris','r-legendaris'], ['20','Pedang Rubi Darah','Legendaris','r-legendaris'], ['21','Pedang Raja Emas','Legendaris','r-legendaris'],
+            ['22','Pedang Sayap Naga Api','Legendaris','r-legendaris'], ['23','Pedang Cahaya Malaikat','Legendaris','r-legendaris'], ['24','Pedang Prisma Pelangi','Legendaris','r-legendaris'],
+            ['25','Pedang Petir Surgawi','Mitologi','r-mitologi'], ['26','Pedang Gerhana Surya','Mitologi','r-mitologi'], ['27','Pedang Galaksi Bintang','Mitologi','r-mitologi'],
+            ['28','Pedang Phoenix Abadi','Mitologi','r-mitologi'], ['29','Pedang Penguasa Abyss','Mitologi','r-mitologi'], ['30','Pedang Agung Lembah','Mitologi','r-mitologi']
+          ].map(([id, name, rar, cls]) => ({
+            img: 'ico_sword_' + id + '.webp',
+            badge: rar + ' · #' + id,
+            cls,
+            title: name,
+            sub: 'Tersedia di Kios Senjata'
+          }))
+        },
+        crops: {
+          wide: false,
+          meta: '<strong>32 Bibit &amp; Hasil Panen</strong> — Tanam di grid Wilayahku dengan timer tumbuh langsung di ladang, lalu jual atau masak di Dapur.',
+          items: [
+            ['wheat','Gandum Emas','1 mnt','Biasa','r-biasa'], ['lettuce','Selada Keriting','1,2 mnt','Biasa','r-biasa'],
+            ['potato','Kentang Lembah','1,5 mnt','Biasa','r-biasa'], ['radish','Lobak Merah','1,7 mnt','Biasa','r-biasa'],
+            ['carrot','Wortel Segar','1,8 mnt','Biasa','r-biasa'], ['onion','Bawang Merah','2 mnt','Biasa','r-biasa'],
+            ['cucumber','Timun Segar','2,2 mnt','Biasa','r-biasa'], ['cabbage','Kubis Hijau','2,5 mnt','Segar','r-langka'],
+            ['garlic','Bawang Putih','2,8 mnt','Segar','r-langka'], ['tomato','Tomat Merah','3 mnt','Segar','r-langka'],
+            ['corn','Jagung Manis','3,3 mnt','Segar','r-langka'], ['chili','Cabai Pedas','3,8 mnt','Segar','r-langka'],
+            ['eggplant','Terong Ungu','4,2 mnt','Segar','r-langka'], ['broccoli','Brokoli Hijau','4,6 mnt','Segar','r-langka'],
+            ['mushroom','Jamur Hutan','5 mnt','Segar','r-langka'], ['strawberry','Stroberi Manis','6,2 mnt','Pilihan','r-epik'],
+            ['lemon','Lemon Segar','6,7 mnt','Pilihan','r-epik'], ['banana','Pisang Emas','7 mnt','Pilihan','r-epik'],
+            ['orange','Jeruk Manis','7,5 mnt','Pilihan','r-epik'], ['pumpkin','Labu Emas','8 mnt','Pilihan','r-epik'],
+            ['apple','Apel Merah','8,5 mnt','Pilihan','r-epik'], ['pear','Pir Hijau','9 mnt','Pilihan','r-epik'],
+            ['melon','Melon Madu','10 mnt','Pilihan','r-epik'], ['cherry','Ceri Delima','11 mnt','Pilihan','r-epik'],
+            ['watermelon','Semangka Raksasa','15,6 mnt','Premium','r-legendaris'], ['mango','Mangga Harum','17 mnt','Premium','r-legendaris'],
+            ['peach','Persik Lembut','18,5 mnt','Premium','r-legendaris'], ['pineapple','Nanas Emas','20 mnt','Premium','r-legendaris'],
+            ['blueberry','Bluberi Mistis','22 mnt','Premium','r-legendaris'], ['grape','Anggur Ungu','23,5 mnt','Premium','r-legendaris'],
+            ['coconut','Kelapa Tropis','25 mnt','Premium','r-legendaris'], ['starfruit','Buah Bintang Emas','39 mnt','Mitologi','r-mitologi']
+          ].map(([k, name, time, tier, cls]) => ({
+            img: 'ico_crop_' + k + '.webp',
+            badge: tier + ' · ' + time,
+            cls,
+            title: name,
+            sub: 'Hasil panen ladang Wilayahku'
+          }))
+        },
+        monsters: {
+          wide: true,
+          meta: '<strong>Monster Zona, Boss Raid &amp; Material Drop</strong> — Kalahkan monster untuk naik level dan kumpulkan material upgrade Istana.',
+          items: [
+            { img: 'spr_mon_slime.webp', badge: 'Monster · Lv. 1', cls: 'r-biasa', title: 'Slime Lembah', sub: '240 HP · 14 ATK — Menjatuhkan Gel Slime' },
+            { img: 'spr_mon_goblin.webp', badge: 'Monster · Lv. 3', cls: 'r-langka', title: 'Goblin Hutan', sub: '520 HP · 26 ATK — Menjatuhkan Taring Goblin' },
+            { img: 'spr_mon_wolf.webp', badge: 'Monster · Lv. 5', cls: 'r-langka', title: 'Serigala Bayangan', sub: '980 HP · 42 ATK — Menjatuhkan Kulit Bayangan' },
+            { img: 'spr_mon_skeleton.webp', badge: 'Monster · Lv. 6', cls: 'r-epik', title: 'Tengkorak Kuno', sub: '1.350 HP · 54 ATK — Menjatuhkan Tulang Kuno' },
+            { img: 'spr_mon_golem.webp', badge: 'Monster · Lv. 8', cls: 'r-epik', title: 'Golem Batu', sub: '2.350 HP · 76 ATK — Menjatuhkan Inti Golem' },
+            { img: 'spr_mon_wyvern.webp', badge: 'Monster · Lv. 10', cls: 'r-legendaris', title: 'Wyvern Rimba', sub: '3.800 HP · 105 ATK — Menjatuhkan Sisik Naga' },
+            { img: 'spr_boss_titan.webp', badge: 'Boss Raid', cls: 'r-mitologi', title: 'Titan Kristal', sub: '9.500 HP · 65 ATK — Boss Candi Batu' },
+            { img: 'spr_boss_dragon.webp', badge: 'Boss Raid Epik', cls: 'r-mitologi', title: 'Raja Naga Ignis', sub: '22.000 HP · 110 ATK — Hadiah XP & Relik Boss' },
+            { img: 'ico_drop_slime_gel.webp', badge: 'Drop Material', cls: 'r-biasa', title: 'Gel Slime', sub: 'Bahan upgrade rumah & kerajinan' },
+            { img: 'ico_drop_goblin_fang.webp', badge: 'Drop Material', cls: 'r-langka', title: 'Taring Goblin', sub: 'Drop dari Goblin Hutan' },
+            { img: 'ico_drop_shadow_pelt.webp', badge: 'Drop Material', cls: 'r-langka', title: 'Kulit Bayangan', sub: 'Drop dari Serigala Bayangan' },
+            { img: 'ico_drop_ancient_bone.webp', badge: 'Drop Material', cls: 'r-epik', title: 'Tulang Kuno', sub: 'Drop dari Tengkorak Kuno' },
+            { img: 'ico_drop_golem_core.webp', badge: 'Drop Material', cls: 'r-epik', title: 'Inti Golem', sub: 'Drop dari Golem Batu Tambang' },
+            { img: 'ico_drop_dragon_scale.webp', badge: 'Drop Material', cls: 'r-legendaris', title: 'Sisik Naga', sub: 'Drop langka Wyvern & Naga' },
+            { img: 'ico_drop_boss_relic.webp', badge: 'Drop Boss Raid', cls: 'r-mitologi', title: 'Relik Boss Raid', sub: 'Bahan khusus Istana Maharaja Lv.12' }
+          ]
+        },
+        world: {
+          wide: true,
+          meta: '<strong>Bangunan Alun-Alun, Kios Pasar, NPC &amp; Hewan Ternak</strong> — Dunia hidup penuh bangunan animasi dan karakter interaktif.',
+          items: [
+            { img: 'spr_bldg_windmill_f0.webp', badge: 'Bangunan Animasi', cls: 'r-langka', title: 'Kincir Angin Desa', sub: 'Baling-baling berputar alami di ladang desa' },
+            { img: 'spr_bldg_forge_f0.webp', badge: 'Bangunan Animasi', cls: 'r-epik', title: 'Pandai Besi Lembah', sub: 'Tungku menyala di dekat Alun-Alun' },
+            { img: 'spr_bldg_watchtower_f0.webp', badge: 'Bangunan Animasi', cls: 'r-epik', title: 'Menara Penjaga', sub: 'Pos pengawas batas zona monster' },
+            { img: 'spr_candi_altar.webp', badge: 'Landmark Raid', cls: 'r-mitologi', title: 'Altar Candi Nusantara', sub: 'Gerbang pemanggilan Boss Raid bersama' },
+            { img: 'spr_stall_weapon.webp', badge: 'Kios Pasar', cls: 'r-legendaris', title: 'Kios Senjata ∞', sub: 'Menjual seluruh 30 Pedang stok tak terbatas' },
+            { img: 'spr_stall_produce.webp', badge: 'Kios Pasar', cls: 'r-langka', title: 'Kios Benih ∞', sub: 'Menjual 32 Bibit buah & sayur unlimited' },
+            { img: 'spr_stall_magic.webp', badge: 'Kios Pasar', cls: 'r-epik', title: 'Kios Ramuan ∞', sub: 'Menjual Roti, Potion HP, & Eliksir Pahlawan' },
+            { img: 'spr_mine_entrance.webp', badge: 'Zona Tambang', cls: 'r-epik', title: 'Pintu Tambang Kristal', sub: 'Area penambangan batu, besi, emas, & kristal' },
+            { img: 'spr_farm_barn.webp', badge: 'Wilayahku', cls: 'r-langka', title: 'Lumbung & Kandang', sub: 'Tempat menampung ternak dan hasil panen' },
+            { img: 'spr_struct_monument.webp', badge: 'Alun-Alun', cls: 'r-legendaris', title: 'Tugu Lembah Agung', sub: 'Monumen bersejarah di jantung desa' },
+            { img: 'spr_lake_dock.webp', badge: 'Zona Danau', cls: 'r-biasa', title: 'Dermaga Danau', sub: 'Spot memancing ikan Nila & Koi Emas' },
+            { img: 'spr_lake_boat.webp', badge: 'Zona Perairan', cls: 'r-biasa', title: 'Perahu Kayu', sub: 'Menghiasi tepian danau dan pantai selatan' },
+            { img: 'spr_npc_elder.webp', badge: 'NPC Desa', cls: 'r-legendaris', title: 'Tetua Lembah', sub: 'Pemandu petualangan dan kisah kerajaan' },
+            { img: 'spr_npc_merchant.webp', badge: 'NPC Pasar', cls: 'r-langka', title: 'Pedagang & Pengurus', sub: 'Melayani jual-beli dan pengelolaan Wilayahku' },
+            { img: 'spr_npc_smith.webp', badge: 'NPC Senjata', cls: 'r-epik', title: 'Empu Pandai Besi', sub: 'Ahli tempa 30 senjata pedang Nusantara' },
+            { img: 'spr_animal_chicken.webp', badge: 'Ternak Wilayahku', cls: 'r-biasa', title: 'Ayam Kampung', sub: 'Bertelur setiap 3 menit di kandang Wilayahku' },
+            { img: 'spr_animal_sheep.webp', badge: 'Ternak', cls: 'r-langka', title: 'Domba Padang', sub: 'Penghasil wol bernilai jual tinggi' },
+            { img: 'spr_animal_stag.webp', badge: 'Ternak Langka', cls: 'r-mitologi', title: 'Rusa Emas', sub: 'Satwa mistis penjaga hutan Lembah Agung' }
+          ]
+        },
+        items: {
+          wide: false,
+          meta: '<strong>Material Alam, Tangkapan Ikan &amp; Ramuan Dapur</strong> — Tebang, tambang, pancing 360°, dan masak untuk buff tempur.',
+          items: [
+            { img: 'ico_wood.webp', badge: 'Penebangan', cls: 'r-biasa', title: 'Kayu Rimba', sub: 'Didapat dari auto-tebang 37 pohon bioma' },
+            { img: 'ico_iron_ore.webp', badge: 'Pertambangan', cls: 'r-langka', title: 'Bijih Besi', sub: 'Bahan utama peningkatan rumah' },
+            { img: 'ico_gold_ore.webp', badge: 'Pertambangan', cls: 'r-legendaris', title: 'Bijih Emas', sub: 'Mineral bernilai tinggi untuk Istana' },
+            { img: 'ico_crystal.webp', badge: 'Pertambangan', cls: 'r-mitologi', title: 'Kristal Aether', sub: 'Mineral langka dari urat kristal' },
+            { img: 'ico_tilapia.webp', badge: 'Memancing', cls: 'r-biasa', title: 'Ikan Nila Segar', sub: 'Hasil pancingan 360° di tepi air' },
+            { img: 'ico_golden_koi.webp', badge: 'Memancing Langka', cls: 'r-legendaris', title: 'Koi Emas', sub: 'Ikan langka bernilai jual mahal' },
+            { img: 'ico_bread.webp', badge: 'Makanan STA', cls: 'r-biasa', title: 'Roti Hangat', sub: 'Mengisi Stamina (Tenaga) aktivitas' },
+            { img: 'ico_royal_feast.webp', badge: 'Dapur Kerajaan', cls: 'r-epik', title: 'Jamuan Raja', sub: 'Memulihkan Stamina penuh & buff aktif' },
+            { img: 'ico_health_potion.webp', badge: 'Ramuan HP', cls: 'r-langka', title: 'Potion Kesehatan', sub: '+120 HP instan saat bertempur' },
+            { img: 'ico_hero_elixir.webp', badge: 'Ramuan Ultimate', cls: 'r-mitologi', title: 'Eliksir Pahlawan', sub: 'Full HP + Buff ATK, DEF & Speed' }
+          ]
+        }
+      };
+
+      const metaEl = document.getElementById('cat-meta');
+      const gridEl = document.getElementById('catalog-grid');
+      const tabs = document.querySelectorAll('.cat-tab');
+
+      function render(catKey) {
+        const group = catalog[catKey];
+        if (!group) return;
+        metaEl.innerHTML = '<span>' + group.meta + '</span><span>Menampilkan <strong>' + group.items.length + ' item</strong></span>';
+        gridEl.className = 'catalog-grid' + (group.wide ? ' wide' : '');
+        gridEl.innerHTML = group.items.map((it) => (
+          '<article class="item-card">' +
+            '<div class="item-art"><img src="' + P + it.img + '" alt="' + it.title + '" loading="lazy"></div>' +
+            '<span class="item-badge ' + it.cls + '">' + it.badge + '</span>' +
+            '<h3 class="item-title">' + it.title + '</h3>' +
+            '<p class="item-sub">' + it.sub + '</p>' +
+          '</article>'
+        )).join('');
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+          render(tab.getAttribute('data-cat'));
+        });
+      });
+
+      render('houses');
+    })();
+
+    // 3. Live Multiplayer Server Telemetry
+    (function loadServerHealth() {
+      const heroDot = document.getElementById('hero-dot');
+      const heroStatus = document.getElementById('hero-status');
+      const stState = document.getElementById('stat-state');
+      const stPlayers = document.getElementById('stat-players');
+      const stHz = document.getElementById('stat-hz');
+      const stUptime = document.getElementById('stat-uptime');
+
+      function formatUptime(sec) {
+        if (typeof sec !== 'number' || sec < 0) return '24/7';
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        if (h >= 24) return Math.floor(h / 24) + 'h ' + (h % 24) + 'j';
+        return h + 'j ' + m + 'm';
+      }
+
+      fetch('/health', { cache: 'no-store' })
+        .then((res) => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then((data) => {
+          const players = typeof data.online === 'number' ? data.online : 0;
+          const hz = data.broadcastHz ? data.broadcastHz + ' Hz' : '12 Hz';
+          heroDot.classList.add('online');
+          heroStatus.textContent = 'Server Online — ' + players + ' pemain aktif sekarang';
+          stState.textContent = 'Online';
+          stPlayers.textContent = String(players);
+          stHz.textContent = hz;
+          stUptime.textContent = formatUptime(data.uptimeSec);
+        })
+        .catch(() => {
+          heroDot.classList.add('offline');
+          heroStatus.textContent = 'Server sedang pemeliharaan sementara';
+          stState.textContent = 'Offline';
+          stPlayers.textContent = '0';
+          stHz.textContent = '-';
+          stUptime.textContent = '-';
+        });
+    })();
+  </script>
+</body>
+</html>

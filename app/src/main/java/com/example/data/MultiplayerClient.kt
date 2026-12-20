@@ -80,7 +80,7 @@ data class RemoteRaidHit(
 
 /**
  * WebSocket companion client that connects Gameku to the VPS multiplayer server
- * (`ws://191.222.39.82/ws`), authenticating with the player's Firebase ID token.
+ * (`wss://lembahagung.my.id/ws`), authenticating with the player's Firebase ID token.
  * Cloud save, auth, leaderboard, and trade remain on Firebase Firestore.
  */
 class MultiplayerClient(
