@@ -109,6 +109,19 @@ object EstateBounds {
     const val PEN_HALF_W = 200f
     const val PEN_HALF_H = 135f
 
+    /** Dynamic Wilayahku size expanding smoothly with House Level (Lv.1 = 2200x1600 -> Lv.12 = 4840x3580). */
+    fun widthForHouseLevel(houseLevel: Int): Float =
+        WIDTH + ((houseLevel.coerceIn(1, 12) - 1) * 240f)
+
+    fun heightForHouseLevel(houseLevel: Int): Float =
+        HEIGHT + ((houseLevel.coerceIn(1, 12) - 1) * 180f)
+
+    fun exitGateY(houseLevel: Int): Float =
+        heightForHouseLevel(houseLevel) - 115f
+
+    fun spawnY(houseLevel: Int): Float =
+        exitGateY(houseLevel) - 135f
+
     fun penHalfW(penType: String): Float = when (penType) {
         "sheep" -> 245f
         "cow" -> 225f
@@ -121,6 +134,40 @@ object EstateBounds {
         "cow" -> 150f
         "pigeon" -> 76f
         else -> PEN_HALF_H
+    }
+
+    fun penBuildingPos(pen: com.example.data.PlacedPasturePen): Pair<Float, Float> {
+        if (pen.penType == "pigeon") return pen.x to (pen.y + 40f)
+        val halfW = penHalfW(pen.penType)
+        val halfH = penHalfH(pen.penType)
+        val bx = when (pen.penType) {
+            "sheep" -> pen.x - halfW + 126f
+            "cow" -> pen.x - halfW + 120f
+            "rabbit" -> pen.x - halfW + 114f
+            else -> pen.x - halfW + 98f
+        }
+        val by = when (pen.penType) {
+            "sheep" -> pen.y - halfH + 154f
+            "cow" -> pen.y - halfH + 152f
+            "rabbit" -> pen.y - halfH + 140f
+            else -> pen.y - halfH + 116f
+        }
+        return bx to by
+    }
+
+    fun penBuildingHeight(penType: String): Float = when (penType) {
+        "pigeon" -> 178f
+        "cow" -> 174f
+        "sheep" -> 168f
+        "rabbit" -> 158f
+        else -> 152f
+    }
+
+    /** World coordinates of the harvest icon / SIAP! / timer badge right above the coop roof. */
+    fun penRoofBadgePos(pen: com.example.data.PlacedPasturePen): Pair<Float, Float> {
+        val (bx, by) = penBuildingPos(pen)
+        val h = penBuildingHeight(pen.penType)
+        return bx to (by - h - 18f)
     }
     const val PLOT_HALF_SIZE = 40f
     const val FARM_GRID_SIZE = 80f
@@ -396,6 +443,17 @@ sealed interface NearbyTarget {
     data class Animal(val animalId: String, val animalName: String, val ready: Boolean, override val worldX: Float, override val worldY: Float) : NearbyTarget {
         override val label = animalName
         override val actionVerb = if (ready) "Ambil Hasil" else "Elus Ternak"
+    }
+
+    data class PasturePen(
+        val penId: String,
+        val penName: String,
+        val readyCount: Int,
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = if (readyCount > 0) "$penName (SIAP ×$readyCount)" else "$penName (Pindah)"
+        override val actionVerb = if (readyCount > 0) "Ambil Semua" else "Pindahkan"
     }
 
     data class FishingPier(
@@ -1441,13 +1499,17 @@ object WorldLayout {
         tx: Float,
         ty: Float,
         plots: List<com.example.data.FarmPlotState>,
-        pens: List<com.example.data.PlacedPasturePen>
+        pens: List<com.example.data.PlacedPasturePen>,
+        houseLevel: Int = 1
     ): Boolean {
-        if (tx < 120f || tx > EstateBounds.WIDTH - 120f || ty < 140f || ty > EstateBounds.HEIGHT - 190f) return false
+        val estW = EstateBounds.widthForHouseLevel(houseLevel)
+        val estH = EstateBounds.heightForHouseLevel(houseLevel)
+        val gateY = EstateBounds.exitGateY(houseLevel)
+        if (tx < 120f || tx > estW - 120f || ty < 140f || ty > estH - 190f) return false
         // Keep clear of House courtyard, Steward NPC, and Exit Gate
         if (tx in 910f..1290f && ty in 210f..565f) return false
         if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 90f) return false
-        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 130f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, gateY) < 130f) return false
         // Prevent overlap with existing farm plots
         for (p in plots) {
             if (kotlin.math.abs(tx - p.x) < 72f && kotlin.math.abs(ty - p.y) < 72f) return false
@@ -1466,15 +1528,19 @@ object WorldLayout {
         ty: Float,
         plots: List<com.example.data.FarmPlotState>,
         pens: List<com.example.data.PlacedPasturePen>,
-        penType: String = "chicken"
+        penType: String = "chicken",
+        houseLevel: Int = 1
     ): Boolean {
+        val estW = EstateBounds.widthForHouseLevel(houseLevel)
+        val estH = EstateBounds.heightForHouseLevel(houseLevel)
+        val gateY = EstateBounds.exitGateY(houseLevel)
         val hw = EstateBounds.penHalfW(penType)
         val hh = EstateBounds.penHalfH(penType)
-        if (tx < hw + 35f || tx > EstateBounds.WIDTH - hw - 35f || ty < hh + 75f || ty > EstateBounds.HEIGHT - hh - 115f) return false
+        if (tx < hw + 35f || tx > estW - hw - 35f || ty < hh + 75f || ty > estH - hh - 115f) return false
         // Keep clear of House courtyard, Steward NPC, and Exit Gate
         if (tx in (1020f - hw)..(1180f + hw) && ty in (295f - hh)..(480f + hh)) return false
         if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < hw * 0.72f + 45f) return false
-        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < hh + 75f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, gateY) < hh + 75f) return false
         // Prevent overlap with existing farm plots
         for (p in plots) {
             if (kotlin.math.abs(tx - p.x) < hw + 46f &&
@@ -1495,18 +1561,22 @@ object WorldLayout {
         ty: Float,
         plots: List<com.example.data.FarmPlotState>,
         pens: List<com.example.data.PlacedPasturePen>,
-        placedStructures: List<com.example.data.PlacedStructure>
+        placedStructures: List<com.example.data.PlacedStructure>,
+        houseLevel: Int = 1
     ): Boolean {
-        if (tx < 150f || tx > EstateBounds.WIDTH - 150f || ty < 170f || ty > EstateBounds.HEIGHT - 220f) return false
+        val estW = EstateBounds.widthForHouseLevel(houseLevel)
+        val estH = EstateBounds.heightForHouseLevel(houseLevel)
+        val gateY = EstateBounds.exitGateY(houseLevel)
+        if (tx < 150f || tx > estW - 150f || ty < 170f || ty > estH - 220f) return false
         if (tx in 900f..1300f && ty in 200f..575f) return false
         if (distance(tx, ty, EstateBounds.NPC_X, EstateBounds.NPC_Y) < 110f) return false
-        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y) < 150f) return false
+        if (distance(tx, ty, EstateBounds.EXIT_GATE_X, gateY) < 150f) return false
         for (p in plots) {
             if (kotlin.math.abs(tx - p.x) < 92f && kotlin.math.abs(ty - p.y) < 92f) return false
         }
         for (pen in pens) {
-            if (kotlin.math.abs(tx - pen.x) < EstateBounds.PEN_HALF_W + 64f &&
-                kotlin.math.abs(ty - pen.y) < EstateBounds.PEN_HALF_H + 64f
+            if (kotlin.math.abs(tx - pen.x) < EstateBounds.penHalfW(pen.penType) + 64f &&
+                kotlin.math.abs(ty - pen.y) < EstateBounds.penHalfH(pen.penType) + 64f
             ) return false
         }
         for (st in placedStructures) {

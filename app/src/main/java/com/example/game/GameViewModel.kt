@@ -629,7 +629,7 @@ class GameViewModel(
                     WaypointTarget("Misi: ${quest.title}", EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y, 0xFFF2C14E)
                 }
                 else -> {
-                    WaypointTarget("Keluar → ${quest.title}", EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y, 0xFFF2C14E)
+                    WaypointTarget("Keluar → ${quest.title}", EstateBounds.EXIT_GATE_X, EstateBounds.exitGateY(state.save.houseLevel.toInt()), 0xFFF2C14E)
                 }
             }
         } else {
@@ -752,12 +752,13 @@ class GameViewModel(
         ).addXp(180L).withRecomputedPower()
         emitSfx(SfxType.LEVELUP, volume = 0.90f)
         _uiState.update { state ->
+            val spawnY = EstateBounds.spawnY(updated.houseLevel.toInt())
             val animalPos = buildAnimalWorldPositions(updated.animals, updated.pasturePens)
             state.copy(
                 save = updated,
                 inEstate = true,
                 playerX = EstateBounds.SPAWN_X,
-                playerY = EstateBounds.SPAWN_Y,
+                playerY = spawnY,
                 facingX = 0f,
                 facingY = -1f,
                 waypoint = null,
@@ -765,7 +766,7 @@ class GameViewModel(
                 animalPositions = animalPos,
                 currentZone = "Wilayahku (Rumah Lv.1)",
                 inCombatZone = false,
-                popups = state.popups + createPopup("Selamat Datang di Wilayahku!", EstateBounds.SPAWN_X, EstateBounds.SPAWN_Y - 52f, 0xFFF2C14E)
+                popups = state.popups + createPopup("Selamat Datang di Wilayahku!", EstateBounds.SPAWN_X, spawnY - 52f, 0xFFF2C14E)
             )
         }
         showBanner("Wilayahku berhasil dibeli! Temui Pengurus Nara untuk membeli Tanah, Kandang, Ternak & Bibit.")
@@ -780,11 +781,12 @@ class GameViewModel(
         }
         emitSfx(SfxType.UI_CLICK, volume = 0.72f)
         _uiState.update { cur ->
+            val spawnY = EstateBounds.spawnY(cur.save.houseLevel.toInt())
             val animalPos = buildAnimalWorldPositions(cur.save.animals, cur.save.pasturePens)
             cur.copy(
                 inEstate = true,
                 playerX = EstateBounds.SPAWN_X,
-                playerY = EstateBounds.SPAWN_Y,
+                playerY = spawnY,
                 facingX = 0f,
                 facingY = -1f,
                 waypoint = null,
@@ -792,7 +794,7 @@ class GameViewModel(
                 animalPositions = animalPos,
                 currentZone = "Wilayahku (Rumah Lv.${cur.save.houseLevel})",
                 inCombatZone = false,
-                popups = cur.popups + createPopup("Masuk Wilayahku", EstateBounds.SPAWN_X, EstateBounds.SPAWN_Y - 46f, 0xFFF2C14E)
+                popups = cur.popups + createPopup("Masuk Wilayahku", EstateBounds.SPAWN_X, spawnY - 46f, 0xFFF2C14E)
             )
         }
         showBanner("Memasuki Wilayahku (Rumah Lv.${state.save.houseLevel})!")
@@ -867,28 +869,35 @@ class GameViewModel(
                 }
                 val penType = GameCatalog.penTypeFromItemId(itemId) ?: "chicken"
                 val penName = GameCatalog.penLabel(penType)
+                val reusedPenId = movingPenId?.takeIf { movingPenType == penType }
                 val newPen = PlacedPasturePen(
-                    penId = "pen_${penType}_${System.currentTimeMillis()}_${state.save.pasturePens.size}",
+                    penId = reusedPenId ?: "pen_${penType}_${System.currentTimeMillis()}_${state.save.pasturePens.size}",
                     x = targetX,
                     y = targetY,
                     penType = penType
                 )
+                if (reusedPenId != null) {
+                    movingPenId = null
+                    movingPenType = null
+                }
                 val updated = state.save
                     .removeItem(itemId, 1)
                     .copy(pasturePens = state.save.pasturePens + newPen)
                     .withRecomputedPower()
+                val newAnimPositions = buildAnimalWorldPositions(updated.animals, updated.pasturePens)
                 val left = updated.countOf(itemId)
                 emitSfx(SfxType.BUILD, volume = 0.86f)
                 _uiState.update {
                     it.copy(
                         save = updated,
+                        animalPositions = newAnimPositions,
                         heldItemId = if (left > 0) itemId else null,
                         swingTimer = 0.30f,
                         heroAction = HeroActionKind.NONE,
                         popups = it.popups + createPopup("$penName Dipasang!", targetX, targetY - 46f, 0xFFF2C14E)
                     )
                 }
-                showBanner(if (left > 0) "$penName dipasang! Sisa $left di Tas." else "$penName berhasil dipasang! Beli ternak di Pengurus Nara.")
+                showBanner(if (left > 0) "$penName dipasang rapi! Sisa $left di Tas." else "$penName berhasil dipasang! Dekati & tekan A untuk memindahkannya.")
                 saveImmediately()
             }
             else -> {
@@ -916,6 +925,37 @@ class GameViewModel(
                 saveImmediately()
             }
         }
+    }
+
+    private var movingPenId: String? = null
+    private var movingPenType: String? = null
+
+    fun pickupPasturePen(penId: String) {
+        val state = _uiState.value
+        if (!state.inEstate) return
+        val pen = state.save.pasturePens.firstOrNull { it.penId == penId } ?: return
+        val itemId = GameCatalog.penItemIdFromType(pen.penType)
+        val penName = GameCatalog.penLabel(pen.penType)
+        movingPenId = pen.penId
+        movingPenType = pen.penType
+        val updated = state.save
+            .copy(pasturePens = state.save.pasturePens.filterNot { it.penId == penId })
+            .addItem(itemId, 1)
+            .withRecomputedPower()
+        val newAnimPositions = buildAnimalWorldPositions(updated.animals, updated.pasturePens)
+        emitSfx(SfxType.BUILD, volume = 0.78f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                animalPositions = newAnimPositions,
+                heldItemId = itemId,
+                swingTimer = 0.25f,
+                heroAction = HeroActionKind.NONE,
+                popups = it.popups + createPopup("$penName Diangkat!", pen.x, pen.y - 40f, 0xFFF2C14E)
+            )
+        }
+        showBanner("$penName siap dipindahkan! Jalan ke kotak grid yang rapi lalu tekan A untuk menaruhnya.")
+        saveImmediately()
     }
 
     fun pickupEstateStructure(structureId: String) {
@@ -1010,8 +1050,11 @@ class GameViewModel(
                         val agiSpeedBonus = (state.save.statAgi * 0.003f).coerceAtMost(0.22f)
                         val speed = baseSpeed * (1f + nextBuff.speedBonusPercent / 100f + agiSpeedBonus)
                         if (state.inEstate) {
-                            val nextX = (px + ax * speed * dt).coerceIn(75f, EstateBounds.WIDTH - 75f)
-                            val nextY = (py + ay * speed * dt).coerceIn(95f, EstateBounds.HEIGHT - 75f)
+                            val houseLv = state.save.houseLevel.toInt()
+                            val estW = EstateBounds.widthForHouseLevel(houseLv)
+                            val estH = EstateBounds.heightForHouseLevel(houseLv)
+                            val nextX = (px + ax * speed * dt).coerceIn(75f, estW - 75f)
+                            val nextY = (py + ay * speed * dt).coerceIn(95f, estH - 75f)
                             val pens = state.save.pasturePens
                             val placedStructs = updatedSave.placedStructures
                             val currentlyStuck = WorldLayout.isBlockedInEstate(px, py, pens, placedStructs)
@@ -1366,6 +1409,8 @@ class GameViewModel(
                     // Lively livestock wandering inside their assigned placed Kandang Peternakan in Wilayahku
                     // Special AI for Merpati (pigeon): roams freely across entire Wilayahku, flies & lands to forage,
                     // flees directly into its coop when player approaches, hides 3s, then flies back out!
+                    val estWNow = EstateBounds.widthForHouseLevel(updatedSave.houseLevel.toInt())
+                    val estHNow = EstateBounds.heightForHouseLevel(updatedSave.houseLevel.toInt())
                     val penById = updatedSave.pasturePens.associateBy { it.penId }
                     val fallbackPen = updatedSave.pasturePens.firstOrNull()
                     val updatedAnimals = state.animalPositions.map { pos ->
@@ -1381,8 +1426,8 @@ class GameViewModel(
                                     // Inside coop waiting 3 seconds before flying back out
                                     val rem = pos.pigeonTimer - dt
                                     if (rem <= 0f) {
-                                        val rx = 180f + Random.nextFloat() * (EstateBounds.WIDTH - 360f)
-                                        val ry = 220f + Random.nextFloat() * (EstateBounds.HEIGHT - 440f)
+                                        val rx = 180f + Random.nextFloat() * (estWNow - 360f)
+                                        val ry = 220f + Random.nextFloat() * (estHNow - 440f)
                                         pos.copy(
                                             x = coopDoorX,
                                             y = coopDoorY,
@@ -1473,8 +1518,8 @@ class GameViewModel(
                                             if (nextTimer <= 0f) {
                                                 if (Random.nextFloat() < 0.55f) {
                                                     // Take off and fly somewhere else in Wilayahku!
-                                                    val rx = 180f + Random.nextFloat() * (EstateBounds.WIDTH - 360f)
-                                                    val ry = 220f + Random.nextFloat() * (EstateBounds.HEIGHT - 440f)
+                                                    val rx = 180f + Random.nextFloat() * (estWNow - 360f)
+                                                    val ry = 220f + Random.nextFloat() * (estHNow - 440f)
                                                     pos.copy(
                                                         targetX = rx,
                                                         targetY = ry,
@@ -1486,8 +1531,8 @@ class GameViewModel(
                                                     )
                                                 } else {
                                                     // Short walk on ground to peck nearby
-                                                    val rx = (pos.x + Random.nextFloat() * 160f - 80f).coerceIn(160f, EstateBounds.WIDTH - 160f)
-                                                    val ry = (pos.y + Random.nextFloat() * 120f - 60f).coerceIn(200f, EstateBounds.HEIGHT - 200f)
+                                                    val rx = (pos.x + Random.nextFloat() * 160f - 80f).coerceIn(160f, estWNow - 160f)
+                                                    val ry = (pos.y + Random.nextFloat() * 120f - 60f).coerceIn(200f, estHNow - 200f)
                                                     val dx = rx - pos.x
                                                     val dy = ry - pos.y
                                                     val dir = when {
@@ -1794,6 +1839,7 @@ class GameViewModel(
             }
             is NearbyTarget.FarmPlot -> interactFarmPlot(target.plotIndex)
             is NearbyTarget.Animal -> interactAnimal(target.animalId)
+            is NearbyTarget.PasturePen -> if (target.readyCount > 0) collectPen(target.penId) else pickupPasturePen(target.penId)
             is NearbyTarget.FishingPier -> startFishingMinigame(target.worldX, target.worldY)
             is NearbyTarget.HousePortal -> openPanel(ActivePanel.BUILD)
             is NearbyTarget.EstateGate -> if (target.unlocked) enterEstate() else openPanel(ActivePanel.ESTATE_GATE)
@@ -2271,6 +2317,76 @@ class GameViewModel(
         }
     }
 
+    fun collectPen(penId: String) {
+        val state = _uiState.value
+        val pen = state.save.pasturePens.firstOrNull { it.penId == penId } ?: return
+        val nowMs = System.currentTimeMillis()
+        val firstPenId = state.save.pasturePens.firstOrNull()?.penId
+        val penAnimals = state.save.animals.filter {
+            it.penId == penId || (it.penId.isBlank() && penId == firstPenId)
+        }
+        val (rx, ry) = EstateBounds.penRoofBadgePos(pen)
+        if (penAnimals.isEmpty()) {
+            _uiState.update {
+                it.copy(popups = it.popups + createPopup("${GameCatalog.penLabel(pen.penType)} masih kosong", rx, ry, 0xFFB0BEC5))
+            }
+            return
+        }
+        val readyAnimals = penAnimals.filter { nowMs >= it.readyAtMs }
+        if (readyAnimals.isEmpty()) {
+            val minReadyAt = penAnimals.minOf { it.readyAtMs }
+            val remSec = kotlin.math.ceil((minReadyAt - nowMs) / 1000.0).toInt().coerceAtLeast(1)
+            val mins = remSec / 60
+            val secs = remSec % 60
+            val timerStr = "%02d:%02d".format(mins, secs)
+            _uiState.update {
+                it.copy(popups = it.popups + createPopup("Belum siap ($timerStr)", rx, ry, 0xFFF2C14E))
+            }
+            return
+        }
+
+        val readyIds = readyAnimals.map { it.animalId }.toSet()
+        val gainedItems = linkedMapOf<String, Int>()
+        var totalXp = 0L
+        val newAnimals = state.save.animals.map { a ->
+            if (a.animalId in readyIds) {
+                val def = GameCatalog.animalByType[a.animalType]
+                if (def != null) {
+                    gainedItems[def.productItemId] = (gainedItems[def.productItemId] ?: 0) + 1
+                    if (a.animalType == "pigeon") {
+                        gainedItems["pigeon_feather"] = (gainedItems["pigeon_feather"] ?: 0) + 1
+                    }
+                    totalXp += def.xpReward.toLong()
+                    a.copy(readyAtMs = nowMs + def.produceSeconds * 1000L)
+                } else a
+            } else a
+        }
+
+        var updated = state.save.copy(animals = newAnimals)
+        for ((itemId, qty) in gainedItems) {
+            updated = updated.addItem(itemId, qty)
+        }
+        updated = updated
+            .incrementQuest("animals_collected", readyAnimals.size)
+            .addXp(totalXp)
+            .withRecomputedPower()
+
+        val summaryText = gainedItems.entries.joinToString(", ") { (itemId, qty) ->
+            val name = GameCatalog.itemById[itemId]?.name ?: itemId
+            "+$qty $name"
+        }
+        emitSfx(SfxType.COIN, volume = 0.82f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                heroAction = HeroActionKind.NONE,
+                popups = it.popups + createPopup(summaryText, rx, ry - 10f, 0xFF3CCB7F)
+            )
+        }
+        showBanner("Panen ${GameCatalog.penLabel(pen.penType)}: $summaryText")
+        scheduleCloudSave()
+    }
+
     private fun interactAnimal(animalId: String) {
         val state = _uiState.value
         val animal = state.save.animals.firstOrNull { it.animalId == animalId } ?: return
@@ -2453,14 +2569,17 @@ class GameViewModel(
         updated = updated.addXp(140L * nextLevel).withRecomputedPower()
         val popX = if (state.inEstate) EstateBounds.HOUSE_X else WorldBounds.HOUSE_X
         val popY = if (state.inEstate) EstateBounds.HOUSE_Y - 40f else WorldBounds.HOUSE_Y - 40f
+        val newW = EstateBounds.widthForHouseLevel(tier.level).toInt()
+        val newH = EstateBounds.heightForHouseLevel(tier.level).toInt()
         emitSfx(SfxType.BUILD, volume = 0.88f)
         _uiState.update {
             it.copy(
                 save = updated,
-                popups = it.popups + createPopup("Rumah Lv.${tier.level}: ${tier.name}!", popX, popY, 0xFFF2C14E)
+                currentZone = if (it.inEstate) "Wilayahku (Rumah Lv.${tier.level})" else it.currentZone,
+                popups = it.popups + createPopup("Rumah Lv.${tier.level}: Wilayah Meluas!", popX, popY, 0xFFF2C14E)
             )
         }
-        showBanner("Selamat! Rumah ditingkatkan menjadi ${tier.name} (Lv.${tier.level})!")
+        showBanner("Selamat! Rumah naik ke ${tier.name} (Lv.${tier.level}) — Wilayahku meluas jadi ${newW}×${newH}!")
         saveImmediately()
     }
 
@@ -3589,26 +3708,32 @@ class GameViewModel(
             val dirX = fx / len
             val dirY = fy / len
             val isStructure = GameCatalog.structureIdFromItemId(heldItemId) != null
+            val penTypeForHold = GameCatalog.penTypeFromItemId(heldItemId)
             val offsetDist = when {
-                heldItemId == "pasture_pen_item" -> 155f
+                penTypeForHold == "sheep" || penTypeForHold == "cow" -> 195f
+                penTypeForHold == "pigeon" -> 115f
+                penTypeForHold != null -> 160f
                 isStructure -> 115f
                 else -> 84f
             }
-            val rawX = (px + dirX * offsetDist).coerceIn(120f, EstateBounds.WIDTH - 120f)
-            val rawY = (py + dirY * offsetDist).coerceIn(140f, EstateBounds.HEIGHT - 190f)
-            val tx = if (heldItemId == "farm_plot_item") {
+            val houseLv = save.houseLevel.toInt()
+            val estW = EstateBounds.widthForHouseLevel(houseLv)
+            val estH = EstateBounds.heightForHouseLevel(houseLv)
+            val rawX = (px + dirX * offsetDist).coerceIn(120f, estW - 120f)
+            val rawY = (py + dirY * offsetDist).coerceIn(140f, estH - 190f)
+            val snapToGrid = heldItemId == "farm_plot_item" || penTypeForHold != null
+            val tx = if (snapToGrid) {
                 (kotlin.math.round(rawX / EstateBounds.FARM_GRID_SIZE) * EstateBounds.FARM_GRID_SIZE)
-                    .coerceIn(160f, EstateBounds.WIDTH - 160f)
+                    .coerceIn(160f, estW - 160f)
             } else rawX
-            val ty = if (heldItemId == "farm_plot_item") {
+            val ty = if (snapToGrid) {
                 (kotlin.math.round(rawY / EstateBounds.FARM_GRID_SIZE) * EstateBounds.FARM_GRID_SIZE)
-                    .coerceIn(160f, EstateBounds.HEIGHT - 240f)
+                    .coerceIn(160f, estH - 240f)
             } else rawY
-            val penTypeForHold = GameCatalog.penTypeFromItemId(heldItemId)
             val ok = when {
-                penTypeForHold != null -> WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens, penTypeForHold)
-                isStructure -> WorldLayout.canPlaceStructure(tx, ty, save.farmPlots, save.pasturePens, save.placedStructures)
-                else -> WorldLayout.canPlaceFarmPlot(tx, ty, save.farmPlots, save.pasturePens)
+                penTypeForHold != null -> WorldLayout.canPlacePasturePen(tx, ty, save.farmPlots, save.pasturePens, penTypeForHold, houseLv)
+                isStructure -> WorldLayout.canPlaceStructure(tx, ty, save.farmPlots, save.pasturePens, save.placedStructures, houseLv)
+                else -> WorldLayout.canPlaceFarmPlot(tx, ty, save.farmPlots, save.pasturePens, houseLv)
             }
             return NearbyTarget.PlaceEstateItem(
                 itemId = heldItemId,
@@ -3636,14 +3761,22 @@ class GameViewModel(
                 )
             }
         }
-        // 2. Livestock inside placed Kandang Peternakan
-        for (pos in animals) {
-            val d = WorldLayout.distance(px, py, pos.x, pos.y)
-            if (d < 92f && d < bestDist) {
-                val st = save.animals.firstOrNull { it.animalId == pos.animalId }
-                val ready = st != null && nowMs >= st.readyAtMs
+        // 2. Placed Pasture Pens (Press A to Harvest if ready, or Pick Up & Move!)
+        val firstPenId = save.pasturePens.firstOrNull()?.penId
+        for (pen in save.pasturePens) {
+            val (bx, by) = EstateBounds.penBuildingPos(pen)
+            val d = WorldLayout.distance(px, py, bx, by - 24f)
+            if (d < 155f && d < bestDist) {
+                val penAnimals = save.animals.filter { it.penId == pen.penId || (it.penId.isBlank() && pen.penId == firstPenId) }
+                val readyCnt = penAnimals.count { nowMs >= it.readyAtMs }
                 bestDist = d
-                best = NearbyTarget.Animal(pos.animalId, pos.name, ready, pos.x, pos.y)
+                best = NearbyTarget.PasturePen(
+                    penId = pen.penId,
+                    penName = GameCatalog.penLabel(pen.penType),
+                    readyCount = readyCnt,
+                    worldX = bx,
+                    worldY = by - 24f
+                )
             }
         }
         // 3. Estate Steward NPC (Pengurus Nara)
@@ -3667,10 +3800,11 @@ class GameViewModel(
                 best = NearbyTarget.EstateStructure(placed.structureId, def.name, placed.x, placed.y)
             }
         }
-        // 5. South Exit Gate back to Lembah Agung
-        val exitDist = WorldLayout.distance(px, py, EstateBounds.EXIT_GATE_X, EstateBounds.EXIT_GATE_Y)
+        // 5. South Exit Gate back to Lembah Agung (tracks dynamic expanded estate height!)
+        val gateY = EstateBounds.exitGateY(save.houseLevel.toInt())
+        val exitDist = WorldLayout.distance(px, py, EstateBounds.EXIT_GATE_X, gateY)
         if (exitDist < 125f && exitDist < bestDist) {
-            best = NearbyTarget.EstateExitGate()
+            best = NearbyTarget.EstateExitGate(EstateBounds.EXIT_GATE_X, gateY)
         }
         return best
     }

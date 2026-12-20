@@ -85,8 +85,12 @@ fun MinimapHud(
                     .padding(4.dp)
             ) {
                 if (state.inEstate) {
-                    val sx = size.width / EstateBounds.WIDTH
-                    val sy = size.height / EstateBounds.HEIGHT
+                    val houseLv = state.save.houseLevel.toInt()
+                    val estW = EstateBounds.widthForHouseLevel(houseLv)
+                    val estH = EstateBounds.heightForHouseLevel(houseLv)
+                    val gateY = EstateBounds.exitGateY(houseLv)
+                    val sx = size.width / estW
+                    val sy = size.height / estH
                     drawRoundRect(
                         color = Color(0xFF47854F),
                         size = size,
@@ -94,10 +98,12 @@ fun MinimapHud(
                     )
                     // Placed Pasture Pens
                     for (pen in state.save.pasturePens) {
+                        val hw = EstateBounds.penHalfW(pen.penType)
+                        val hh = EstateBounds.penHalfH(pen.penType)
                         drawRect(
                             color = Color(0xFF8BD86A),
-                            topLeft = Offset((pen.x - EstateBounds.PEN_HALF_W) * sx, (pen.y - EstateBounds.PEN_HALF_H) * sy),
-                            size = Size(EstateBounds.PEN_HALF_W * 2f * sx, EstateBounds.PEN_HALF_H * 2f * sy)
+                            topLeft = Offset((pen.x - hw) * sx, (pen.y - hh) * sy),
+                            size = Size(hw * 2f * sx, hh * 2f * sy)
                         )
                     }
                     // Placed Farm Plots
@@ -123,7 +129,7 @@ fun MinimapHud(
                     // South Exit Gate
                     drawRect(
                         color = LakeTurquoise,
-                        topLeft = Offset(EstateBounds.EXIT_GATE_X * sx - 8f, EstateBounds.EXIT_GATE_Y * sy - 2f),
+                        topLeft = Offset(EstateBounds.EXIT_GATE_X * sx - 8f, gateY * sy - 2f),
                         size = Size(16f, 4f)
                     )
                     // Player Marker

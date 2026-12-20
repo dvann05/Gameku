@@ -433,13 +433,13 @@ object GameCatalog {
     val cropBySeedId: Map<String, CropDef> = crops.associateBy { it.seedId }
 
     val animals: List<AnimalDef> = listOf(
-        AnimalDef("chicken", "Ayam Kampung", 120, "egg", 180L, 45, 18, 0xFFF7E5C8),
-        AnimalDef("sheep", "Domba Putih", 240, "wool", 150L, 95, 32, 0xFFE8EEF2),
-        AnimalDef("sheep_black", "Domba Hitam", 290, "wool_black", 160L, 115, 38, 0xFF4B525C),
-        AnimalDef("rabbit", "Kelinci Lembah", 210, "rabbit_fur", 140L, 85, 28, 0xFFD9A679),
-        AnimalDef("cow", "Sapi Perah", 360, "milk", 180L, 140, 46, 0xFFD9F1FA),
-        AnimalDef("pigeon", "Merpati Pos", 220, "pigeon_egg", 150L, 90, 30, 0xFFB8C7D9),
-        AnimalDef("golden_stag", "Rusa Emas", 880, "golden_horn", 360L, 380, 95, 0xFFF5C842)
+        AnimalDef("chicken", "Ayam Kampung", 120, "egg", 300L, 45, 18, 0xFFF7E5C8),
+        AnimalDef("rabbit", "Kelinci Lembah", 210, "rabbit_fur", 480L, 85, 28, 0xFFD9A679),
+        AnimalDef("pigeon", "Merpati Pos", 220, "pigeon_egg", 600L, 90, 30, 0xFFB8C7D9),
+        AnimalDef("sheep", "Domba Putih", 240, "wool", 720L, 95, 32, 0xFFE8EEF2),
+        AnimalDef("sheep_black", "Domba Hitam", 290, "wool_black", 720L, 115, 38, 0xFF4B525C),
+        AnimalDef("cow", "Sapi Perah", 360, "milk", 900L, 140, 46, 0xFFD9F1FA),
+        AnimalDef("golden_stag", "Rusa Emas", 880, "golden_horn", 900L, 380, 95, 0xFFF5C842)
     )
 
     val animalByType: Map<String, AnimalDef> = animals.associateBy { it.type }
@@ -491,6 +491,14 @@ object GameCatalog {
         "pen_cow_item" -> "cow"
         "pen_pigeon_item" -> "pigeon"
         else -> null
+    }
+
+    fun penItemIdFromType(penType: String): String = when (penType) {
+        "sheep" -> "pen_sheep_item"
+        "rabbit" -> "pen_rabbit_item"
+        "cow" -> "pen_cow_item"
+        "pigeon" -> "pen_pigeon_item"
+        else -> "pasture_pen_item"
     }
 
     fun isPenItem(itemId: String?): Boolean = penTypeFromItemId(itemId) != null

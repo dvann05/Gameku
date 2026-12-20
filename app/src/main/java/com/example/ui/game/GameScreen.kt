@@ -258,6 +258,7 @@ fun GameScreen(
             state = state,
             activeRaid = activeRaid,
             partyTeammates = partyTeammates,
+            onTapPenRoof = { penId -> viewModel.collectPen(penId) },
             modifier = Modifier.fillMaxSize()
         )
 

@@ -3,10 +3,14 @@ package com.example.ui.game
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -44,8 +48,11 @@ fun WorldCanvas(
     state: GameWorldUiState,
     activeRaid: BossRaidSession?,
     partyTeammates: List<PartyMemberInfo>,
+    onTapPenRoof: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val latestState by rememberUpdatedState(state)
+    val latestOnTapPenRoof by rememberUpdatedState(onTapPenRoof)
     val atlas = rememberGameSpriteAtlas()
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -78,15 +85,45 @@ fun WorldCanvas(
     val ambientBirds = remember { createAmbientBirds() }
     val lastBirdTime = remember { floatArrayOf(0f) }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures { tapOffset ->
+                    val st = latestState
+                    if (!st.inEstate || st.save.pasturePens.isEmpty()) return@detectTapGestures
+                    val viewW = size.width.toFloat()
+                    val viewH = size.height.toFloat()
+                    val zoom = (minOf(viewW / 980f, viewH / 540f)).coerceIn(0.85f, 1.45f)
+                    val visibleW = viewW / zoom
+                    val visibleH = viewH / zoom
+                    val camX = st.playerX - visibleW / 2f
+                    val camY = st.playerY - visibleH / 2f
+                    val wx = tapOffset.x / zoom + camX
+                    val wy = tapOffset.y / zoom + camY
+                    for (pen in st.save.pasturePens) {
+                        val (rx, ry) = EstateBounds.penRoofBadgePos(pen)
+                        val (bx, by) = EstateBounds.penBuildingPos(pen)
+                        val h = EstateBounds.penBuildingHeight(pen.penType)
+                        val hitBadge = WorldLayout.distance(wx, wy, rx, ry) <= 72f
+                        val hitRoof = kotlin.math.abs(wx - bx) <= 74f && wy in (by - h - 10f)..(by - 20f)
+                        if (hitBadge || hitRoof) {
+                            latestOnTapPenRoof(pen.penId)
+                            break
+                        }
+                    }
+                }
+            }
+    ) {
         val viewW = size.width
         val viewH = size.height
         val zoom = (minOf(viewW / 980f, viewH / 540f)).coerceIn(0.85f, 1.45f)
 
         val visibleW = viewW / zoom
         val visibleH = viewH / zoom
-        val mapW = if (state.inEstate) EstateBounds.WIDTH else WorldBounds.WIDTH
-        val mapH = if (state.inEstate) EstateBounds.HEIGHT else WorldBounds.HEIGHT
+        val houseLv = state.save.houseLevel.toInt()
+        val mapW = if (state.inEstate) EstateBounds.widthForHouseLevel(houseLv) else WorldBounds.WIDTH
+        val mapH = if (state.inEstate) EstateBounds.heightForHouseLevel(houseLv) else WorldBounds.HEIGHT
         // Camera locked directly to player center (unclamped so outer unexplored land/ocean + clouds show at map edges!)
         val camX = state.playerX - visibleW / 2f
         val camY = state.playerY - visibleH / 2f
@@ -115,8 +152,8 @@ fun WorldCanvas(
             )
 
             if (state.inEstate) {
-                // === WILAYAHKU (DEDICATED PRIVATE PLAYER ESTATE CANVAS) ===
-                drawEstateTerrain(t, labelPaint, atlas)
+                // === WILAYAHKU (DEDICATED PRIVATE PLAYER ESTATE CANVAS — EXPANDS WITH HOUSE LEVEL) ===
+                drawEstateTerrain(houseLv, t, labelPaint, atlas)
 
                 // Placed Pasture Pens (Ground & Wooden Fences)
                 for (pen in state.save.pasturePens) {
@@ -136,7 +173,7 @@ fun WorldCanvas(
                 // Active Target Ring or Free-Placement Ghost Preview
                 val target = state.nearbyTarget
                 if (target is NearbyTarget.PlaceEstateItem) {
-                    drawEstatePlacementGhost(target, t, labelPaint, atlas)
+                    drawEstatePlacementGhost(target, houseLv, t, labelPaint, atlas)
                 } else if (target != null) {
                     drawTargetRing(target, t)
                 }
@@ -255,6 +292,16 @@ fun WorldCanvas(
                 for ((_, drawEntity) in depthQueue) {
                     drawEntity()
                 }
+
+                // Harvest Item Icon + "SIAP!" or Live Countdown Timer above every Coop Roof!
+                drawPenRoofBadges(
+                    pens = state.save.pasturePens,
+                    animals = state.save.animals,
+                    nowMs = nowMs,
+                    t = t,
+                    labelPaint = subPaint,
+                    atlas = atlas
+                )
 
                 drawActionParticles(state.particles)
                 drawAmbientAtmosphere(t)
@@ -719,12 +766,16 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     drawSprite(atlas.lakeDock, cx = 1665f + ox, bottomY = 1048f + oy, targetHeight = 148f)
 }
 
-private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
-    // Expansive sunlit private meadow
+private fun DrawScope.drawEstateTerrain(houseLevel: Int, t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
+    val estW = EstateBounds.widthForHouseLevel(houseLevel)
+    val estH = EstateBounds.heightForHouseLevel(houseLevel)
+    val gateY = EstateBounds.exitGateY(houseLevel)
+
+    // Expansive sunlit private meadow (expands with House Level Lv.1..12!)
     drawRect(
         brush = atlas.grassBrush,
         topLeft = Offset.Zero,
-        size = Size(EstateBounds.WIDTH, EstateBounds.HEIGHT)
+        size = Size(estW, estH)
     )
     // Gentle sunlit courtyard around the Player House
     drawRoundRect(
@@ -733,21 +784,22 @@ private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: Game
         size = Size(500f, 385f),
         cornerRadius = CornerRadius(52f, 52f)
     )
-    // Cobblestone entrance walkway from South Exit Gate to House
+    // Cobblestone entrance walkway from South Exit Gate to House (extends dynamically with expansion!)
     val roadBorder = Color(0xFF8C6E45)
-    drawRoundRect(roadBorder, Offset(1056f, 470f), Size(88f, 1020f), CornerRadius(26f, 26f))
-    drawRoundRect(atlas.cobbleBrush, Offset(1064f, 476f), Size(72f, 1008f), CornerRadius(22f, 22f))
+    val roadLen = (gateY - 470f).coerceAtLeast(900f)
+    drawRoundRect(roadBorder, Offset(1056f, 470f), Size(88f, roadLen), CornerRadius(26f, 26f))
+    drawRoundRect(atlas.cobbleBrush, Offset(1064f, 476f), Size(72f, roadLen - 12f), CornerRadius(22f, 22f))
 
     // South Exit Gate Archway pad
     drawRoundRect(
         color = Color(0xFF3E6B47).copy(alpha = 0.78f),
-        topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, EstateBounds.EXIT_GATE_Y - 38f),
+        topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, gateY - 38f),
         size = Size(230f, 76f),
         cornerRadius = CornerRadius(20f, 20f)
     )
     drawRoundRect(
         color = Color(0xFFF2C14E),
-        topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, EstateBounds.EXIT_GATE_Y - 38f),
+        topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, gateY - 38f),
         size = Size(230f, 76f),
         cornerRadius = CornerRadius(20f, 20f),
         style = Stroke(width = 4f)
@@ -755,7 +807,7 @@ private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: Game
     drawContext.canvas.nativeCanvas.drawText(
         "▼ GERBANG KELUAR (LEMBAH AGUNG) ▼",
         EstateBounds.EXIT_GATE_X,
-        EstateBounds.EXIT_GATE_Y + 9f,
+        gateY + 9f,
         labelPaint
     )
 
@@ -763,7 +815,7 @@ private fun DrawScope.drawEstateTerrain(t: Float, labelPaint: Paint, atlas: Game
     drawRect(
         color = Color(0xFF6B4423),
         topLeft = Offset(24f, 24f),
-        size = Size(EstateBounds.WIDTH - 48f, EstateBounds.HEIGHT - 48f),
+        size = Size(estW - 48f, estH - 48f),
         style = Stroke(width = 18f)
     )
 }
@@ -897,10 +949,13 @@ private fun DrawScope.drawPlacedFarmPlots(
 
 private fun DrawScope.drawEstatePlacementGhost(
     target: NearbyTarget.PlaceEstateItem,
+    houseLevel: Int,
     t: Float,
     labelPaint: Paint,
     atlas: GameSpriteAtlas
 ) {
+    val estW = EstateBounds.widthForHouseLevel(houseLevel)
+    val estH = EstateBounds.heightForHouseLevel(houseLevel)
     val tx = target.worldX
     val ty = target.worldY
     val pulse = 0.45f + 0.25f * sin(t * 6f)
@@ -941,6 +996,32 @@ private fun DrawScope.drawEstatePlacementGhost(
         val halfH = EstateBounds.penHalfH(penType)
         val left = tx - halfW
         val top = ty - halfH
+
+        // Neat snap-to-grid ("kotak-kotak") overlay identical to Tanah Pertanian for easy alignment!
+        val cell = EstateBounds.FARM_GRID_SIZE
+        val half = cell / 2f
+        for (gx in -4..4) {
+            for (gy in -3..3) {
+                val cx = tx + gx * cell
+                val cy = ty + gy * cell
+                if (cx < 120f || cx > estW - 120f || cy < 140f || cy > estH - 190f) continue
+                val distFade = (1f - (kotlin.math.abs(gx) * 0.13f + kotlin.math.abs(gy) * 0.15f)).coerceIn(0.18f, 0.72f)
+                drawRoundRect(
+                    color = Color(0xFFFFF8DC).copy(alpha = 0.12f * distFade),
+                    topLeft = Offset(cx - half + 2f, cy - half + 2f),
+                    size = Size(cell - 4f, cell - 4f),
+                    cornerRadius = CornerRadius(8f, 8f)
+                )
+                drawRoundRect(
+                    color = Color(0xFFFFF8DC).copy(alpha = 0.48f * distFade),
+                    topLeft = Offset(cx - half + 2f, cy - half + 2f),
+                    size = Size(cell - 4f, cell - 4f),
+                    cornerRadius = CornerRadius(8f, 8f),
+                    style = Stroke(width = 2f)
+                )
+            }
+        }
+
         drawRoundRect(
             color = tint.copy(alpha = 0.24f),
             topLeft = Offset(left, top),
@@ -982,7 +1063,7 @@ private fun DrawScope.drawEstatePlacementGhost(
                 if (gx == 0 && gy == 0) continue
                 val cx = tx + gx * cell
                 val cy = ty + gy * cell
-                if (cx < 120f || cx > EstateBounds.WIDTH - 120f || cy < 140f || cy > EstateBounds.HEIGHT - 190f) continue
+                if (cx < 120f || cx > estW - 120f || cy < 140f || cy > estH - 190f) continue
                 val distFade = (1f - (kotlin.math.abs(gx) * 0.16f + kotlin.math.abs(gy) * 0.18f)).coerceIn(0.22f, 0.78f)
                 drawRoundRect(
                     color = Color(0xFFFFF8DC).copy(alpha = 0.14f * distFade),
@@ -1407,11 +1488,6 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
         }
         val h = 44f
         drawSprite(bitmap = sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = flipX)
-        if (ready) {
-            val bob = sin(t * 6f) * 3f
-            drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))
-            drawCircle(Color(0xFF121F18), 4f, Offset(x, y - h + 12f + bob))
-        }
         return
     }
 
@@ -1442,11 +1518,6 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
             else -> 54f
         }
         drawSprite(bitmap = sprite, cx = x, bottomY = y + 20f, targetHeight = h, flipX = flipX)
-        if (ready) {
-            val bob = sin(t * 6f) * 3f
-            drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))
-            drawCircle(Color(0xFF121F18), 4f, Offset(x, y - h + 12f + bob))
-        }
         return
     }
 
@@ -1464,11 +1535,116 @@ private fun DrawScope.drawLivestock(anim: AnimalWorldPos, ready: Boolean, t: Flo
         rotationDegrees = tilt,
         scaleY = 1f + sin(phase * 2f) * 0.04f
     )
+}
 
-    if (ready) {
-        val bob = sin(t * 6f) * 3f
-        drawCircle(Color(0xFFF2C14E), 9f, Offset(x, y - h + 12f + bob))
-        drawCircle(Color(0xFF121F18), 4f, Offset(x, y - h + 12f + bob))
+private fun DrawScope.drawPenRoofBadges(
+    pens: List<PlacedPasturePen>,
+    animals: List<com.example.data.LivestockState>,
+    nowMs: Long,
+    t: Float,
+    labelPaint: Paint,
+    atlas: GameSpriteAtlas
+) {
+    val firstPenId = pens.firstOrNull()?.penId
+    for (pen in pens) {
+        val penAnimals = animals.filter { it.penId == pen.penId || (it.penId.isBlank() && pen.penId == firstPenId) }
+        if (penAnimals.isEmpty()) continue
+
+        val (rx, baseRy) = EstateBounds.penRoofBadgePos(pen)
+        val readyAnimals = penAnimals.filter { nowMs >= it.readyAtMs }
+
+        if (readyAnimals.isNotEmpty()) {
+            val bob = sin(t * 4.8f + pen.x * 0.02f) * 4.5f
+            val ry = baseRy + bob
+
+            // Determine distinct product icons ready in this pen (e.g., white & black wool for sheep pen!)
+            val readyProductIds = readyAnimals
+                .mapNotNull { GameCatalog.animalByType[it.animalType]?.productItemId }
+                .distinct()
+                .take(2)
+            val isDualIcon = readyProductIds.size >= 2
+            val pillW = if (isDualIcon) 118f else 90f
+            val pillH = 68f
+
+            // Outer glow
+            drawRoundRect(
+                color = Color(0xFFF2C14E).copy(alpha = 0.28f),
+                topLeft = Offset(rx - pillW / 2f - 4f, ry - pillH / 2f - 4f),
+                size = Size(pillW + 8f, pillH + 8f),
+                cornerRadius = CornerRadius(20f, 20f)
+            )
+            // Main clickable badge card
+            drawRoundRect(
+                color = Color(0xFF14281D).copy(alpha = 0.90f),
+                topLeft = Offset(rx - pillW / 2f, ry - pillH / 2f),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(17f, 17f)
+            )
+            drawRoundRect(
+                color = Color(0xFF3CCB7F),
+                topLeft = Offset(rx - pillW / 2f, ry - pillH / 2f),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(17f, 17f),
+                style = Stroke(width = 3f)
+            )
+
+            // Draw item icon(s) inside top part of badge
+            if (isDualIcon) {
+                val bmp1 = atlas.getItemBitmap(readyProductIds[0])
+                val bmp2 = atlas.getItemBitmap(readyProductIds[1])
+                if (bmp1 != null) drawSprite(bmp1, cx = rx - 22f, bottomY = ry + 6f, targetHeight = 36f)
+                if (bmp2 != null) drawSprite(bmp2, cx = rx + 22f, bottomY = ry + 6f, targetHeight = 36f)
+            } else {
+                val bmp = atlas.getItemBitmap(readyProductIds.firstOrNull())
+                if (bmp != null) drawSprite(bmp, cx = rx, bottomY = ry + 7f, targetHeight = 38f)
+            }
+
+            // "SIAP!" + total count text right below the item icon
+            val savedColor = labelPaint.color
+            val savedSize = labelPaint.textSize
+            labelPaint.color = android.graphics.Color.parseColor("#FF76FF9A")
+            labelPaint.textSize = 19f
+            drawContext.canvas.nativeCanvas.drawText("SIAP ×${readyAnimals.size}", rx, ry + 26f, labelPaint)
+            labelPaint.color = savedColor
+            labelPaint.textSize = savedSize
+        } else {
+            // Still processing — show countdown timer right above the coop roof!
+            val minReadyAt = penAnimals.minOf { it.readyAtMs }
+            val remSec = kotlin.math.ceil((minReadyAt - nowMs) / 1000.0).toInt().coerceAtLeast(1)
+            val mins = remSec / 60
+            val secs = remSec % 60
+            val timerLabel = "%02d:%02d".format(mins, secs)
+
+            val primaryProdId = GameCatalog.animalByType[penAnimals.first().animalType]?.productItemId
+            val bmp = atlas.getItemBitmap(primaryProdId)
+            val pillW = 94f
+            val pillH = 34f
+            val ry = baseRy + 12f
+
+            drawRoundRect(
+                color = Color(0xFF0E1B14).copy(alpha = 0.80f),
+                topLeft = Offset(rx - pillW / 2f, ry - pillH / 2f),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(12f, 12f)
+            )
+            drawRoundRect(
+                color = Color(0xFFF2C14E).copy(alpha = 0.72f),
+                topLeft = Offset(rx - pillW / 2f, ry - pillH / 2f),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(12f, 12f),
+                style = Stroke(width = 2f)
+            )
+            if (bmp != null) {
+                drawSprite(bmp, cx = rx - 28f, bottomY = ry + 11f, targetHeight = 22f, alpha = 0.88f)
+            }
+            val savedColor = labelPaint.color
+            val savedSize = labelPaint.textSize
+            labelPaint.color = android.graphics.Color.parseColor("#FFFFF3B0")
+            labelPaint.textSize = 19f
+            drawContext.canvas.nativeCanvas.drawText(timerLabel, rx + 12f, ry + 7f, labelPaint)
+            labelPaint.color = savedColor
+            labelPaint.textSize = savedSize
+        }
     }
 }
 
