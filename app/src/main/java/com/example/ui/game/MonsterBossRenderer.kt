@@ -643,7 +643,7 @@ fun DrawScope.drawPartyTeammate(
 
     // Choose authentic 4-directional tier sprite matching local player scale & quality
     val tier = member.equippedTier.coerceIn(1, 5)
-    val tierFrames = atlas.getHeroTierFrames(tier)
+    val tierFrames = atlas.getTierCharacterFrames(tier)
     val walkIdx = ((visual.walkPhase * 4f).toInt() % 4 + 4) % 4
     val sprite = when {
         swingActive -> {

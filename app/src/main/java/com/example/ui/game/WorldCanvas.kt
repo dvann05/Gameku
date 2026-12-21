@@ -481,7 +481,7 @@ fun WorldCanvas(
                 if (vis.swingTimer > 0f) {
                     vis.swingTimer = (vis.swingTimer - remoteDt).coerceAtLeast(0f)
                 }
-                if (!inView(vis.renderX, vis.renderY, margin = 160f)) continue
+                if (!inView(vis.renderX, vis.renderY)) continue
                 val mateEmote = state.emoteBubbles[mate.uid]?.text
                 val isSel = selectedRemotePlayerUid == mate.uid
                 depthQueue.add((vis.renderY + 24f) to {

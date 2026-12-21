@@ -58,11 +58,14 @@ import com.example.data.PartyMemberInfo
 import com.example.data.PlayerSave
 import com.example.data.PrivateChatMessage
 import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.CrystalViolet
 import com.example.ui.theme.DeepForestBg
 import com.example.ui.theme.ForestBorder
 import com.example.ui.theme.ForestPanelSurface
+import com.example.ui.theme.LakeTurquoise
 import com.example.ui.theme.MeadowEmerald
-import com.example.ui.theme.ParchmentCream
+import com.example.ui.theme.MutedSageText
+import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.SovereignGold
 
 @Composable
@@ -80,7 +83,7 @@ fun RemotePlayerProfileCard(
     val tierDef = CharacterTiers.byTier(player.equippedTier)
     val weaponDef = player.weaponId.takeIf { it.isNotBlank() }?.let { GameCatalog.itemById[it] }
     val weaponIcon = weaponDef?.let { itemIconRes(it.id) }
-    val accentColor = if (player.isPartyMember || isInSameLiveParty) Color(0xFF4CC9F0) else SovereignGold
+    val accentColor = if (player.isPartyMember || isInSameLiveParty) LakeTurquoise else SovereignGold
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -126,7 +129,7 @@ fun RemotePlayerProfileCard(
                         ) {
                             Text(
                                 text = player.displayName,
-                                color = ParchmentCream,
+                                color = ParchmentText,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -154,7 +157,7 @@ fun RemotePlayerProfileCard(
                         }
                         Text(
                             text = subLabel,
-                            color = if (player.title.isNotBlank()) SovereignGold else Color(0xFFBFD4C5),
+                            color = if (player.title.isNotBlank()) SovereignGold else MutedSageText,
                             fontSize = 10.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -168,7 +171,7 @@ fun RemotePlayerProfileCard(
                     modifier = Modifier.size(26.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("✕", color = ParchmentCream, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text("✕", color = ParchmentText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -201,7 +204,7 @@ fun RemotePlayerProfileCard(
                     }
                     Text(
                         text = weaponDef?.name ?: "Tanpa Senjata",
-                        color = ParchmentCream,
+                        color = ParchmentText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -283,7 +286,7 @@ private fun ProfileActionChip(
         ) {
             Text(
                 text = label,
-                color = ParchmentCream,
+                color = Color.White,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -343,7 +346,7 @@ fun IncomingP2pPromptPopup(
                 )
                 Text(
                     text = body,
-                    color = ParchmentCream,
+                    color = ParchmentText,
                     fontSize = 13.5.sp,
                     textAlign = TextAlign.Center,
                     lineHeight = 19.sp
@@ -351,7 +354,7 @@ fun IncomingP2pPromptPopup(
                 if (prompt.kind == P2pPromptKind.PARTY) {
                     Text(
                         text = "EXP & drop item dari Monster, Bos Raid, Tambang, Tebang Pohon & Mancing akan dibagikan ke seluruh anggota Party!",
-                        color = Color(0xFF9BE8FF),
+                        color = LakeTurquoise,
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,
                         lineHeight = 15.sp
@@ -501,7 +504,7 @@ fun DirectTradeDialog(
                             ) {
                                 Text(
                                     text = "Tawaran Kamu (Koin: ${save.gold}G)",
-                                    color = ParchmentCream,
+                                    color = ParchmentText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -594,7 +597,7 @@ fun DirectTradeDialog(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = def.name,
-                                                    color = ParchmentCream,
+                                                    color = ParchmentText,
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1,
@@ -602,7 +605,7 @@ fun DirectTradeDialog(
                                                 )
                                                 Text(
                                                     text = "Tas: $ownedQty • Tawar: $offered",
-                                                    color = if (offered > 0) MeadowEmerald else Color(0xFF9EB5A4),
+                                                    color = if (offered > 0) MeadowEmerald else MutedSageText,
                                                     fontSize = 10.sp
                                                 )
                                             }
@@ -643,7 +646,7 @@ fun DirectTradeDialog(
                             ) {
                                 Text(
                                     text = "Tawaran ${session.partnerName}",
-                                    color = ParchmentCream,
+                                    color = ParchmentText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -651,7 +654,7 @@ fun DirectTradeDialog(
                                 )
                                 Text(
                                     text = if (session.partnerReady) "✓ SIAP" else "Menunggu...",
-                                    color = if (session.partnerReady) MeadowEmerald else Color(0xFF9EB5A4),
+                                    color = if (session.partnerReady) MeadowEmerald else MutedSageText,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -682,7 +685,7 @@ fun DirectTradeDialog(
                                 ) {
                                     Text(
                                         text = "Belum ada item yang ditawarkan.",
-                                        color = Color(0xFF9EB5A4),
+                                        color = MutedSageText,
                                         fontSize = 11.5.sp,
                                         textAlign = TextAlign.Center
                                     )
@@ -716,7 +719,7 @@ fun DirectTradeDialog(
                                                 }
                                                 Text(
                                                     text = def?.name ?: itemId,
-                                                    color = ParchmentCream,
+                                                    color = ParchmentText,
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     modifier = Modifier.weight(1f)
@@ -750,7 +753,7 @@ fun DirectTradeDialog(
                         } else {
                             "Atur koin & item lalu tekan ✓ Setuju di kedua sisi."
                         },
-                        color = Color(0xFFBFD4C5),
+                        color = MutedSageText,
                         fontSize = 11.sp,
                         modifier = Modifier.weight(1f)
                     )
@@ -836,7 +839,7 @@ fun PrivateChatDialog(
                 ) {
                     Text(
                         text = "💬 Chat Pribadi • $partnerName",
-                        color = Color(0xFFD6BCFF),
+                        color = CrystalViolet,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -847,7 +850,7 @@ fun PrivateChatDialog(
                         modifier = Modifier.size(26.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("✕", color = ParchmentCream, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("✕", color = ParchmentText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -861,7 +864,7 @@ fun PrivateChatDialog(
                     ) {
                         Text(
                             text = "Mulai obrolan pribadi dengan $partnerName...",
-                            color = Color(0xFF9EB5A4),
+                            color = MutedSageText,
                             fontSize = 12.sp
                         )
                     }
@@ -890,13 +893,13 @@ fun PrivateChatDialog(
                                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                                         Text(
                                             text = if (isMine) "Kamu" else msg.fromName,
-                                            color = if (isMine) SovereignGold else Color(0xFF9BE8FF),
+                                            color = if (isMine) Color(0xFFFFF3B0) else LakeTurquoise,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = msg.text,
-                                            color = ParchmentCream,
+                                            color = if (isMine) Color.White else ParchmentText,
                                             fontSize = 12.sp
                                         )
                                     }
@@ -917,8 +920,8 @@ fun PrivateChatDialog(
                         singleLine = true,
                         placeholder = { Text("Tulis pesan pribadi...", fontSize = 12.sp) },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = ParchmentCream,
-                            unfocusedTextColor = ParchmentCream,
+                            focusedTextColor = ParchmentText,
+                            unfocusedTextColor = ParchmentText,
                             focusedBorderColor = Color(0xFFB388FF),
                             unfocusedBorderColor = ForestBorder
                         ),
