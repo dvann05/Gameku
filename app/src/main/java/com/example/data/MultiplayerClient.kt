@@ -84,6 +84,83 @@ data class RemoteRaidHit(
     val ts: Long
 )
 
+enum class P2pPromptKind { TRADE, PARTY, FRIEND }
+
+data class IncomingP2pPrompt(
+    val kind: P2pPromptKind,
+    val fromUid: String,
+    val fromName: String,
+    val fromLevel: Int
+)
+
+data class PrivateChatMessage(
+    val fromUid: String,
+    val fromName: String,
+    val toUid: String,
+    val toName: String,
+    val text: String,
+    val ts: Long
+)
+
+data class TradeOfferData(
+    val gold: Long = 0L,
+    val items: Map<String, Int> = emptyMap()
+)
+
+data class DirectTradeSession(
+    val tradeId: String,
+    val partnerUid: String,
+    val partnerName: String,
+    val myOffer: TradeOfferData = TradeOfferData(),
+    val partnerOffer: TradeOfferData = TradeOfferData(),
+    val myReady: Boolean = false,
+    val partnerReady: Boolean = false
+)
+
+data class TradeStateUpdate(
+    val tradeId: String,
+    val myOffer: TradeOfferData,
+    val partnerOffer: TradeOfferData,
+    val myReady: Boolean,
+    val partnerReady: Boolean
+)
+
+data class TradeCompleteEvent(
+    val tradeId: String,
+    val partnerUid: String,
+    val partnerName: String,
+    val myOffer: TradeOfferData,
+    val partnerOffer: TradeOfferData
+)
+
+data class LivePartyMember(
+    val uid: String,
+    val name: String,
+    val level: Int
+)
+
+data class LivePartyState(
+    val partyId: String = "",
+    val leaderUid: String = "",
+    val members: List<LivePartyMember> = emptyList()
+) {
+    val isActive: Boolean get() = partyId.isNotBlank() && members.size > 1
+}
+
+data class PartySharedRewardEvent(
+    val fromUid: String,
+    val fromName: String,
+    val source: String,
+    val xp: Long,
+    val items: Map<String, Int>
+)
+
+data class FriendResponseEvent(
+    val fromUid: String,
+    val fromName: String,
+    val accepted: Boolean
+)
+
 /**
  * WebSocket companion client that connects Gameku to the VPS multiplayer server
  * (`wss://lembahagung.my.id/ws`), authenticating with the player's Firebase ID token.
@@ -119,6 +196,36 @@ class MultiplayerClient(
 
     private val _emoteEvents = MutableSharedFlow<RemoteEmoteEvent>(extraBufferCapacity = 32)
     val emoteEvents: SharedFlow<RemoteEmoteEvent> = _emoteEvents.asSharedFlow()
+
+    private val _p2pNoticeEvents = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    val p2pNoticeEvents: SharedFlow<String> = _p2pNoticeEvents.asSharedFlow()
+
+    private val _privateChatEvents = MutableSharedFlow<PrivateChatMessage>(extraBufferCapacity = 64)
+    val privateChatEvents: SharedFlow<PrivateChatMessage> = _privateChatEvents.asSharedFlow()
+
+    private val _incomingPromptEvents = MutableSharedFlow<IncomingP2pPrompt>(extraBufferCapacity = 16)
+    val incomingPromptEvents: SharedFlow<IncomingP2pPrompt> = _incomingPromptEvents.asSharedFlow()
+
+    private val _friendResponseEvents = MutableSharedFlow<FriendResponseEvent>(extraBufferCapacity = 16)
+    val friendResponseEvents: SharedFlow<FriendResponseEvent> = _friendResponseEvents.asSharedFlow()
+
+    private val _tradeStartedEvents = MutableSharedFlow<DirectTradeSession>(extraBufferCapacity = 8)
+    val tradeStartedEvents: SharedFlow<DirectTradeSession> = _tradeStartedEvents.asSharedFlow()
+
+    private val _tradeStateEvents = MutableSharedFlow<TradeStateUpdate>(extraBufferCapacity = 32)
+    val tradeStateEvents: SharedFlow<TradeStateUpdate> = _tradeStateEvents.asSharedFlow()
+
+    private val _tradeCompleteEvents = MutableSharedFlow<TradeCompleteEvent>(extraBufferCapacity = 8)
+    val tradeCompleteEvents: SharedFlow<TradeCompleteEvent> = _tradeCompleteEvents.asSharedFlow()
+
+    private val _tradeCancelledEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val tradeCancelledEvents: SharedFlow<String> = _tradeCancelledEvents.asSharedFlow()
+
+    private val _livePartyState = MutableStateFlow(LivePartyState())
+    val livePartyState: StateFlow<LivePartyState> = _livePartyState.asStateFlow()
+
+    private val _partyRewardEvents = MutableSharedFlow<PartySharedRewardEvent>(extraBufferCapacity = 32)
+    val partyRewardEvents: SharedFlow<PartySharedRewardEvent> = _partyRewardEvents.asSharedFlow()
 
     @Volatile
     private var webSocket: WebSocket? = null
@@ -284,6 +391,110 @@ class MultiplayerClient(
         )
     }
 
+    fun sendPrivateChat(toUid: String, text: String) {
+        val clean = text.trim().take(180)
+        if (!authenticated || toUid.isBlank() || clean.isEmpty()) return
+        sendJson(
+            JSONObject()
+                .put("type", "private_chat")
+                .put("toUid", toUid)
+                .put("text", clean)
+        )
+    }
+
+    fun sendFriendRequest(toUid: String) {
+        if (!authenticated || toUid.isBlank()) return
+        sendJson(JSONObject().put("type", "friend_request").put("toUid", toUid))
+    }
+
+    fun sendFriendResponse(toUid: String, toName: String, accept: Boolean) {
+        if (!authenticated || toUid.isBlank()) return
+        sendJson(
+            JSONObject()
+                .put("type", "friend_response")
+                .put("toUid", toUid)
+                .put("toName", toName)
+                .put("accept", accept)
+        )
+    }
+
+    fun sendTradeRequest(toUid: String) {
+        if (!authenticated || toUid.isBlank()) return
+        sendJson(JSONObject().put("type", "trade_request").put("toUid", toUid))
+    }
+
+    fun sendTradeResponse(toUid: String, accept: Boolean) {
+        if (!authenticated || toUid.isBlank()) return
+        sendJson(
+            JSONObject()
+                .put("type", "trade_response")
+                .put("toUid", toUid)
+                .put("accept", accept)
+        )
+    }
+
+    fun sendTradeOffer(tradeId: String, gold: Long, items: Map<String, Int>) {
+        if (!authenticated || tradeId.isBlank()) return
+        val itemsJson = JSONObject()
+        items.forEach { (k, v) -> if (v > 0) itemsJson.put(k, v) }
+        sendJson(
+            JSONObject()
+                .put("type", "trade_offer")
+                .put("tradeId", tradeId)
+                .put("gold", gold.coerceAtLeast(0L))
+                .put("items", itemsJson)
+        )
+    }
+
+    fun sendTradeReady(tradeId: String, ready: Boolean) {
+        if (!authenticated || tradeId.isBlank()) return
+        sendJson(
+            JSONObject()
+                .put("type", "trade_ready")
+                .put("tradeId", tradeId)
+                .put("ready", ready)
+        )
+    }
+
+    fun sendTradeCancel(tradeId: String) {
+        if (!authenticated || tradeId.isBlank()) return
+        sendJson(JSONObject().put("type", "trade_cancel").put("tradeId", tradeId))
+    }
+
+    fun sendPartyInvite(toUid: String) {
+        if (!authenticated || toUid.isBlank()) return
+        sendJson(JSONObject().put("type", "party_invite").put("toUid", toUid))
+    }
+
+    fun sendPartyResponse(toUid: String, accept: Boolean) {
+        if (!authenticated || toUid.isBlank()) return
+        sendJson(
+            JSONObject()
+                .put("type", "party_response")
+                .put("toUid", toUid)
+                .put("accept", accept)
+        )
+    }
+
+    fun sendPartyLeave() {
+        if (!authenticated) return
+        sendJson(JSONObject().put("type", "party_leave"))
+    }
+
+    fun sendPartyReward(source: String, xp: Long, items: Map<String, Int>) {
+        if (!authenticated) return
+        if (xp <= 0L && items.isEmpty()) return
+        val itemsJson = JSONObject()
+        items.forEach { (k, v) -> if (v > 0) itemsJson.put(k, v) }
+        sendJson(
+            JSONObject()
+                .put("type", "party_reward")
+                .put("source", source)
+                .put("xp", xp.coerceAtLeast(0L))
+                .put("items", itemsJson)
+        )
+    }
+
     private fun connect(attempt: Int = 0) {
         if (!shouldRun) return
         scope.launch(Dispatchers.IO) {
@@ -446,6 +657,192 @@ class MultiplayerClient(
                 }
             }
 
+            "p2p_notice" -> {
+                val text = msg.optString("message")
+                if (text.isNotBlank()) _p2pNoticeEvents.tryEmit(text)
+            }
+
+            "private_chat" -> {
+                val text = msg.optString("text")
+                if (text.isNotBlank()) {
+                    _privateChatEvents.tryEmit(
+                        PrivateChatMessage(
+                            fromUid = msg.optString("fromUid"),
+                            fromName = msg.optString("fromName", "Petualang"),
+                            toUid = msg.optString("toUid"),
+                            toName = msg.optString("toName", "Petualang"),
+                            text = text,
+                            ts = msg.optLong("ts", System.currentTimeMillis())
+                        )
+                    )
+                }
+            }
+
+            "friend_request" -> {
+                val fromUid = msg.optString("fromUid")
+                if (fromUid.isNotBlank()) {
+                    _incomingPromptEvents.tryEmit(
+                        IncomingP2pPrompt(
+                            kind = P2pPromptKind.FRIEND,
+                            fromUid = fromUid,
+                            fromName = msg.optString("fromName", "Petualang"),
+                            fromLevel = msg.optInt("fromLevel", 1)
+                        )
+                    )
+                }
+            }
+
+            "friend_response" -> {
+                val fromUid = msg.optString("fromUid")
+                if (fromUid.isNotBlank()) {
+                    _friendResponseEvents.tryEmit(
+                        FriendResponseEvent(
+                            fromUid = fromUid,
+                            fromName = msg.optString("fromName", "Petualang"),
+                            accepted = msg.optBoolean("accept", false)
+                        )
+                    )
+                }
+            }
+
+            "trade_request" -> {
+                val fromUid = msg.optString("fromUid")
+                if (fromUid.isNotBlank()) {
+                    _incomingPromptEvents.tryEmit(
+                        IncomingP2pPrompt(
+                            kind = P2pPromptKind.TRADE,
+                            fromUid = fromUid,
+                            fromName = msg.optString("fromName", "Petualang"),
+                            fromLevel = msg.optInt("fromLevel", 1)
+                        )
+                    )
+                }
+            }
+
+            "trade_declined" -> {
+                val byName = msg.optString("byName", "Pemain")
+                _p2pNoticeEvents.tryEmit("$byName menolak permintaan Trade.")
+            }
+
+            "trade_started" -> {
+                val tradeId = msg.optString("tradeId")
+                val partnerUid = msg.optString("partnerUid")
+                val partnerName = msg.optString("partnerName", "Petualang")
+                if (tradeId.isNotBlank() && partnerUid.isNotBlank()) {
+                    _tradeStartedEvents.tryEmit(
+                        DirectTradeSession(
+                            tradeId = tradeId,
+                            partnerUid = partnerUid,
+                            partnerName = partnerName
+                        )
+                    )
+                }
+            }
+
+            "trade_state" -> {
+                val tradeId = msg.optString("tradeId")
+                val offersObj = msg.optJSONObject("offers")
+                val readyObj = msg.optJSONObject("ready")
+                if (tradeId.isNotBlank() && offersObj != null && readyObj != null) {
+                    val partnerUid = offersObj.keys().asSequence().firstOrNull { it != selfUid } ?: ""
+                    val myOffer = parseOffer(offersObj.optJSONObject(selfUid))
+                    val partnerOffer = parseOffer(offersObj.optJSONObject(partnerUid))
+                    _tradeStateEvents.tryEmit(
+                        TradeStateUpdate(
+                            tradeId = tradeId,
+                            myOffer = myOffer,
+                            partnerOffer = partnerOffer,
+                            myReady = readyObj.optBoolean(selfUid, false),
+                            partnerReady = readyObj.optBoolean(partnerUid, false)
+                        )
+                    )
+                }
+            }
+
+            "trade_complete" -> {
+                val tradeId = msg.optString("tradeId")
+                val offersObj = msg.optJSONObject("offers")
+                val aUid = msg.optString("aUid")
+                val bUid = msg.optString("bUid")
+                val aName = msg.optString("aName", "Petualang")
+                val bName = msg.optString("bName", "Petualang")
+                if (tradeId.isNotBlank() && offersObj != null) {
+                    val partnerUid = if (aUid == selfUid) bUid else aUid
+                    val partnerName = if (aUid == selfUid) bName else aName
+                    _tradeCompleteEvents.tryEmit(
+                        TradeCompleteEvent(
+                            tradeId = tradeId,
+                            partnerUid = partnerUid,
+                            partnerName = partnerName,
+                            myOffer = parseOffer(offersObj.optJSONObject(selfUid)),
+                            partnerOffer = parseOffer(offersObj.optJSONObject(partnerUid))
+                        )
+                    )
+                }
+            }
+
+            "trade_cancelled" -> {
+                val byName = msg.optString("byName", "Pemain")
+                _tradeCancelledEvents.tryEmit("Trade dibatalkan oleh $byName.")
+            }
+
+            "party_invite" -> {
+                val fromUid = msg.optString("fromUid")
+                if (fromUid.isNotBlank()) {
+                    _incomingPromptEvents.tryEmit(
+                        IncomingP2pPrompt(
+                            kind = P2pPromptKind.PARTY,
+                            fromUid = fromUid,
+                            fromName = msg.optString("fromName", "Petualang"),
+                            fromLevel = msg.optInt("fromLevel", 1)
+                        )
+                    )
+                }
+            }
+
+            "party_declined" -> {
+                val byName = msg.optString("byName", "Pemain")
+                _p2pNoticeEvents.tryEmit("$byName menolak undangan Party.")
+            }
+
+            "party_updated" -> {
+                val partyId = msg.optString("partyId", "")
+                val leaderUid = msg.optString("leaderUid", "")
+                val arr = msg.optJSONArray("members")
+                val members = mutableListOf<LivePartyMember>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val m = arr.optJSONObject(i) ?: continue
+                        val uid = m.optString("uid")
+                        if (uid.isNotBlank()) {
+                            members += LivePartyMember(
+                                uid = uid,
+                                name = m.optString("name", "Petualang"),
+                                level = m.optInt("level", 1)
+                            )
+                        }
+                    }
+                }
+                _livePartyState.value = LivePartyState(partyId = partyId, leaderUid = leaderUid, members = members)
+                val notice = msg.optString("notice", "")
+                if (notice.isNotBlank()) _p2pNoticeEvents.tryEmit(notice)
+            }
+
+            "party_reward" -> {
+                val fromUid = msg.optString("fromUid")
+                if (fromUid.isNotBlank() && fromUid != selfUid) {
+                    _partyRewardEvents.tryEmit(
+                        PartySharedRewardEvent(
+                            fromUid = fromUid,
+                            fromName = msg.optString("fromName", "Rekan Party"),
+                            source = msg.optString("source", "activity"),
+                            xp = msg.optLong("xp", 0L).coerceAtLeast(0L),
+                            items = parseItemsJson(msg.optJSONObject("items"))
+                        )
+                    )
+                }
+            }
+
             "error" -> {
                 Log.w(TAG, "Server error [${msg.optString("code")}]: ${msg.optString("message")}")
             }
@@ -488,6 +885,26 @@ class MultiplayerClient(
             action = obj.optString("action", "idle"),
             roomId = obj.optString("roomId", currentRoomId)
         )
+    }
+
+    private fun parseOffer(obj: JSONObject?): TradeOfferData {
+        if (obj == null) return TradeOfferData()
+        return TradeOfferData(
+            gold = obj.optLong("gold", 0L).coerceAtLeast(0L),
+            items = parseItemsJson(obj.optJSONObject("items"))
+        )
+    }
+
+    private fun parseItemsJson(obj: JSONObject?): Map<String, Int> {
+        if (obj == null) return emptyMap()
+        val out = LinkedHashMap<String, Int>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val q = obj.optInt(k, 0)
+            if (q > 0) out[k] = q
+        }
+        return out
     }
 
     private fun publishPlayers() {

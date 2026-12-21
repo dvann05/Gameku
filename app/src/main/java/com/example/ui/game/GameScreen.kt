@@ -116,6 +116,13 @@ fun GameScreen(
     val myPartiesState by viewModel.myPartiesState.collectAsStateWithLifecycle()
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
     val mpRemotePlayers by viewModel.mpRemotePlayers.collectAsStateWithLifecycle()
+    val mpLiveParty by viewModel.mpLiveParty.collectAsStateWithLifecycle()
+    val incomingPrompt by viewModel.incomingPrompt.collectAsStateWithLifecycle()
+    val activeDirectTrade by viewModel.activeTrade.collectAsStateWithLifecycle()
+    val privateChats by viewModel.privateChats.collectAsStateWithLifecycle()
+    val activeDmPartner by viewModel.activePrivateChatPartner.collectAsStateWithLifecycle()
+    val unreadDmUids by viewModel.unreadDmUids.collectAsStateWithLifecycle()
+    val friendMap by viewModel.friends.collectAsStateWithLifecycle()
     val audio = rememberGameAudioManager()
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
@@ -231,8 +238,11 @@ fun GameScreen(
     } ?: 0
 
     val myParty = (myPartiesState as? UiState.Success)?.data?.firstOrNull()
-    val partyMemberUidSet = remember(myParty) {
-        myParty?.memberUids?.toSet().orEmpty()
+    val partyMemberUidSet = remember(myParty, mpLiveParty) {
+        buildSet {
+            myParty?.memberUids?.forEach { add(it) }
+            mpLiveParty.members.forEach { add(it.uid) }
+        }
     }
     val partyTeammates = remember(myParty, partyMemberUidSet, mpRemotePlayers, viewModel.currentUserId, state.inEstate) {
         val merged = LinkedHashMap<String, com.example.data.PartyMemberInfo>()
@@ -998,7 +1008,7 @@ fun GameScreen(
                 onClose = viewModel::closePanel
             )
         }
-        if (selectedRemotePlayer != null && state.activePanel == ActivePanel.NONE) {
+        if (selectedRemotePlayer != null && state.activePanel == ActivePanel.NONE && activeDirectTrade == null && activeDmPartner == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1006,23 +1016,105 @@ fun GameScreen(
                     .padding(top = 64.dp, end = 14.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
-                RemotePlayerInspectCard(
+                com.example.ui.panels.RemotePlayerProfileCard(
                     player = selectedRemotePlayer,
-                    onGreet = {
-                        viewModel.greetPlayer(selectedRemotePlayer.displayName)
+                    isFriend = friendMap.containsKey(selectedRemotePlayer.uid),
+                    isInSameLiveParty = mpLiveParty.members.any { it.uid == selectedRemotePlayer.uid },
+                    hasUnreadDm = unreadDmUids.contains(selectedRemotePlayer.uid),
+                    onAddFriend = {
+                        viewModel.requestFriend(selectedRemotePlayer.uid)
                         selectedRemotePlayerUid = null
                     },
-                    onOpenParty = {
+                    onRequestTrade = {
+                        viewModel.requestDirectTrade(selectedRemotePlayer.uid)
                         selectedRemotePlayerUid = null
-                        viewModel.openPanel(ActivePanel.PARTY)
                     },
-                    onOpenChat = {
+                    onOpenPrivateChat = {
+                        val target = selectedRemotePlayer
                         selectedRemotePlayerUid = null
-                        viewModel.openPanel(ActivePanel.CHAT)
+                        viewModel.openPrivateChat(target.uid, target.displayName)
+                    },
+                    onInviteParty = {
+                        viewModel.inviteToLiveParty(selectedRemotePlayer.uid)
+                        selectedRemotePlayerUid = null
                     },
                     onClose = { selectedRemotePlayerUid = null }
                 )
             }
+        }
+
+        // Active Live Party status pill (Top-Center when in P2P party)
+        if (mpLiveParty.isActive && state.activePanel == ActivePanel.NONE && activeDirectTrade == null && selectedRemotePlayer == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = DeepForestBg.copy(alpha = 0.88f),
+                    border = BorderStroke(1.3.dp, Color(0xFF4CC9F0).copy(alpha = 0.85f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "★ Party (${mpLiveParty.members.size}/4) • EXP & Drop Terbagi",
+                            color = Color(0xFF9BE8FF),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            onClick = { viewModel.leaveLiveParty() },
+                            shape = RoundedCornerShape(6.dp),
+                            color = CrimsonAlert.copy(alpha = 0.82f)
+                        ) {
+                            Text(
+                                text = "Keluar",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Private 1-on-1 Chat Dialog
+        activeDmPartner?.let { (partnerUid, partnerName) ->
+            com.example.ui.panels.PrivateChatDialog(
+                selfUid = viewModel.currentUserId,
+                partnerName = partnerName,
+                messages = privateChats[partnerUid].orEmpty(),
+                onSend = viewModel::sendPrivateMessage,
+                onClose = viewModel::closePrivateChat
+            )
+        }
+
+        // Direct P2P Trade Dialog
+        activeDirectTrade?.let { tradeSession ->
+            com.example.ui.panels.DirectTradeDialog(
+                session = tradeSession,
+                save = state.save,
+                onUpdateOffer = viewModel::updateDirectTradeOffer,
+                onToggleReady = viewModel::toggleDirectTradeReady,
+                onCancel = viewModel::cancelDirectTrade
+            )
+        }
+
+        // Incoming Trade / Party / Friend Popup (✓ Setuju / ✕ Tolak)
+        incomingPrompt?.let { prompt ->
+            com.example.ui.panels.IncomingP2pPromptPopup(
+                prompt = prompt,
+                onAccept = { viewModel.respondToIncomingPrompt(true) },
+                onDecline = { viewModel.respondToIncomingPrompt(false) }
+            )
         }
         if (state.save.userId.isNotBlank() && !state.save.appearance.characterCreated) {
             com.example.ui.panels.CharacterCreationOverlay(

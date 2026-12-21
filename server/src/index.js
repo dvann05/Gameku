@@ -67,8 +67,94 @@ const rooms = new Map();
 const clientsByUid = new Map();
 /** roomId -> Set<uid> whose position/state changed since last tick */
 const dirtyRooms = new Map();
+/** tradeId -> { id, aUid, bUid, aName, bName, offers, ready } */
+const activeTrades = new Map();
+/** partyId -> { id, leaderUid, members: Map<uid, { uid, name, level }> } */
+const activeParties = new Map();
 
 const startedAt = Date.now();
+
+function sanitizeItemsMap(raw, maxEntries = 30) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= maxEntries) break;
+    const key = sanitizeText(k, 40);
+    const qty = Math.floor(Number(v) || 0);
+    if (key && qty > 0 && qty <= 9999) {
+      out[key] = qty;
+      count++;
+    }
+  }
+  return out;
+}
+
+function broadcastPartyUpdate(party) {
+  const membersList = Array.from(party.members.values());
+  const payload = {
+    type: 'party_updated',
+    partyId: party.id,
+    leaderUid: party.leaderUid,
+    members: membersList,
+  };
+  for (const uid of party.members.keys()) {
+    const s = clientsByUid.get(uid);
+    if (s) safeSend(s.ws, payload);
+  }
+}
+
+function removeSessionFromParty(session) {
+  if (!session.partyId) return;
+  const party = activeParties.get(session.partyId);
+  session.partyId = null;
+  if (!party) return;
+  party.members.delete(session.uid);
+  if (party.members.size === 0) {
+    activeParties.delete(party.id);
+    return;
+  }
+  if (party.leaderUid === session.uid) {
+    party.leaderUid = party.members.keys().next().value;
+  }
+  if (party.members.size <= 1) {
+    // Disband 1-person live party cleanly so remaining player knows
+    const lastUid = party.members.keys().next().value;
+    const lastSession = clientsByUid.get(lastUid);
+    if (lastSession) {
+      lastSession.partyId = null;
+      safeSend(lastSession.ws, {
+        type: 'party_updated',
+        partyId: '',
+        leaderUid: '',
+        members: [],
+        notice: `${session.name} keluar dari Party. Party dibubarkan.`,
+      });
+    }
+    activeParties.delete(party.id);
+    return;
+  }
+  broadcastPartyUpdate(party);
+}
+
+function cancelSessionTrade(session, reasonName) {
+  if (!session.tradeId) return;
+  const trade = activeTrades.get(session.tradeId);
+  session.tradeId = null;
+  if (!trade) return;
+  activeTrades.delete(trade.id);
+  const aSession = clientsByUid.get(trade.aUid);
+  const bSession = clientsByUid.get(trade.bUid);
+  if (aSession && aSession.tradeId === trade.id) aSession.tradeId = null;
+  if (bSession && bSession.tradeId === trade.id) bSession.tradeId = null;
+  const payload = {
+    type: 'trade_cancelled',
+    tradeId: trade.id,
+    byName: reasonName || session.name,
+  };
+  if (aSession) safeSend(aSession.ws, payload);
+  if (bSession) safeSend(bSession.ws, payload);
+}
 
 function sanitizeText(input, maxLen) {
   if (typeof input !== 'string') return '';
@@ -356,6 +442,8 @@ wss.on('connection', (ws, req) => {
           facing: sanitizeFacing(msg.facing),
           action: sanitizeText(msg.action || 'idle', 20),
           roomId: null,
+          partyId: null,
+          tradeId: null,
           ws,
           lastMoveAt: 0,
           lastChatAt: 0,
@@ -476,6 +564,321 @@ wss.on('connection', (ws, req) => {
         break;
       }
 
+      case 'private_chat': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        const text = sanitizeText(msg.text || '', MAX_CHAT_LEN);
+        if (!toUid || !text || toUid === session.uid) return;
+        const target = clientsByUid.get(toUid);
+        if (!target) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Pemain sedang offline.' });
+          return;
+        }
+        const dmPayload = {
+          type: 'private_chat',
+          fromUid: session.uid,
+          fromName: session.name,
+          toUid: target.uid,
+          toName: target.name,
+          text,
+          ts: now,
+        };
+        safeSend(target.ws, dmPayload);
+        safeSend(ws, dmPayload);
+        break;
+      }
+
+      case 'friend_request': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        if (!toUid || toUid === session.uid) return;
+        const target = clientsByUid.get(toUid);
+        if (!target) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Pemain sedang offline.' });
+          return;
+        }
+        safeSend(target.ws, {
+          type: 'friend_request',
+          fromUid: session.uid,
+          fromName: session.name,
+          fromLevel: session.level,
+        });
+        safeSend(ws, { type: 'p2p_notice', message: `Permintaan teman dikirim ke ${target.name}.` });
+        break;
+      }
+
+      case 'friend_response': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        const accept = Boolean(msg.accept);
+        if (!toUid || toUid === session.uid) return;
+        const requester = clientsByUid.get(toUid);
+        if (requester) {
+          safeSend(requester.ws, {
+            type: 'friend_response',
+            fromUid: session.uid,
+            fromName: session.name,
+            accept,
+          });
+        }
+        if (accept) {
+          safeSend(ws, {
+            type: 'friend_response',
+            fromUid: toUid,
+            fromName: requester ? requester.name : sanitizeText(msg.toName || 'Petualang', MAX_NAME_LEN),
+            accept: true,
+          });
+        }
+        break;
+      }
+
+      case 'trade_request': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        if (!toUid || toUid === session.uid) return;
+        if (session.tradeId) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Kamu sedang dalam sesi Trade.' });
+          return;
+        }
+        const target = clientsByUid.get(toUid);
+        if (!target) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Pemain sedang offline.' });
+          return;
+        }
+        if (target.tradeId) {
+          safeSend(ws, { type: 'p2p_notice', message: `${target.name} sedang melakukan Trade dengan pemain lain.` });
+          return;
+        }
+        safeSend(target.ws, {
+          type: 'trade_request',
+          fromUid: session.uid,
+          fromName: session.name,
+          fromLevel: session.level,
+        });
+        safeSend(ws, { type: 'p2p_notice', message: `Permintaan Trade dikirim ke ${target.name}...` });
+        break;
+      }
+
+      case 'trade_response': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        const accept = Boolean(msg.accept);
+        if (!toUid || toUid === session.uid) return;
+        const requester = clientsByUid.get(toUid);
+        if (!requester) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Pemain sudah offline.' });
+          return;
+        }
+        if (!accept) {
+          safeSend(requester.ws, {
+            type: 'trade_declined',
+            byUid: session.uid,
+            byName: session.name,
+          });
+          return;
+        }
+        if (session.tradeId || requester.tradeId) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Salah satu pemain sedang dalam sesi Trade lain.' });
+          return;
+        }
+        const tradeId = `tr_${now}_${Math.random().toString(36).slice(2, 7)}`;
+        const trade = {
+          id: tradeId,
+          aUid: requester.uid,
+          bUid: session.uid,
+          aName: requester.name,
+          bName: session.name,
+          offers: {
+            [requester.uid]: { gold: 0, items: {} },
+            [session.uid]: { gold: 0, items: {} },
+          },
+          ready: {
+            [requester.uid]: false,
+            [session.uid]: false,
+          },
+        };
+        activeTrades.set(tradeId, trade);
+        requester.tradeId = tradeId;
+        session.tradeId = tradeId;
+
+        safeSend(requester.ws, {
+          type: 'trade_started',
+          tradeId,
+          partnerUid: session.uid,
+          partnerName: session.name,
+        });
+        safeSend(ws, {
+          type: 'trade_started',
+          tradeId,
+          partnerUid: requester.uid,
+          partnerName: requester.name,
+        });
+        break;
+      }
+
+      case 'trade_offer': {
+        const tradeId = sanitizeText(msg.tradeId || session.tradeId || '', 64);
+        const trade = activeTrades.get(tradeId);
+        if (!trade || (trade.aUid !== session.uid && trade.bUid !== session.uid)) return;
+        const gold = Math.max(0, Math.min(99999999, Math.floor(Number(msg.gold) || 0)));
+        const items = sanitizeItemsMap(msg.items, 30);
+        trade.offers[session.uid] = { gold, items };
+        // Anti-scam: changing an offer resets both ready flags
+        trade.ready[trade.aUid] = false;
+        trade.ready[trade.bUid] = false;
+
+        const statePayload = {
+          type: 'trade_state',
+          tradeId: trade.id,
+          offers: trade.offers,
+          ready: trade.ready,
+        };
+        const aS = clientsByUid.get(trade.aUid);
+        const bS = clientsByUid.get(trade.bUid);
+        if (aS) safeSend(aS.ws, statePayload);
+        if (bS) safeSend(bS.ws, statePayload);
+        break;
+      }
+
+      case 'trade_ready': {
+        const tradeId = sanitizeText(msg.tradeId || session.tradeId || '', 64);
+        const trade = activeTrades.get(tradeId);
+        if (!trade || (trade.aUid !== session.uid && trade.bUid !== session.uid)) return;
+        trade.ready[session.uid] = Boolean(msg.ready);
+
+        const aS = clientsByUid.get(trade.aUid);
+        const bS = clientsByUid.get(trade.bUid);
+        if (trade.ready[trade.aUid] && trade.ready[trade.bUid]) {
+          activeTrades.delete(trade.id);
+          if (aS && aS.tradeId === trade.id) aS.tradeId = null;
+          if (bS && bS.tradeId === trade.id) bS.tradeId = null;
+          const completePayload = {
+            type: 'trade_complete',
+            tradeId: trade.id,
+            aUid: trade.aUid,
+            bUid: trade.bUid,
+            aName: trade.aName,
+            bName: trade.bName,
+            offers: trade.offers,
+          };
+          if (aS) safeSend(aS.ws, completePayload);
+          if (bS) safeSend(bS.ws, completePayload);
+        } else {
+          const statePayload = {
+            type: 'trade_state',
+            tradeId: trade.id,
+            offers: trade.offers,
+            ready: trade.ready,
+          };
+          if (aS) safeSend(aS.ws, statePayload);
+          if (bS) safeSend(bS.ws, statePayload);
+        }
+        break;
+      }
+
+      case 'trade_cancel': {
+        cancelSessionTrade(session, session.name);
+        break;
+      }
+
+      case 'party_invite': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        if (!toUid || toUid === session.uid) return;
+        const target = clientsByUid.get(toUid);
+        if (!target) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Pemain sedang offline.' });
+          return;
+        }
+        if (session.partyId) {
+          const existingParty = activeParties.get(session.partyId);
+          if (existingParty && existingParty.members.size >= 4) {
+            safeSend(ws, { type: 'p2p_notice', message: 'Party sudah penuh (maks 4 pemain).' });
+            return;
+          }
+          if (existingParty && existingParty.members.has(target.uid)) {
+            safeSend(ws, { type: 'p2p_notice', message: `${target.name} sudah berada di Party kamu.` });
+            return;
+          }
+        }
+        safeSend(target.ws, {
+          type: 'party_invite',
+          fromUid: session.uid,
+          fromName: session.name,
+          fromLevel: session.level,
+        });
+        safeSend(ws, { type: 'p2p_notice', message: `Undangan Party dikirim ke ${target.name}...` });
+        break;
+      }
+
+      case 'party_response': {
+        const toUid = sanitizeText(msg.toUid || '', 128);
+        const accept = Boolean(msg.accept);
+        if (!toUid || toUid === session.uid) return;
+        const inviter = clientsByUid.get(toUid);
+        if (!inviter) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Pengundang Party sudah offline.' });
+          return;
+        }
+        if (!accept) {
+          safeSend(inviter.ws, {
+            type: 'party_declined',
+            byUid: session.uid,
+            byName: session.name,
+          });
+          return;
+        }
+        let party = inviter.partyId ? activeParties.get(inviter.partyId) : null;
+        if (!party) {
+          const partyId = `pt_${now}_${Math.random().toString(36).slice(2, 7)}`;
+          party = {
+            id: partyId,
+            leaderUid: inviter.uid,
+            members: new Map(),
+          };
+          party.members.set(inviter.uid, { uid: inviter.uid, name: inviter.name, level: inviter.level });
+          activeParties.set(partyId, party);
+          inviter.partyId = partyId;
+        }
+        if (party.members.size >= 4 && !party.members.has(session.uid)) {
+          safeSend(ws, { type: 'p2p_notice', message: 'Party sudah penuh (maks 4 pemain).' });
+          return;
+        }
+        if (session.partyId && session.partyId !== party.id) {
+          removeSessionFromParty(session);
+        }
+        party.members.set(session.uid, { uid: session.uid, name: session.name, level: session.level });
+        session.partyId = party.id;
+        broadcastPartyUpdate(party);
+        break;
+      }
+
+      case 'party_leave': {
+        removeSessionFromParty(session);
+        safeSend(ws, { type: 'party_updated', partyId: '', leaderUid: '', members: [] });
+        break;
+      }
+
+      case 'party_reward': {
+        if (!session.partyId) return;
+        const party = activeParties.get(session.partyId);
+        if (!party || party.members.size <= 1) return;
+        const source = sanitizeText(msg.source || 'activity', 24);
+        const xp = Math.max(0, Math.min(50000, Math.floor(Number(msg.xp) || 0)));
+        const items = sanitizeItemsMap(msg.items, 15);
+        if (xp <= 0 && Object.keys(items).length === 0) return;
+
+        const rewardPayload = {
+          type: 'party_reward',
+          fromUid: session.uid,
+          fromName: session.name,
+          source,
+          xp,
+          items,
+          ts: now,
+        };
+        for (const uid of party.members.keys()) {
+          if (uid === session.uid) continue;
+          const mate = clientsByUid.get(uid);
+          if (mate) safeSend(mate.ws, rewardPayload);
+        }
+        break;
+      }
+
       default:
         break;
     }
@@ -484,6 +887,8 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     clearTimeout(authTimer);
     if (session) {
+      cancelSessionTrade(session, session.name);
+      removeSessionFromParty(session);
       if (clientsByUid.get(session.uid) === session) {
         clientsByUid.delete(session.uid);
       }

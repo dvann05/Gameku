@@ -275,6 +275,25 @@ class GameViewModel(
     val mpConnected: StateFlow<Boolean> = multiplayerClient.connected
     val mpOnlineCount: StateFlow<Int> = multiplayerClient.onlineCount
     val mpRemotePlayers: StateFlow<List<RemotePlayer>> = multiplayerClient.remotePlayers
+    val mpLiveParty: StateFlow<com.example.data.LivePartyState> = multiplayerClient.livePartyState
+
+    private val _incomingPrompt = MutableStateFlow<com.example.data.IncomingP2pPrompt?>(null)
+    val incomingPrompt: StateFlow<com.example.data.IncomingP2pPrompt?> = _incomingPrompt.asStateFlow()
+
+    private val _activeTrade = MutableStateFlow<com.example.data.DirectTradeSession?>(null)
+    val activeTrade: StateFlow<com.example.data.DirectTradeSession?> = _activeTrade.asStateFlow()
+
+    private val _privateChats = MutableStateFlow<Map<String, List<com.example.data.PrivateChatMessage>>>(emptyMap())
+    val privateChats: StateFlow<Map<String, List<com.example.data.PrivateChatMessage>>> = _privateChats.asStateFlow()
+
+    private val _activePrivateChatPartner = MutableStateFlow<Pair<String, String>?>(null)
+    val activePrivateChatPartner: StateFlow<Pair<String, String>?> = _activePrivateChatPartner.asStateFlow()
+
+    private val _unreadDmUids = MutableStateFlow<Set<String>>(emptySet())
+    val unreadDmUids: StateFlow<Set<String>> = _unreadDmUids.asStateFlow()
+
+    private val _friends = MutableStateFlow<Map<String, String>>(repository.loadLocalFriends(currentUserId))
+    val friends: StateFlow<Map<String, String>> = _friends.asStateFlow()
 
     @Volatile
     private var analogX: Float = 0f
@@ -345,6 +364,137 @@ class GameViewModel(
                         raidDamageBoard = baseBoard + (hit.uid to (hit.name to (prev + hit.damage.toLong())))
                     )
                 }
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.p2pNoticeEvents.collect { notice ->
+                showBanner(notice)
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.incomingPromptEvents.collect { prompt ->
+                _incomingPrompt.value = prompt
+                emitSfx(SfxType.UI_CLICK, volume = 0.78f)
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.friendResponseEvents.collect { ev ->
+                if (ev.accepted) {
+                    val next = _friends.value + (ev.fromUid to ev.fromName)
+                    _friends.value = next
+                    repository.saveLocalFriends(currentUserId, next)
+                    emitSfx(SfxType.COIN, volume = 0.65f)
+                    showBanner("Kamu sekarang berteman dengan ${ev.fromName}!")
+                } else {
+                    showBanner("${ev.fromName} menolak permintaan teman.")
+                }
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.privateChatEvents.collect { dm ->
+                val partnerUid = if (dm.fromUid == currentUserId) dm.toUid else dm.fromUid
+                val currentList = _privateChats.value[partnerUid].orEmpty()
+                _privateChats.value = _privateChats.value + (partnerUid to (currentList + dm).takeLast(60))
+                if (dm.fromUid != currentUserId && _activePrivateChatPartner.value?.first != partnerUid) {
+                    _unreadDmUids.value = _unreadDmUids.value + partnerUid
+                    emitSfx(SfxType.UI_CLICK, volume = 0.60f)
+                    showBanner("💬 ${dm.fromName}: ${dm.text.take(42)}")
+                }
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.tradeStartedEvents.collect { session ->
+                _activeTrade.value = session
+                emitSfx(SfxType.UI_CLICK, volume = 0.75f)
+                showBanner("Trade dengan ${session.partnerName} dimulai!")
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.tradeStateEvents.collect { upd ->
+                _activeTrade.update { cur ->
+                    if (cur != null && cur.tradeId == upd.tradeId) {
+                        cur.copy(
+                            myOffer = upd.myOffer,
+                            partnerOffer = upd.partnerOffer,
+                            myReady = upd.myReady,
+                            partnerReady = upd.partnerReady
+                        )
+                    } else cur
+                }
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.tradeCompleteEvents.collect { ev ->
+                _activeTrade.value = null
+                val curSave = _uiState.value.save
+                var nextSave = curSave
+                val giveGold = ev.myOffer.gold.coerceIn(0L, nextSave.gold)
+                nextSave = nextSave.copy(gold = (nextSave.gold - giveGold + ev.partnerOffer.gold).coerceIn(0L, 99999999L))
+                for ((itemId, qty) in ev.myOffer.items) {
+                    val takeQty = qty.coerceAtMost(nextSave.countOf(itemId))
+                    if (takeQty > 0) nextSave = nextSave.removeItem(itemId, takeQty)
+                }
+                for ((itemId, qty) in ev.partnerOffer.items) {
+                    if (qty > 0) nextSave = nextSave.addItem(itemId, qty)
+                }
+                nextSave = nextSave.withRecomputedPower()
+                _uiState.update { st ->
+                    st.copy(
+                        save = nextSave,
+                        equippedWeaponId = resolveEquippedWeapon(st.equippedWeaponId, nextSave),
+                        popups = st.popups + createPopup("Trade Sukses!", st.playerX, st.playerY - 46f, 0xFF3CCB7F)
+                    )
+                }
+                emitSfx(SfxType.COIN, volume = 0.85f)
+                saveImmediately()
+                showBanner("Trade dengan ${ev.partnerName} berhasil!")
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.tradeCancelledEvents.collect { reason ->
+                _activeTrade.value = null
+                showBanner(reason)
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.partyRewardEvents.collect { ev ->
+                val cur = _uiState.value
+                var updated = cur.save
+                if (ev.xp > 0L) updated = updated.addXp(ev.xp)
+                val gainedLabels = mutableListOf<String>()
+                for ((itemId, qty) in ev.items) {
+                    if (qty > 0) {
+                        updated = updated.addItem(itemId, qty)
+                        val iName = GameCatalog.itemById[itemId]?.name ?: itemId
+                        gainedLabels += "+$qty $iName"
+                    }
+                }
+                updated = updated.withRecomputedPower()
+                val newPops = mutableListOf<FloatingPopup>()
+                if (ev.xp > 0L) {
+                    newPops += createPopup("Party +${ev.xp} XP", cur.playerX, cur.playerY - 56f, 0xFF4CC9F0)
+                }
+                ev.items.entries.firstOrNull()?.let { (id, qty) ->
+                    val iName = GameCatalog.itemById[id]?.name ?: id
+                    newPops += createPopup("Party +$qty $iName", cur.playerX + 12f, cur.playerY - 32f, 0xFFF2C14E, iconItemId = id)
+                }
+                _uiState.update { st ->
+                    st.copy(
+                        save = updated,
+                        popups = st.popups + newPops
+                    )
+                }
+                emitSfx(SfxType.COIN, volume = 0.55f)
+                val summary = buildString {
+                    append("Party (${ev.fromName}): ")
+                    if (ev.xp > 0L) append("+${ev.xp} XP")
+                    if (gainedLabels.isNotEmpty()) {
+                        if (ev.xp > 0L) append(" • ")
+                        append(gainedLabels.take(2).joinToString(", "))
+                    }
+                }
+                showBanner(summary)
+                scheduleCloudSave()
             }
         }
         viewModelScope.launch {
@@ -1978,26 +2128,32 @@ class GameViewModel(
             val lukGoldMult = 1f + (updatedSave.statLuk * 0.005f).coerceAtMost(0.30f)
             val goldGain = (Random.nextInt(sp.goldMin, sp.goldMax + 1) * partyLootMult * lukGoldMult).toLong()
             val scaledBaseXp = CombatCatalog.scaledMonsterXp(sp.xpReward, sp.level, updatedSave.level)
-            val xpGain = (scaledBaseXp * partyLootMult).toLong()
+            val totalXpGain = (scaledBaseXp * partyLootMult).toLong()
+            val droppedItems = LinkedHashMap<String, Int>()
+            droppedItems[sp.primaryDropId] = (droppedItems[sp.primaryDropId] ?: 0) + 1
+            if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
+                droppedItems[sp.bonusDropId] = (droppedItems[sp.bonusDropId] ?: 0) + 1
+            }
+            var sigLootId: String? = null
+            if (Random.nextFloat() < MonsterLoot.dropChance(updatedSave.statLuk)) {
+                val lootId = MonsterLoot.rollSignature(sp)
+                if (lootId != null) {
+                    sigLootId = lootId
+                    droppedItems[lootId] = (droppedItems[lootId] ?: 0) + 1
+                }
+            }
+            val xpGain = sharePartyRewardIfActive("monster", totalXpGain, droppedItems)
             updatedSave = updatedSave
                 .copy(gold = updatedSave.gold + goldGain)
                 .incrementQuest("monsters_slain", 1)
                 .addXp(xpGain)
-            newPopups += createPopup("+$goldGain Emas • +$xpGain XP", mon.x, mon.y - 62f, sp.accentHex)
-
-            // Crafting materials always drop (progression safe)
-            updatedSave = updatedSave.addItem(sp.primaryDropId, 1)
-            if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
-                updatedSave = updatedSave.addItem(sp.bonusDropId, 1)
+            for ((itemId, qty) in droppedItems) {
+                updatedSave = updatedSave.addItem(itemId, qty)
             }
-            // Signature loot: 20% base (80% nothing), LUK adds up to +10%
-            if (Random.nextFloat() < MonsterLoot.dropChance(updatedSave.statLuk)) {
-                val lootId = MonsterLoot.rollSignature(sp)
-                if (lootId != null) {
-                    updatedSave = updatedSave.addItem(lootId, 1)
-                    val lootName = GameCatalog.itemById[lootId]?.name ?: lootId
-                    newPopups += createPopup("DROP! $lootName", mon.x, mon.y + 6f, 0xFFF2C14E, iconItemId = lootId)
-                }
+            newPopups += createPopup("+$goldGain Emas • +$xpGain XP", mon.x, mon.y - 62f, sp.accentHex)
+            if (sigLootId != null) {
+                val lootName = GameCatalog.itemById[sigLootId]?.name ?: sigLootId
+                newPopups += createPopup("DROP! $lootName", mon.x, mon.y + 6f, 0xFFF2C14E, iconItemId = sigLootId)
             }
             updatedSave = updatedSave.withRecomputedPower()
         }
@@ -2148,13 +2304,18 @@ class GameViewModel(
             val itemName = GameCatalog.itemById[drop.first]?.name ?: drop.first
             val statKey = if (node.isTree) "trees_chopped" else "ores_mined"
             val isRareTree = node.treeVariantIndex in setOf(3, 4, 5, 6, 7, 8, 9, 10, 11)
-            val xpGain = when {
+            val baseXpGain = when {
                 node.kind == ResourceNodeKind.CRYSTAL_VEIN -> 26L
                 node.treeVariantIndex in setOf(7, 10, 11) -> 24L
                 node.kind == ResourceNodeKind.GOLD_VEIN || node.kind == ResourceNodeKind.IRONWOOD_TREE -> 18L
                 node.treeVariantIndex in setOf(3, 4, 6, 8) -> 14L
                 else -> 10L
             }
+            val xpGain = sharePartyRewardIfActive(
+                source = if (node.isTree) "chopping" else "mining",
+                totalXp = baseXpGain,
+                items = mapOf(drop.first to drop.second)
+            )
             updatedSave = updatedSave
                 .addItem(drop.first, drop.second)
                 .incrementQuest(statKey, 1)
@@ -2496,12 +2657,13 @@ class GameViewModel(
         val hit = f.cursorPos in f.zoneStart..(f.zoneStart + f.zoneWidth)
         if (hit) {
             val fishDef = GameCatalog.itemById[f.targetFishId]
-            val xp = when (f.targetFishId) {
+            val baseXp = when (f.targetFishId) {
                 "aether_carp" -> 48L
                 "spark_eel" -> 30L
                 "golden_koi" -> 22L
                 else -> 14L
             }
+            val xp = sharePartyRewardIfActive("fishing", baseXp, mapOf(f.targetFishId to 1))
             val updated = state.save
                 .copy(energy = (state.save.energy - state.save.staminaCost(6L)).coerceAtLeast(0L))
                 .addItem(f.targetFishId, 1)
@@ -3072,6 +3234,117 @@ class GameViewModel(
             )
         }
         showBanner("Menyapa $cleanTarget!")
+    }
+
+    // --- P2P INTERACTIONS: FRIEND, DIRECT TRADE, PRIVATE CHAT, LIVE PARTY & SHARED REWARDS ---
+
+    private fun sharePartyRewardIfActive(source: String, totalXp: Long, items: Map<String, Int>): Long {
+        val liveParty = mpLiveParty.value
+        if (!liveParty.isActive) return totalXp
+        val partySize = liveParty.members.size.coerceAtLeast(2)
+        val sharedXp = (totalXp / partySize).coerceAtLeast(if (totalXp > 0L) 1L else 0L)
+        multiplayerClient.sendPartyReward(source, sharedXp, items)
+        return sharedXp
+    }
+
+    fun requestFriend(targetUid: String) {
+        if (targetUid.isBlank() || targetUid == currentUserId) return
+        if (_friends.value.containsKey(targetUid)) {
+            showBanner("Pemain ini sudah ada di daftar temanmu.")
+            return
+        }
+        multiplayerClient.sendFriendRequest(targetUid)
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+    }
+
+    fun requestDirectTrade(targetUid: String) {
+        if (targetUid.isBlank() || targetUid == currentUserId) return
+        if (_activeTrade.value != null) {
+            showBanner("Selesaikan sesi Trade yang sedang berjalan terlebih dahulu.")
+            return
+        }
+        multiplayerClient.sendTradeRequest(targetUid)
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+    }
+
+    fun inviteToLiveParty(targetUid: String) {
+        if (targetUid.isBlank() || targetUid == currentUserId) return
+        multiplayerClient.sendPartyInvite(targetUid)
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+    }
+
+    fun leaveLiveParty() {
+        multiplayerClient.sendPartyLeave()
+        emitSfx(SfxType.UI_CLICK, volume = 0.6f)
+        showBanner("Kamu keluar dari Party.")
+    }
+
+    fun respondToIncomingPrompt(accept: Boolean) {
+        val prompt = _incomingPrompt.value ?: return
+        _incomingPrompt.value = null
+        emitSfx(SfxType.UI_CLICK, volume = 0.72f)
+        when (prompt.kind) {
+            com.example.data.P2pPromptKind.TRADE -> {
+                multiplayerClient.sendTradeResponse(prompt.fromUid, accept)
+                if (!accept) showBanner("Kamu menolak permintaan Trade dari ${prompt.fromName}.")
+            }
+            com.example.data.P2pPromptKind.PARTY -> {
+                multiplayerClient.sendPartyResponse(prompt.fromUid, accept)
+                if (accept) {
+                    showBanner("Bergabung ke Party bersama ${prompt.fromName}!")
+                } else {
+                    showBanner("Kamu menolak undangan Party dari ${prompt.fromName}.")
+                }
+            }
+            com.example.data.P2pPromptKind.FRIEND -> {
+                multiplayerClient.sendFriendResponse(prompt.fromUid, prompt.fromName, accept)
+                if (!accept) showBanner("Kamu menolak permintaan teman dari ${prompt.fromName}.")
+            }
+        }
+    }
+
+    fun openPrivateChat(partnerUid: String, partnerName: String) {
+        if (partnerUid.isBlank() || partnerUid == currentUserId) return
+        _activePrivateChatPartner.value = partnerUid to partnerName
+        _unreadDmUids.value = _unreadDmUids.value - partnerUid
+        emitSfx(SfxType.UI_CLICK, volume = 0.6f)
+    }
+
+    fun closePrivateChat() {
+        _activePrivateChatPartner.value = null
+    }
+
+    fun sendPrivateMessage(rawText: String) {
+        val partner = _activePrivateChatPartner.value ?: return
+        val clean = rawText.trim().take(180)
+        if (clean.isEmpty()) return
+        multiplayerClient.sendPrivateChat(partner.first, clean)
+        emitSfx(SfxType.UI_CLICK, volume = 0.55f)
+    }
+
+    fun updateDirectTradeOffer(gold: Long, items: Map<String, Int>) {
+        val trade = _activeTrade.value ?: return
+        val save = _uiState.value.save
+        val safeGold = gold.coerceIn(0L, save.gold)
+        val safeItems = LinkedHashMap<String, Int>()
+        items.forEach { (id, qty) ->
+            val maxOwned = save.countOf(id)
+            val clamped = qty.coerceIn(0, maxOwned)
+            if (clamped > 0) safeItems[id] = clamped
+        }
+        multiplayerClient.sendTradeOffer(trade.tradeId, safeGold, safeItems)
+    }
+
+    fun toggleDirectTradeReady() {
+        val trade = _activeTrade.value ?: return
+        multiplayerClient.sendTradeReady(trade.tradeId, !trade.myReady)
+        emitSfx(SfxType.UI_CLICK, volume = 0.7f)
+    }
+
+    fun cancelDirectTrade() {
+        val trade = _activeTrade.value ?: return
+        multiplayerClient.sendTradeCancel(trade.tradeId)
+        _activeTrade.value = null
     }
 
     fun talkToNpc(npcId: String) {
@@ -3694,10 +3967,11 @@ class GameViewModel(
                             3 -> 100L
                             else -> 0L
                         }
+                        val sharedRaidXp = sharePartyRewardIfActive("raid", bossDef.rewardXp, bossDef.rewardItems)
                         var updated = _uiState.value.save
                             .copy(gold = _uiState.value.save.gold + bossDef.rewardGold + rankBonusGold)
                             .incrementQuest("bosses_raided", 1)
-                            .addXp(bossDef.rewardXp)
+                            .addXp(sharedRaidXp)
                         for ((itemId, qty) in bossDef.rewardItems) {
                             updated = updated.addItem(itemId, qty)
                         }

@@ -1118,6 +1118,35 @@ class GameRepository(
         }
     }
 
+    fun loadLocalFriends(userId: String): Map<String, String> {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return emptyMap()
+        val raw = prefs.getString("friends_$userId", null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val out = LinkedHashMap<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k, "Petualang")
+                if (k.isNotBlank()) out[k] = v
+            }
+            out
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveLocalFriends(userId: String, friends: Map<String, String>) {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
+        try {
+            val obj = JSONObject()
+            friends.forEach { (k, v) -> obj.put(k, v) }
+            prefs.edit().putString("friends_$userId", obj.toString()).apply()
+        } catch (_: Exception) {
+            // Ignore local storage errors
+        }
+    }
+
     private fun toJsonValue(value: Any?): Any = when (value) {
         null -> JSONObject.NULL
         is Map<*, *> -> JSONObject().apply {
