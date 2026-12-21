@@ -282,7 +282,9 @@ data class PartyMemberInfo(
     val facing: String = "down",
     val action: String = "idle",
     val equippedTier: Int = 1,
-    val isPartyMember: Boolean = false
+    val isPartyMember: Boolean = false,
+    val hp: Int = 100,
+    val maxHp: Int = 100
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "displayName" to displayName.take(30),

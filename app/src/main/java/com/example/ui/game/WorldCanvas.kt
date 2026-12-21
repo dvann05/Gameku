@@ -500,11 +500,18 @@ fun WorldCanvas(
                     }
                 }
                 if (mate.facing.isNotBlank()) vis.facing = mate.facing
-                if (mate.action == "swing") {
-                    if (vis.swingTimer <= 0f) vis.swingTimer = 0.32f
+                val isActionLoop = mate.action == "swing" || mate.action == "sword" ||
+                    mate.action == "skill" || mate.action == "mine" || mate.action == "chop" ||
+                    mate.action == "hoe" || mate.action == "water" || mate.action == "fish_catch"
+                if (isActionLoop) {
+                    vis.activeAction = mate.action
+                    val cycleDur = if (mate.action == "sword" || mate.action == "swing") 0.32f else 0.44f
+                    if (vis.swingTimer <= 0f) vis.swingTimer = cycleDur
                 }
                 if (vis.swingTimer > 0f) {
                     vis.swingTimer = (vis.swingTimer - remoteDt).coerceAtLeast(0f)
+                } else if (!isActionLoop) {
+                    vis.activeAction = mate.action
                 }
                 if (!inView(vis.renderX, vis.renderY)) continue
                 val mateEmote = state.emoteBubbles[mate.uid]?.text

@@ -73,7 +73,9 @@ import com.example.data.CharacterAppearance
 import com.example.data.CosmeticCatalog
 import com.example.data.GameCatalog
 import com.example.data.NpcDef
+import com.example.data.PartyMemberInfo
 import com.example.data.PlayerSave
+import com.example.data.PrivateChatMessage
 import com.example.data.RealmProfile
 import com.example.data.TradeListing
 import com.example.data.UiState
@@ -342,29 +344,41 @@ fun SocialPanel(
     save: PlayerSave,
     currentUserId: String,
     chatState: UiState<List<VillageMessage>>,
+    onlinePlayers: List<PartyMemberInfo> = emptyList(),
+    friends: Map<String, String> = emptyMap(),
+    privateChats: Map<String, List<PrivateChatMessage>> = emptyMap(),
+    unreadDmUids: Set<String> = emptySet(),
     onSendChat: (String) -> Unit,
     onDeleteChat: (String) -> Unit,
+    onSendPrivateChat: (String, String) -> Unit = { _, _ -> },
+    onMarkDmRead: (String) -> Unit = {},
     onTalkNpc: (String) -> Unit,
     onGiftNpc: (String) -> Unit,
     onClose: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf("") }
+    var selectedDmPartner by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var dmDraft by remember { mutableStateOf("") }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     PanelModalFrame(
         title = "Sosial & Alun-Alun",
-        subtitle = "Ngobrol real-time dengan pemain lain & jalin persahabatan warga desa",
+        subtitle = "Obrolan umum, Chat Pribadi antar player & persahabatan warga desa",
         icon = Icons.Filled.Forum,
         gold = save.gold,
         onClose = onClose
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (!imeVisible) {
+                val dmLabel = if (unreadDmUids.isNotEmpty()) "Chat Pribadi (${unreadDmUids.size})" else "Chat Pribadi"
                 PanelTabRow(
-                    tabs = listOf("Obrolan Pemain (Live)", "Warga Desa (${GameCatalog.npcs.size})"),
+                    tabs = listOf("Obrolan Live", dmLabel, "Warga Desa (${GameCatalog.npcs.size})"),
                     selectedIndex = tab,
-                    onSelect = { tab = it }
+                    onSelect = {
+                        tab = it
+                        if (it != 1) selectedDmPartner = null
+                    }
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -519,6 +533,257 @@ fun SocialPanel(
                                 .testTag("send_chat_button")
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim Pesan")
+                        }
+                    }
+                }
+            } else if (tab == 1) {
+                // TAB CHAT PRIBADI: Pilih player dulu -> klik nama -> baru muncul pesan pribadi!
+                val partner = selectedDmPartner
+                if (partner == null) {
+                    val onlineMap = onlinePlayers.associateBy { it.uid }
+                    val candidateUids = linkedSetOf<String>()
+                    unreadDmUids.forEach { if (it != currentUserId) candidateUids.add(it) }
+                    onlinePlayers.forEach { if (it.uid != currentUserId) candidateUids.add(it.uid) }
+                    privateChats.keys.forEach { if (it != currentUserId) candidateUids.add(it) }
+                    friends.keys.forEach { if (it != currentUserId) candidateUids.add(it) }
+
+                    val sortedCandidates = candidateUids.toList().sortedWith(
+                        compareByDescending<String> { unreadDmUids.contains(it) }
+                            .thenByDescending { onlineMap.containsKey(it) }
+                            .thenByDescending { privateChats[it]?.lastOrNull()?.ts ?: 0L }
+                    )
+
+                    if (sortedCandidates.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Belum ada pemain lain online atau daftar teman.\nKetuk pemain di peta untuk Tambah Teman atau mulai Chat Pribadi!",
+                                color = MutedSageText,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(sortedCandidates, key = { it }) { uid ->
+                                val onlineInfo = onlineMap[uid]
+                                val lastMsg = privateChats[uid]?.lastOrNull()
+                                val name = onlineInfo?.displayName
+                                    ?: friends[uid]
+                                    ?: lastMsg?.let { if (it.fromUid == uid) it.fromName else null }
+                                    ?: "Petualang"
+                                val isOnline = onlineInfo != null
+                                val isUnread = unreadDmUids.contains(uid)
+                                val isFriend = friends.containsKey(uid)
+                                Surface(
+                                    onClick = {
+                                        selectedDmPartner = uid to name
+                                        onMarkDmRead(uid)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isUnread) Color(0xFFEAF7EE) else ForestCardSurface,
+                                    border = BorderStroke(
+                                        if (isUnread) 1.6.dp else 1.dp,
+                                        if (isUnread) MeadowEmerald else if (isOnline) LakeTurquoise.copy(alpha = 0.7f) else ForestBorder
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(11.dp)
+                                                    .background(
+                                                        if (isOnline) MeadowEmerald else MutedSageText.copy(alpha = 0.5f),
+                                                        CircleShape
+                                                    )
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                val badge = buildString {
+                                                    if (isOnline) append("Online")
+                                                    if (isFriend) {
+                                                        if (isNotEmpty()) append(" • ")
+                                                        append("Teman")
+                                                    }
+                                                }
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = name,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = ParchmentText,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    if (badge.isNotBlank()) {
+                                                        Text(
+                                                            text = badge,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (isOnline) MeadowEmerald else SovereignGold
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = lastMsg?.text ?: "Ketuk untuk membuka pesan pribadi...",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (isUnread) ParchmentText else MutedSageText,
+                                                    fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        if (isUnread) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = CrimsonAlert
+                                            ) {
+                                                Text(
+                                                    text = "BARU",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Text(
+                                                text = "Buka ›",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = LakeTurquoise,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Thread pesan pribadi bersama player yang diklik
+                    val dmList = privateChats[partner.first].orEmpty().asReversed()
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ForestCardSurface,
+                            border = BorderStroke(1.dp, LakeTurquoise.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                OutlinedButton(
+                                    onClick = { selectedDmPartner = null },
+                                    border = BorderStroke(1.dp, ForestBorder),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(30.dp)
+                                ) {
+                                    Text("← Daftar Player", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                }
+                                Text(
+                                    text = "💬 ${partner.second}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = LakeTurquoise,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (dmList.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Belum ada pesan dengan ${partner.second}. Mulailah menyapa!", color = MutedSageText)
+                                }
+                            } else {
+                                LazyColumn(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    reverseLayout = true,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    itemsIndexed(dmList, key = { idx, m -> "${m.ts}_${m.fromUid}_$idx" }) { _, m ->
+                                        val isMine = m.fromUid == currentUserId
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = if (isMine) Arrangement.Start else Arrangement.End
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (isMine) Color(0xFFE0F4E5) else Color(0xFFE3F2F8),
+                                                border = BorderStroke(1.dp, if (isMine) MeadowEmerald else LakeTurquoise),
+                                                modifier = Modifier.widthIn(min = 90.dp, max = 320.dp)
+                                            ) {
+                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                                    Text(
+                                                        text = if (isMine) "Kamu" else m.fromName.ifBlank { partner.second },
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (isMine) Color(0xFF146339) else LakeTurquoise,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Text(
+                                                        text = m.text,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = ParchmentText
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = dmDraft,
+                                onValueChange = { if (it.length <= 180) dmDraft = it },
+                                placeholder = { Text("Tulis pesan ke ${partner.second}...") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(
+                                    onSend = {
+                                        if (dmDraft.isNotBlank()) {
+                                            onSendPrivateChat(partner.first, dmDraft)
+                                            dmDraft = ""
+                                        }
+                                    }
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    if (dmDraft.isNotBlank()) {
+                                        onSendPrivateChat(partner.first, dmDraft)
+                                        dmDraft = ""
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = LakeTurquoise, contentColor = DeepForestBg),
+                                modifier = Modifier.height(54.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Kirim Pesan Pribadi")
+                            }
                         }
                     }
                 }

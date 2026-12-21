@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.CharacterTiers
+import com.example.data.CosmeticCatalog
+import com.example.data.CosmeticSlot
 import com.example.data.PlayerSave
 import com.example.ui.game.GameSpriteAtlas
 import com.example.ui.game.drawSprite
@@ -418,6 +420,7 @@ fun WardrobePanel(
     onClose: () -> Unit
 ) {
     val atlas = rememberGameSpriteAtlas()
+    var activeTab by remember { mutableIntStateOf(0) }
     var previewTier by remember(save.appearance.equippedTier) { mutableIntStateOf(save.appearance.equippedTier.coerceIn(1, 5)) }
     var fightMode by remember { mutableStateOf(false) }
 
@@ -426,14 +429,30 @@ fun WardrobePanel(
     val isEquipped = save.appearance.equippedTier == previewTier
 
     PanelModalFrame(
-        title = "Kostum & Tier Karakter",
-        subtitle = "Level ${save.level} • Pilih Tier yang sudah terbuka (Tier sebelumnya tetap bisa dipakai)",
+        title = "Kostum & Toko Teleportasi",
+        subtitle = "Level ${save.level} • Ganti Tier Kostum atau beli Efek Teleportasi (Dasar 10rb • Elit 20rb • Master 40rb)",
         icon = Icons.Filled.Checkroom,
         gold = save.gold,
         onClose = onClose
     ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            PanelTabRow(
+                tabs = listOf("Kostum & Tier", "Toko Teleportasi"),
+                selectedIndex = activeTab,
+                onSelect = { activeTab = it }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (activeTab == 1) {
+                TeleportEffectShopContent(
+                    save = save,
+                    atlas = atlas,
+                    onEquipOrBuyCosmetic = onEquipOrBuyCosmetic,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            } else {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // LEFT PANE: Live Animated Character Preview + Stats + Equip Button
@@ -651,6 +670,290 @@ fun WardrobePanel(
                                 color = MutedSageText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+            }
+        }
+    }
+}
+
+@Composable
+fun TeleportEffectShopContent(
+    save: PlayerSave,
+    atlas: GameSpriteAtlas,
+    onEquipOrBuyCosmetic: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val teleportItems = remember { CosmeticCatalog.cosmeticsForSlot(CosmeticSlot.TELEPORT) }
+    var selectedId by remember(save.appearance.teleportEffectId) {
+        mutableStateOf(
+            if (save.appearance.teleportEffectId == "tp_none") "tp_dasar"
+            else save.appearance.teleportEffectId
+        )
+    }
+    val selectedDef = CosmeticCatalog.byId[selectedId] ?: teleportItems.first()
+    val owned = save.ownsCosmetic(selectedDef.id)
+    val equipped = save.appearance.teleportEffectId == selectedDef.id
+    val canAfford = save.gold >= selectedDef.goldPrice
+
+    fun tpTierFor(id: String): Int = when (id) {
+        "tp_dasar" -> 1
+        "tp_elit" -> 2
+        "tp_master" -> 3
+        else -> 0
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "tp_shop_preview")
+    val animProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "tp_frame_prog"
+    )
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // LEFT PANE: Live Animated Teleport Effect Preview over Player's Character
+        Surface(
+            modifier = Modifier
+                .weight(0.42f)
+                .fillMaxHeight(),
+            shape = RoundedCornerShape(16.dp),
+            color = DeepForestBg,
+            border = BorderStroke(1.6.dp, selectedDef.accentColor)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = selectedDef.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ParchmentText,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (selectedDef.goldPrice > 0) "${selectedDef.rarity} • ${selectedDef.goldPrice} Emas" else "Bawaan • Gratis",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = selectedDef.accentColor,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                val heroBmp = remember(save.appearance.equippedTier) {
+                    atlas.getTierCharacterFrames(save.appearance.equippedTier).down[0]
+                }
+                val tpTier = tpTierFor(selectedDef.id)
+                val tpFrames = remember(tpTier) {
+                    if (tpTier > 0) atlas.getTeleportFxFrames(tpTier) else emptyList()
+                }
+
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    val cx = size.width / 2f
+                    val footY = size.height * 0.78f
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(selectedDef.accentColor.copy(alpha = 0.34f), Color.Transparent),
+                            center = Offset(cx, footY),
+                            radius = size.minDimension * 0.42f
+                        ),
+                        topLeft = Offset(cx - size.width * 0.36f, footY - 18f),
+                        size = Size(size.width * 0.72f, 36f)
+                    )
+                    val charH = (size.height * 0.50f).coerceIn(72f, 118f)
+                    drawSprite(
+                        bitmap = heroBmp,
+                        cx = cx,
+                        bottomY = footY + 4f,
+                        targetHeight = charH
+                    )
+                    if (tpFrames.isNotEmpty()) {
+                        val idx = (animProgress * tpFrames.size).toInt().coerceIn(0, tpFrames.lastIndex)
+                        drawSprite(
+                            bitmap = tpFrames[idx],
+                            cx = cx,
+                            bottomY = footY + charH * 0.22f,
+                            targetHeight = charH * 1.66f
+                        )
+                    }
+                }
+
+                Text(
+                    text = selectedDef.description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MutedSageText,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Button(
+                    onClick = { onEquipOrBuyCosmetic(selectedDef.id) },
+                    enabled = !equipped && (owned || canAfford),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (equipped) MeadowEmerald else if (owned) SovereignGold else selectedDef.accentColor,
+                        contentColor = DeepForestBg,
+                        disabledContainerColor = if (equipped) MeadowEmerald.copy(alpha = 0.72f) else ForestCardSurface,
+                        disabledContentColor = if (equipped) DeepForestBg else MutedSageText
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                ) {
+                    Text(
+                        text = when {
+                            equipped -> "SEDANG DIPAKAI"
+                            owned -> "PAKAI EFEK"
+                            canAfford -> "BELI (${selectedDef.goldPrice}G)"
+                            else -> "EMAS KURANG (${selectedDef.goldPrice}G)"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // RIGHT PANE: Grid of Teleport Effects (Tanpa Efek, Dasar 10rb, Elit 20rb, Master 40rb)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 6.dp),
+            modifier = Modifier
+                .weight(0.58f)
+                .fillMaxHeight()
+        ) {
+            items(teleportItems, key = { it.id }) { item ->
+                val isOwned = save.ownsCosmetic(item.id)
+                val isEq = save.appearance.teleportEffectId == item.id
+                val isSel = selectedId == item.id
+                val tierNum = tpTierFor(item.id)
+                val thumb = remember(tierNum) {
+                    if (tierNum > 0) atlas.getTeleportFxFrames(tierNum).getOrNull(12) else null
+                }
+
+                Surface(
+                    onClick = { selectedId = item.id },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSel) DeepForestBg else ForestCardSurface,
+                    border = BorderStroke(
+                        width = if (isSel || isEq) 2.dp else 1.2.dp,
+                        color = when {
+                            isEq -> MeadowEmerald
+                            isSel -> SovereignGold
+                            isOwned -> item.accentColor.copy(alpha = 0.75f)
+                            else -> ForestBorder
+                        }
+                    ),
+                    shadowElevation = if (isSel) 4.dp else 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(62.dp)
+                                .background(
+                                    item.primaryColor.copy(alpha = if (isOwned) 0.28f else 0.16f),
+                                    RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (thumb != null) {
+                                Image(
+                                    bitmap = thumb,
+                                    contentDescription = item.name,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(56.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "—",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MutedSageText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (isEq) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MeadowEmerald,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(20.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Check, contentDescription = "Dipakai", tint = DeepForestBg, modifier = Modifier.size(13.dp))
+                                    }
+                                }
+                            } else if (!isOwned) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xCC1A120B),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(20.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Filled.Lock, contentDescription = "Belum dibeli", tint = SovereignGold, modifier = Modifier.size(12.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ParchmentText,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = when {
+                                isEq -> "Dipakai"
+                                isOwned -> "Dimiliki"
+                                else -> "${item.goldPrice} Emas"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when {
+                                isEq -> MeadowEmerald
+                                isOwned -> item.accentColor
+                                else -> SovereignGold
+                            },
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (item.powerBonus > 0) {
+                            Text(
+                                text = "+${item.powerBonus} Kekuasaan",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MutedSageText,
+                                maxLines = 1
                             )
                         }
                     }

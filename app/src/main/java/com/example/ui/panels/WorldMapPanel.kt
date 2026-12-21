@@ -375,11 +375,15 @@ fun WorldMapPanel(
                                     drawCircle(color = SovereignGold, radius = 4.4f / mapZoom, center = bossCenter)
                                 }
 
-                                // Party Teammates
+                                // All Online Players & Party Teammates
                                 for (mate in partyTeammates) {
                                     val mp = Offset(mate.posX * sx, mate.posY * sy)
-                                    drawCircle(color = Color.White, radius = 6f / mapZoom, center = mp)
-                                    drawCircle(color = LakeTurquoise, radius = 4.2f / mapZoom, center = mp)
+                                    drawCircle(color = Color.White, radius = (if (mate.isPartyMember) 6.5f else 5.5f) / mapZoom, center = mp)
+                                    drawCircle(
+                                        color = if (mate.isPartyMember) LakeTurquoise else Color(0xFF4BE08A),
+                                        radius = (if (mate.isPartyMember) 4.6f else 3.8f) / mapZoom,
+                                        center = mp
+                                    )
                                 }
 
                                 // Player Position Marker

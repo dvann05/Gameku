@@ -6,7 +6,8 @@ enum class CosmeticSlot(val label: String) {
     OUTFIT("Kostum"),
     HAT("Kepala"),
     CAPE("Jubah"),
-    AURA("Aura")
+    AURA("Aura"),
+    TELEPORT("Teleportasi")
 }
 
 data class SkinToneDef(
@@ -131,6 +132,7 @@ data class CharacterAppearance(
     val hatId: String = "hat_explorer",
     val capeId: String = "cape_none",
     val auraId: String = "aura_none",
+    val teleportEffectId: String = "tp_none",
     val equippedTier: Int = 1,
     val characterCreated: Boolean = false
 ) {
@@ -142,6 +144,7 @@ data class CharacterAppearance(
         "hatId" to hatId,
         "capeId" to capeId,
         "auraId" to auraId,
+        "teleportEffectId" to teleportEffectId,
         "equippedTier" to equippedTier.coerceIn(1, 5).toLong(),
         "characterCreated" to characterCreated
     )
@@ -157,6 +160,7 @@ data class CharacterAppearance(
                 hatId = (map["hatId"] as? String)?.takeIf { it.isNotBlank() } ?: "hat_explorer",
                 capeId = (map["capeId"] as? String)?.takeIf { it.isNotBlank() } ?: "cape_none",
                 auraId = (map["auraId"] as? String)?.takeIf { it.isNotBlank() } ?: "aura_none",
+                teleportEffectId = (map["teleportEffectId"] as? String)?.takeIf { it.isNotBlank() } ?: "tp_none",
                 equippedTier = ((map["equippedTier"] as? Number)?.toInt() ?: 1).coerceIn(1, 5),
                 characterCreated = map["characterCreated"] as? Boolean ?: false
             )
@@ -171,7 +175,8 @@ object CosmeticCatalog {
         "hat_explorer",
         "hat_none",
         "cape_none",
-        "aura_none"
+        "aura_none",
+        "tp_none"
     )
 
     val skinTones: List<SkinToneDef> = listOf(
@@ -227,7 +232,13 @@ object CosmeticCatalog {
         CosmeticItemDef("aura_none", CosmeticSlot.AURA, "Tanpa Aura", "Umum", "Tanpa efek aura di sekitar karakter.", 0, 0, 0xFF3A5C49, 0xFF839B8B),
         CosmeticItemDef("aura_leaf", CosmeticSlot.AURA, "Aura Daun Lembah", "Langka", "Kelopak cahaya zamrud berputar halus mengelilingimu.", 280, 120, 0xFF3CCB7F, 0xFFB8FFD8),
         CosmeticItemDef("aura_gold", CosmeticSlot.AURA, "Aura Sinar Maharaja", "Epik", "Cincin emas berkilau menandakan kekayaan & wibawa.", 750, 340, 0xFFF2C14E, 0xFFFFF4B8),
-        CosmeticItemDef("aura_aether", CosmeticSlot.AURA, "Aura Kristal Legendaris", "Legendaris", "Orbit kristal Aether menyala bagi sang penguasa sejati.", 1450, 680, 0xFFA77BFF, 0xFF69D4F5)
+        CosmeticItemDef("aura_aether", CosmeticSlot.AURA, "Aura Kristal Legendaris", "Legendaris", "Orbit kristal Aether menyala bagi sang penguasa sejati.", 1450, 680, 0xFFA77BFF, 0xFF69D4F5),
+
+        // TELEPORT EFFECTS (Shop-exclusive, kelipatan 2 mulai 10.000 Emas)
+        CosmeticItemDef("tp_none", CosmeticSlot.TELEPORT, "Tanpa Efek", "Umum", "Teleportasi standar tanpa lingkaran sihir.", 0, 0, 0xFF3A5C49, 0xFF839B8B),
+        CosmeticItemDef("tp_dasar", CosmeticSlot.TELEPORT, "Teleport Dasar", "Langka", "Lingkaran sihir Aether biru bercahaya saat karakter berteleportasi.", 10000, 300, 0xFF28A4C4, 0xFF64E3FF),
+        CosmeticItemDef("tp_elit", CosmeticSlot.TELEPORT, "Teleport Elit", "Epik", "Pusaran sihir Arcane ungu dengan sambaran petir emas.", 20000, 650, 0xFF7B3FF2, 0xFFCE7BFF),
+        CosmeticItemDef("tp_master", CosmeticSlot.TELEPORT, "Teleport Master", "Legendaris", "Pilar cahaya suci & Sayap Emas Maharaja saat karakter berteleportasi!", 40000, 1400, 0xFFD4921A, 0xFFFFD54F)
     )
 
     val byId: Map<String, CosmeticItemDef> = cosmetics.associateBy { it.id }

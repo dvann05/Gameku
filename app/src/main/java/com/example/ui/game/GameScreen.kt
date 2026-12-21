@@ -614,7 +614,40 @@ fun GameScreen(
                                         }
                                     }
 
-                                    if (myParty != null) {
+                                    if (mpLiveParty.isActive) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = DeepForestBg.copy(alpha = 0.88f),
+                                            border = BorderStroke(1.2.dp, LakeTurquoise.copy(alpha = 0.85f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Icon(Icons.Filled.Group, contentDescription = "Party", tint = LakeTurquoise, modifier = Modifier.size(13.dp))
+                                                Text(
+                                                    text = "Party ${mpLiveParty.members.size}/4",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = LakeTurquoise,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Surface(
+                                                    onClick = { viewModel.leaveLiveParty() },
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = CrimsonAlert.copy(alpha = 0.88f)
+                                                ) {
+                                                    Text(
+                                                        text = "Keluar",
+                                                        color = Color.White,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } else if (myParty != null) {
                                         Surface(
                                             onClick = { viewModel.openPanel(ActivePanel.PARTY) },
                                             shape = RoundedCornerShape(10.dp),
@@ -685,7 +718,7 @@ fun GameScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", false, drawableRes = R.drawable.ui_btn_sosial) {
+                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", unreadDmUids.isNotEmpty(), drawableRes = R.drawable.ui_btn_sosial) {
                             viewModel.openPanel(ActivePanel.SOCIAL)
                         }
                         HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false, drawableRes = R.drawable.ui_btn_tas) {
@@ -863,6 +896,7 @@ fun GameScreen(
                 kind = KioskKind.WEAPONS,
                 save = state.save,
                 onBuyItem = viewModel::buyShopItem,
+                onForgeWeapon = viewModel::forgeWeapon,
                 onClose = viewModel::closePanel
             )
             ActivePanel.SHOP_SEEDS -> KioskShopPanel(
@@ -875,6 +909,7 @@ fun GameScreen(
                 kind = KioskKind.MAGIC,
                 save = state.save,
                 onBuyItem = viewModel::buyShopItem,
+                onEquipOrBuyCosmetic = viewModel::equipOrBuyCosmetic,
                 onClose = viewModel::closePanel
             )
             ActivePanel.ESTATE_GATE -> EstateGatePanel(
@@ -917,8 +952,14 @@ fun GameScreen(
                 save = state.save,
                 currentUserId = viewModel.currentUserId,
                 chatState = chatState,
+                onlinePlayers = partyTeammates,
+                friends = friendMap,
+                privateChats = privateChats,
+                unreadDmUids = unreadDmUids,
                 onSendChat = viewModel::sendChatMessage,
                 onDeleteChat = viewModel::deleteChatMessage,
+                onSendPrivateChat = viewModel::sendPrivateMessageTo,
+                onMarkDmRead = viewModel::markPrivateChatRead,
                 onTalkNpc = viewModel::talkToNpc,
                 onGiftNpc = viewModel::giftNpc,
                 onClose = viewModel::closePanel
@@ -1044,48 +1085,7 @@ fun GameScreen(
             }
         }
 
-        // Active Live Party status pill (Top-Center when in P2P party)
-        if (mpLiveParty.isActive && state.activePanel == ActivePanel.NONE && activeDirectTrade == null && selectedRemotePlayer == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 8.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = DeepForestBg.copy(alpha = 0.88f),
-                    border = BorderStroke(1.3.dp, Color(0xFF4CC9F0).copy(alpha = 0.85f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "★ Party (${mpLiveParty.members.size}/4) • EXP & Drop Terbagi",
-                            color = com.example.ui.theme.LakeTurquoise,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Surface(
-                            onClick = { viewModel.leaveLiveParty() },
-                            shape = RoundedCornerShape(6.dp),
-                            color = CrimsonAlert.copy(alpha = 0.82f)
-                        ) {
-                            Text(
-                                text = "Keluar",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // (Active Live Party pill moved to Top-Left HUD status row so it never overlaps the Sosial button!)
 
         // Private 1-on-1 Chat Dialog
         activeDmPartner?.let { (partnerUid, partnerName) ->

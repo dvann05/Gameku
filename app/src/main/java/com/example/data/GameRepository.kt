@@ -10,6 +10,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -409,14 +410,16 @@ class GameRepository(
         val path = "village_messages"
         emitAll(
             requireDb().collection(path)
-                .whereEqualTo("channel", "valley_plaza")
-                .limit(60)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(80)
                 .snapshots()
                 .map { snapshot ->
                     snapshot.toObjects(
                         VillageMessage::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ).sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                    )
+                        .filter { it.channel == "valley_plaza" || it.channel.isBlank() }
+                        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
                 }
                 .catch { error ->
                     logFlowError(error, OperationType.LIST, path, uid)

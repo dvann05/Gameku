@@ -276,11 +276,16 @@ fun MinimapHud(
                     )
                 }
 
-                // Party Teammates (Cyan dots with white ring)
+                // All Online Players & Party Teammates (clearly visible on Minimap!)
                 for (mate in partyTeammates) {
                     val matePos = Offset(mate.posX * sx, mate.posY * sy)
-                    drawCircle(color = Color.White, radius = 3.5f, center = matePos)
-                    drawCircle(color = LakeTurquoise, radius = 2.4f, center = matePos)
+                    if (mate.isPartyMember) {
+                        drawCircle(color = Color.White, radius = 4.2f, center = matePos)
+                        drawCircle(color = LakeTurquoise, radius = 3.0f, center = matePos)
+                    } else {
+                        drawCircle(color = Color.White, radius = 3.6f, center = matePos)
+                        drawCircle(color = Color(0xFF4BE08A), radius = 2.5f, center = matePos)
+                    }
                 }
 
                 // Player directional arrow

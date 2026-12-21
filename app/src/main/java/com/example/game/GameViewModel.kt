@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -228,18 +229,42 @@ class GameViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
-    val chatState: StateFlow<UiState<List<VillageMessage>>> = repository.observeVillageMessages()
-        .map<List<VillageMessage>, UiState<List<VillageMessage>>> { UiState.Success(it) }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val root = firestoreError ?: error
-            Log.w(TAG, "Chat observe error", root)
-            emit(UiState.Error(root.message ?: "Gagal memuat obrolan desa."))
+    private val _liveWsChatMessages = MutableStateFlow<List<VillageMessage>>(emptyList())
+
+    val chatState: StateFlow<UiState<List<VillageMessage>>> = combine(
+        repository.observeVillageMessages()
+            .map<List<VillageMessage>, UiState<List<VillageMessage>>> { UiState.Success(it) }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                val root = firestoreError ?: error
+                Log.w(TAG, "Chat observe error", root)
+                emit(UiState.Success(emptyList()))
+            },
+        _liveWsChatMessages
+    ) { fsUi, liveWs ->
+        val fsList = (fsUi as? UiState.Success)?.data.orEmpty()
+        if (fsUi is UiState.Loading && liveWs.isEmpty()) {
+            UiState.Loading
+        } else {
+            val merged = ArrayList<VillageMessage>(fsList.size + liveWs.size)
+            merged.addAll(fsList)
+            for (wsMsg in liveWs) {
+                val wsSec = wsMsg.createdAt?.seconds ?: 0L
+                val alreadyInFs = fsList.any { fs ->
+                    fs.senderId == wsMsg.senderId &&
+                        fs.text == wsMsg.text &&
+                        kotlin.math.abs((fs.createdAt?.seconds ?: 0L) - wsSec) <= 18L
+                }
+                if (!alreadyInFs) merged.add(wsMsg)
+            }
+            UiState.Success(
+                merged.sortedByDescending { it.createdAt?.seconds ?: 0L }.take(80)
+            )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
     val openPartiesState: StateFlow<UiState<List<PartyGroup>>> = repository.observeOpenParties()
         .map<List<PartyGroup>, UiState<List<PartyGroup>>> { UiState.Success(it) }
@@ -358,6 +383,16 @@ class GameViewModel(
             multiplayerClient.chatEvents.collect { ev ->
                 if (ev.uid.isBlank() || ev.text.isBlank()) return@collect
                 val nowMs = System.currentTimeMillis()
+                val wsMsg = VillageMessage(
+                    id = "ws_${ev.uid}_${nowMs}",
+                    senderId = ev.uid,
+                    senderName = ev.name.ifBlank { "Petualang" },
+                    senderTitle = "",
+                    channel = "valley_plaza",
+                    text = ev.text,
+                    createdAt = com.google.firebase.Timestamp(nowMs / 1000L, ((nowMs % 1000L) * 1_000_000L).toInt())
+                )
+                _liveWsChatMessages.update { prev -> (listOf(wsMsg) + prev).take(40) }
                 _uiState.update { state ->
                     state.copy(
                         emoteBubbles = state.emoteBubbles + (ev.uid to ActiveEmoteBubble(
@@ -883,10 +918,15 @@ class GameViewModel(
         showBanner("Penunjuk arah aktif: ${quest.title}! Ikuti panah di sekitar karakter.")
     }
 
-    private fun resolveTeleportTier(save: PlayerSave): Int = when {
-        save.appearance.equippedTier >= 5 || save.level >= 40L -> 3 // Master (Golden Wings)
-        save.appearance.equippedTier >= 3 || save.level >= 15L -> 2 // Elit (Violet Arcane)
-        else -> 1 // Dasar (Cyan Aether)
+    private fun resolveTeleportTier(save: PlayerSave): Int {
+        val equipped = save.appearance.teleportEffectId
+        if (!save.ownsCosmetic(equipped)) return 0
+        return when (equipped) {
+            "tp_dasar" -> 1 // Dasar (10.000G)
+            "tp_elit" -> 2  // Elit (20.000G)
+            "tp_master" -> 3 // Master (40.000G)
+            else -> 0 // tp_none (belum beli / tanpa efek)
+        }
     }
 
     fun fastTravelTo(landmark: com.example.data.MapLandmarkDef) {
@@ -897,7 +937,12 @@ class GameViewModel(
             targetY = WorldBounds.PIER_Y
         }
         lastPartySyncMs = 0L
-        emitSfx(SfxType.MAGIC, volume = 0.78f, pitchJitter = 0.04f)
+        val tpTier = resolveTeleportTier(_uiState.value.save)
+        if (tpTier > 0) {
+            emitSfx(SfxType.MAGIC, volume = 0.78f, pitchJitter = 0.04f)
+        } else {
+            emitSfx(SfxType.UI_CLICK, volume = 0.68f)
+        }
         _uiState.update { state ->
             val activeRaid = currentActiveRaid()
             state.copy(
@@ -909,11 +954,11 @@ class GameViewModel(
                 currentZone = WorldLayout.zoneNameFor(targetX, targetY),
                 inCombatZone = WorldLayout.isCombatZone(targetX, targetY),
                 nearbyTarget = findNearestTarget(targetX, targetY, state.nodes, state.monsters, state.save, activeRaid),
-                teleportFxTimer = 1.35f,
+                teleportFxTimer = if (tpTier > 0) 1.35f else 0f,
                 teleportFxDuration = 1.35f,
                 teleportFxX = targetX,
                 teleportFxY = targetY,
-                teleportFxTier = resolveTeleportTier(state.save),
+                teleportFxTier = tpTier,
                 popups = state.popups + createPopup("Teleport: ${landmark.name}", targetX, targetY - 46f, landmark.colorHex)
             )
         }
@@ -970,7 +1015,8 @@ class GameViewModel(
             openPanel(ActivePanel.ESTATE_GATE)
             return
         }
-        emitSfx(SfxType.MAGIC, volume = 0.72f)
+        val tpTier = resolveTeleportTier(state.save)
+        emitSfx(if (tpTier > 0) SfxType.MAGIC else SfxType.UI_CLICK, volume = 0.72f)
         _uiState.update { cur ->
             val spawnY = EstateBounds.spawnY(cur.save.houseLevel.toInt())
             val animalPos = buildAnimalWorldPositions(cur.save.animals, cur.save.pasturePens)
@@ -985,11 +1031,11 @@ class GameViewModel(
                 animalPositions = animalPos,
                 currentZone = "Wilayahku (Rumah Lv.${cur.save.houseLevel})",
                 inCombatZone = false,
-                teleportFxTimer = 1.35f,
+                teleportFxTimer = if (tpTier > 0) 1.35f else 0f,
                 teleportFxDuration = 1.35f,
                 teleportFxX = EstateBounds.SPAWN_X,
                 teleportFxY = spawnY,
-                teleportFxTier = resolveTeleportTier(cur.save),
+                teleportFxTier = tpTier,
                 popups = cur.popups + createPopup("Masuk Wilayahku", EstateBounds.SPAWN_X, spawnY - 46f, 0xFFF2C14E)
             )
         }
@@ -997,7 +1043,8 @@ class GameViewModel(
     }
 
     fun exitEstate() {
-        emitSfx(SfxType.MAGIC, volume = 0.70f)
+        val tpTier = resolveTeleportTier(_uiState.value.save)
+        emitSfx(if (tpTier > 0) SfxType.MAGIC else SfxType.UI_CLICK, volume = 0.70f)
         val outX = WorldBounds.HOUSE_X
         val outY = WorldBounds.HOUSE_Y + 125f
         _uiState.update { cur ->
@@ -1012,11 +1059,11 @@ class GameViewModel(
                 activePanel = ActivePanel.NONE,
                 currentZone = WorldLayout.zoneNameFor(outX, outY),
                 inCombatZone = false,
-                teleportFxTimer = 1.35f,
+                teleportFxTimer = if (tpTier > 0) 1.35f else 0f,
                 teleportFxDuration = 1.35f,
                 teleportFxX = outX,
                 teleportFxY = outY,
-                teleportFxTier = resolveTeleportTier(cur.save),
+                teleportFxTier = tpTier,
                 popups = cur.popups + createPopup("Kembali ke Lembah Agung", outX, outY - 46f, 0xFF3CCB7F)
             )
         }
@@ -2025,7 +2072,20 @@ class GameViewModel(
                         fy < 0f -> "up"
                         else -> "down"
                     }
-                    val mpAction = if (state.swingTimer > 0f) "swing" else if (isMoving) "walk" else "idle"
+                    val mpAction = when {
+                        state.fishing.active -> "fish"
+                        state.swingTimer > 0f -> when (state.heroAction) {
+                            HeroActionKind.MINE -> "mine"
+                            HeroActionKind.CHOP -> "chop"
+                            HeroActionKind.FARM_HOE -> "hoe"
+                            HeroActionKind.FARM_WATER -> "water"
+                            HeroActionKind.FISH_CATCH -> "fish_catch"
+                            HeroActionKind.SKILL -> "skill"
+                            else -> "sword"
+                        }
+                        isMoving -> "walk"
+                        else -> "idle"
+                    }
                     multiplayerClient.joinRoom(mpRoom)
                     multiplayerClient.sendMoveIfNeeded(
                         x = px,
@@ -2037,7 +2097,9 @@ class GameViewModel(
                         level = updatedSave.level.toInt(),
                         nowMs = nowMs,
                         title = updatedSave.activeDisplayTitle,
-                        tier = updatedSave.appearance.equippedTier
+                        tier = updatedSave.appearance.equippedTier,
+                        hp = curHp,
+                        maxHp = maxHp
                     )
 
                     val target = if (state.inEstate) {
@@ -2090,7 +2152,7 @@ class GameViewModel(
                         fishing = nextFishing,
                         particles = updatedParticles,
                         screenShakeTimer = max(0f, state.screenShakeTimer - dt),
-                        teleportFxTimer = if (wasDefeatedThisTick) 1.35f else max(0f, state.teleportFxTimer - dt),
+                        teleportFxTimer = if (wasDefeatedThisTick && resolveTeleportTier(updatedSave) > 0) 1.35f else max(0f, state.teleportFxTimer - dt),
                         teleportFxX = if (wasDefeatedThisTick) px else state.teleportFxX,
                         teleportFxY = if (wasDefeatedThisTick) py else state.teleportFxY,
                         teleportFxTier = if (wasDefeatedThisTick) resolveTeleportTier(updatedSave) else state.teleportFxTier,
@@ -3008,6 +3070,10 @@ class GameViewModel(
 
     fun buyShopItem(itemId: String, qty: Int = 1) {
         val def = GameCatalog.itemById[itemId] ?: return
+        if (def.category == ItemCategory.WEAPON) {
+            showBanner("Senjata tidak dijual di toko! Tempa di Bengkel Senjata memakai bahan & koin.")
+            return
+        }
         val unitPrice = def.buyPrice ?: return
         val total = unitPrice.toLong() * qty
         val save = _uiState.value.save
@@ -3248,6 +3314,43 @@ class GameViewModel(
         scheduleCloudSave()
     }
 
+    fun forgeWeapon(weaponId: String) {
+        val recipe = GameCatalog.weaponForgeById[weaponId] ?: return
+        val itemDef = GameCatalog.itemById[weaponId] ?: return
+        val save = _uiState.value.save
+        if (save.gold < recipe.goldCost) {
+            showBanner("Emas tidak cukup! Butuh ${recipe.goldCost} Emas untuk menempa ${itemDef.name}.")
+            return
+        }
+        for ((reqId, reqQty) in recipe.ingredients) {
+            if (save.countOf(reqId) < reqQty) {
+                val reqName = GameCatalog.itemById[reqId]?.name ?: reqId
+                showBanner("Bahan kurang: butuh ${reqQty}x $reqName untuk menempa ${itemDef.name}.")
+                return
+            }
+        }
+        var updated = save.copy(gold = save.gold - recipe.goldCost)
+        for ((reqId, reqQty) in recipe.ingredients) {
+            updated = updated.removeItem(reqId, reqQty)
+        }
+        updated = updated
+            .addItem(weaponId, 1)
+            .addXp(recipe.xpReward)
+            .withRecomputedPower()
+        emitSfx(SfxType.SWORD, volume = 0.85f)
+        emitSfx(SfxType.LEVELUP, volume = 0.78f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                heldItemId = null,
+                equippedWeaponId = weaponId,
+                popups = it.popups + createPopup("TEMPA: ${itemDef.name}!", it.playerX, it.playerY - 52f, itemDef.colorHex)
+            )
+        }
+        showBanner("Berhasil menempa ${itemDef.name} & langsung dipakai! (+${recipe.xpReward} XP)")
+        saveImmediately()
+    }
+
     fun craftRecipe(recipeId: String) {
         val recipe = GameCatalog.craftRecipes.firstOrNull { it.id == recipeId } ?: return
         val state = _uiState.value
@@ -3481,10 +3584,20 @@ class GameViewModel(
 
     fun sendPrivateMessage(rawText: String) {
         val partner = _activePrivateChatPartner.value ?: return
+        sendPrivateMessageTo(partner.first, rawText)
+    }
+
+    fun sendPrivateMessageTo(partnerUid: String, rawText: String) {
+        if (partnerUid.isBlank() || partnerUid == currentUserId) return
         val clean = rawText.trim().take(180)
         if (clean.isEmpty()) return
-        multiplayerClient.sendPrivateChat(partner.first, clean)
+        multiplayerClient.sendPrivateChat(partnerUid, clean)
         emitSfx(SfxType.UI_CLICK, volume = 0.55f)
+    }
+
+    fun markPrivateChatRead(partnerUid: String) {
+        if (partnerUid.isBlank()) return
+        _unreadDmUids.value = _unreadDmUids.value - partnerUid
     }
 
     fun updateDirectTradeOffer(gold: Long, items: Map<String, Int>) {
@@ -3679,6 +3792,16 @@ class GameViewModel(
         val nowMs = System.currentTimeMillis()
         // Tampilkan chat di atas kepala player lokal selama 4 detik & siarkan ke pemain lain di peta
         multiplayerClient.sendChat(text)
+        val localMsg = VillageMessage(
+            id = "local_${currentUserId}_${nowMs}",
+            senderId = currentUserId,
+            senderName = save.displayName,
+            senderTitle = save.sovereignTitle,
+            channel = "valley_plaza",
+            text = text,
+            createdAt = com.google.firebase.Timestamp(nowMs / 1000L, ((nowMs % 1000L) * 1_000_000L).toInt())
+        )
+        _liveWsChatMessages.update { prev -> (listOf(localMsg) + prev).take(40) }
         _uiState.update { state ->
             state.copy(
                 emoteBubbles = state.emoteBubbles + (currentUserId to ActiveEmoteBubble(
@@ -3818,12 +3941,29 @@ class GameViewModel(
             com.example.data.CosmeticSlot.HAT -> workingSave.appearance.copy(hatId = cosmeticId)
             com.example.data.CosmeticSlot.CAPE -> workingSave.appearance.copy(capeId = cosmeticId)
             com.example.data.CosmeticSlot.AURA -> workingSave.appearance.copy(auraId = cosmeticId)
+            com.example.data.CosmeticSlot.TELEPORT -> workingSave.appearance.copy(teleportEffectId = cosmeticId)
         }
         val finalized = workingSave.copy(appearance = nextApp).withRecomputedPower()
+        val equippedTpTier = if (def.slot == com.example.data.CosmeticSlot.TELEPORT) resolveTeleportTier(finalized) else 0
+        if (!alreadyOwned) {
+            emitSfx(SfxType.LEVELUP, volume = 0.85f)
+        } else if (equippedTpTier > 0) {
+            emitSfx(SfxType.MAGIC, volume = 0.72f)
+        }
         _uiState.update {
             it.copy(
                 save = finalized,
-                popups = it.popups + createPopup("Kostum: ${def.name}", it.playerX, it.playerY - 46f, def.accentHex)
+                teleportFxTimer = if (equippedTpTier > 0) 1.35f else it.teleportFxTimer,
+                teleportFxDuration = 1.35f,
+                teleportFxX = if (equippedTpTier > 0) it.playerX else it.teleportFxX,
+                teleportFxY = if (equippedTpTier > 0) it.playerY else it.teleportFxY,
+                teleportFxTier = if (equippedTpTier > 0) equippedTpTier else it.teleportFxTier,
+                popups = it.popups + createPopup(
+                    if (def.slot == com.example.data.CosmeticSlot.TELEPORT) "Efek: ${def.name}" else "Kostum: ${def.name}",
+                    it.playerX,
+                    it.playerY - 46f,
+                    def.accentHex
+                )
             )
         }
         if (alreadyOwned) {

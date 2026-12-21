@@ -81,6 +81,13 @@ data class CraftRecipe(
     val cookSeconds: Int = 120
 )
 
+data class WeaponForgeRecipe(
+    val weaponId: String,
+    val goldCost: Long,
+    val ingredients: Map<String, Int>,
+    val xpReward: Long
+)
+
 data class FoodBuffDef(
     val label: String,
     val atkBonusPercent: Int = 0,
@@ -253,37 +260,37 @@ object GameCatalog {
         GameItemDef("coconut", "Kelapa Tropis", ItemCategory.CROP, 150, null, 55, 9, 0xFF8D6E63, "Air kelapa memulihkan stamina besar."),
         GameItemDef("starfruit", "Buah Bintang Emas", ItemCategory.CROP, 380, null, 100, 28, 0xFFFFD54F, "Buah legendaris berkilau! Memulihkan 100% Energi & bernilai sangat tinggi."),
 
-        // Weapons / Swords (30 Named Legendary & Elemental Swords with Unique Quality Effects!)
-        GameItemDef("sword_01", "Pedang Kayu Latihan", ItemCategory.WEAPON, 18, 40, 0, 12, 0xFFB07846, "Biasa • +3 ATK • Tebasan Kritis (+4% Crit)."),
-        GameItemDef("sword_02", "Belati Besi Tua", ItemCategory.WEAPON, 30, 70, 0, 18, 0xFF8E9AA3, "Biasa • +4 ATK • Tebasan Kritis (+6% Crit)."),
-        GameItemDef("sword_03", "Pedang Tembaga", ItemCategory.WEAPON, 45, 110, 0, 26, 0xFFD97A42, "Biasa • +6 ATK • Api Membara (+5% DMG Api)."),
-        GameItemDef("sword_04", "Pedang Perunggu", ItemCategory.WEAPON, 65, 160, 0, 36, 0xFFD49E48, "Biasa • +9 ATK • Tebasan Kritis (+8% Crit)."),
-        GameItemDef("sword_05", "Pedang Baja Desa", ItemCategory.WEAPON, 90, 220, 0, 48, 0xFF9EB0BF, "Biasa • +12 ATK • Angin Cepat (+6% DMG, +6% Crit)."),
-        GameItemDef("sword_06", "Pedang Ksatria Perak", ItemCategory.WEAPON, 120, 300, 0, 62, 0xFFC8D6E5, "Langka • +15 ATK • Tebasan Kritis (+10% Crit, +6% DMG)."),
-        GameItemDef("sword_07", "Golok Lengkung Angin", ItemCategory.WEAPON, 150, 380, 0, 78, 0xFFB8C9D9, "Langka • +19 ATK • Angin Cepat (+10% DMG, +10% Crit)."),
-        GameItemDef("sword_08", "Pedang Safir Biru", ItemCategory.WEAPON, 190, 480, 0, 96, 0xFF4FC3F7, "Langka • +24 ATK • Beku Abadi (+12% DMG Es)."),
-        GameItemDef("sword_09", "Pedang Daun Rimba", ItemCategory.WEAPON, 230, 580, 0, 115, 0xFF66BB6A, "Langka • +28 ATK • Bisa Racun (+12% DMG Racun)."),
-        GameItemDef("sword_10", "Pedang Bangsawan Emas", ItemCategory.WEAPON, 280, 700, 0, 138, 0xFFF2C14E, "Langka • +34 ATK • Penghancur Bos (+15% DMG Bos)."),
-        GameItemDef("sword_11", "Pedang Rune Zamrud", ItemCategory.WEAPON, 340, 850, 0, 165, 0xFF3CCB7F, "Epik • +41 ATK • Bisa Racun (+16% DMG Racun, +6% Crit)."),
-        GameItemDef("sword_12", "Pedang Kristal Aether", ItemCategory.WEAPON, 410, 1020, 0, 195, 0xFF40C4FF, "Epik • +48 ATK • Beku Abadi (+18% DMG Es, +8% Crit)."),
-        GameItemDef("sword_13", "Pedang Magma Kawah", ItemCategory.WEAPON, 490, 1220, 0, 230, 0xFFFF5722, "Epik • +57 ATK • Api Membara (+20% DMG Api)."),
-        GameItemDef("sword_14", "Pedang Es Abadi", ItemCategory.WEAPON, 570, 1420, 0, 265, 0xFF80DEEA, "Epik • +66 ATK • Beku Abadi (+22% DMG Es, +8% Crit)."),
-        GameItemDef("sword_15", "Pedang Halilintar", ItemCategory.WEAPON, 660, 1650, 0, 305, 0xFF448AFF, "Epik • +76 ATK • Sambar Petir (+22% DMG Petir, +10% Crit)."),
-        GameItemDef("sword_16", "Pedang Batu Golem", ItemCategory.WEAPON, 760, 1900, 0, 350, 0xFFB388FF, "Epik • +87 ATK • Penghancur Bos (+16% DMG, +22% Bos)."),
-        GameItemDef("sword_17", "Pedang Bayangan Kelam", ItemCategory.WEAPON, 860, 2150, 0, 400, 0xFF7C4DFF, "Epik • +100 ATK • Tebasan Kritis (+18% Crit, +15% DMG)."),
-        GameItemDef("sword_18", "Bilah Racun Naga", ItemCategory.WEAPON, 960, 2400, 0, 455, 0xFF76FF03, "Legendaris • +113 ATK • Bisa Racun (+26% DMG Racun, +10% Crit)."),
-        GameItemDef("sword_19", "Pedang Bulan Sabit", ItemCategory.WEAPON, 1080, 2700, 0, 515, 0xFF90CAF9, "Legendaris • +128 ATK • Angin Cepat (+22% DMG, +18% Crit)."),
-        GameItemDef("sword_20", "Pedang Rubi Darah", ItemCategory.WEAPON, 1200, 3000, 0, 580, 0xFFE53935, "Legendaris • +145 ATK • Api Membara (+28% DMG, +12% Crit)."),
-        GameItemDef("sword_21", "Pedang Raja Emas", ItemCategory.WEAPON, 1360, 3400, 0, 660, 0xFFFFD54F, "Legendaris • +165 ATK • Penghancur Bos (+24% DMG, +30% Bos)."),
-        GameItemDef("sword_22", "Pedang Sayap Naga Api", ItemCategory.WEAPON, 1520, 3800, 0, 750, 0xFFFF6E40, "Legendaris • +187 ATK • Api Membara (+32% DMG Api, +14% Crit)."),
-        GameItemDef("sword_23", "Pedang Cahaya Malaikat", ItemCategory.WEAPON, 1700, 4250, 0, 850, 0xFFFFF59D, "Legendaris • +212 ATK • Penghancur Bos (+28% DMG, +35% Bos)."),
-        GameItemDef("sword_24", "Pedang Prisma Pelangi", ItemCategory.WEAPON, 1880, 4700, 0, 960, 0xFF80D8FF, "Legendaris • +240 ATK • Sambar Petir (+32% DMG, +18% Crit)."),
-        GameItemDef("sword_25", "Pedang Petir Surgawi", ItemCategory.WEAPON, 2080, 5200, 0, 1080, 0xFFFFD740, "Mitologi • +270 ATK • Sambar Petir (+38% DMG Petir, +20% Crit)."),
-        GameItemDef("sword_26", "Pedang Gerhana Surya", ItemCategory.WEAPON, 2300, 5750, 0, 1220, 0xFFFFAB40, "Mitologi • +305 ATK • Api Membara (+40% DMG Surya, +20% Crit)."),
-        GameItemDef("sword_27", "Pedang Galaksi Bintang", ItemCategory.WEAPON, 2550, 6400, 0, 1380, 0xFF7C4DFF, "Mitologi • +345 ATK • Penghancur Bos (+40% DMG, +45% Bos)."),
-        GameItemDef("sword_28", "Pedang Phoenix Abadi", ItemCategory.WEAPON, 2850, 7100, 0, 1560, 0xFFFF5252, "Mitologi • +390 ATK • Api Membara (+45% DMG Api, +24% Crit)."),
-        GameItemDef("sword_29", "Pedang Penguasa Abyss", ItemCategory.WEAPON, 3200, 8000, 0, 1780, 0xFFE040FB, "Mitologi • +445 ATK • Penghancur Bos (+48% DMG, +55% Bos)."),
-        GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, 9500, 0, 2200, 0xFFFFF176, "Mitologi Tertinggi • +550 ATK • Aether (+55% DMG, +30% Crit, +65% Bos!)."),
+        // Weapons / Swords (30 Named Legendary & Elemental Swords — Crafted at Weapon Forge; sword_01 is FREE starter!)
+        GameItemDef("sword_01", "Pedang Kayu Latihan", ItemCategory.WEAPON, 18, null, 0, 12, 0xFFB07846, "Biasa • +3 ATK • Tebasan Kritis (+4% Crit) • Gratis untuk pemula."),
+        GameItemDef("sword_02", "Belati Besi Tua", ItemCategory.WEAPON, 30, null, 0, 18, 0xFF8E9AA3, "Biasa • +4 ATK • Tebasan Kritis (+6% Crit)."),
+        GameItemDef("sword_03", "Pedang Tembaga", ItemCategory.WEAPON, 45, null, 0, 26, 0xFFD97A42, "Biasa • +6 ATK • Api Membara (+5% DMG Api)."),
+        GameItemDef("sword_04", "Pedang Perunggu", ItemCategory.WEAPON, 65, null, 0, 36, 0xFFD49E48, "Biasa • +9 ATK • Tebasan Kritis (+8% Crit)."),
+        GameItemDef("sword_05", "Pedang Baja Desa", ItemCategory.WEAPON, 90, null, 0, 48, 0xFF9EB0BF, "Biasa • +12 ATK • Angin Cepat (+6% DMG, +6% Crit)."),
+        GameItemDef("sword_06", "Pedang Ksatria Perak", ItemCategory.WEAPON, 120, null, 0, 62, 0xFFC8D6E5, "Langka • +15 ATK • Tebasan Kritis (+10% Crit, +6% DMG)."),
+        GameItemDef("sword_07", "Golok Lengkung Angin", ItemCategory.WEAPON, 150, null, 0, 78, 0xFFB8C9D9, "Langka • +19 ATK • Angin Cepat (+10% DMG, +10% Crit)."),
+        GameItemDef("sword_08", "Pedang Safir Biru", ItemCategory.WEAPON, 190, null, 0, 96, 0xFF4FC3F7, "Langka • +24 ATK • Beku Abadi (+12% DMG Es)."),
+        GameItemDef("sword_09", "Pedang Daun Rimba", ItemCategory.WEAPON, 230, null, 0, 115, 0xFF66BB6A, "Langka • +28 ATK • Bisa Racun (+12% DMG Racun)."),
+        GameItemDef("sword_10", "Pedang Bangsawan Emas", ItemCategory.WEAPON, 280, null, 0, 138, 0xFFF2C14E, "Langka • +34 ATK • Penghancur Bos (+15% DMG Bos)."),
+        GameItemDef("sword_11", "Pedang Rune Zamrud", ItemCategory.WEAPON, 340, null, 0, 165, 0xFF3CCB7F, "Epik • +41 ATK • Bisa Racun (+16% DMG Racun, +6% Crit)."),
+        GameItemDef("sword_12", "Pedang Kristal Aether", ItemCategory.WEAPON, 410, null, 0, 195, 0xFF40C4FF, "Epik • +48 ATK • Beku Abadi (+18% DMG Es, +8% Crit)."),
+        GameItemDef("sword_13", "Pedang Magma Kawah", ItemCategory.WEAPON, 490, null, 0, 230, 0xFFFF5722, "Epik • +57 ATK • Api Membara (+20% DMG Api)."),
+        GameItemDef("sword_14", "Pedang Es Abadi", ItemCategory.WEAPON, 570, null, 0, 265, 0xFF80DEEA, "Epik • +66 ATK • Beku Abadi (+22% DMG Es, +8% Crit)."),
+        GameItemDef("sword_15", "Pedang Halilintar", ItemCategory.WEAPON, 660, null, 0, 305, 0xFF448AFF, "Epik • +76 ATK • Sambar Petir (+22% DMG Petir, +10% Crit)."),
+        GameItemDef("sword_16", "Pedang Batu Golem", ItemCategory.WEAPON, 760, null, 0, 350, 0xFFB388FF, "Epik • +87 ATK • Penghancur Bos (+16% DMG, +22% Bos)."),
+        GameItemDef("sword_17", "Pedang Bayangan Kelam", ItemCategory.WEAPON, 860, null, 0, 400, 0xFF7C4DFF, "Epik • +100 ATK • Tebasan Kritis (+18% Crit, +15% DMG)."),
+        GameItemDef("sword_18", "Bilah Racun Naga", ItemCategory.WEAPON, 960, null, 0, 455, 0xFF76FF03, "Legendaris • +113 ATK • Bisa Racun (+26% DMG Racun, +10% Crit)."),
+        GameItemDef("sword_19", "Pedang Bulan Sabit", ItemCategory.WEAPON, 1080, null, 0, 515, 0xFF90CAF9, "Legendaris • +128 ATK • Angin Cepat (+22% DMG, +18% Crit)."),
+        GameItemDef("sword_20", "Pedang Rubi Darah", ItemCategory.WEAPON, 1200, null, 0, 580, 0xFFE53935, "Legendaris • +145 ATK • Api Membara (+28% DMG, +12% Crit)."),
+        GameItemDef("sword_21", "Pedang Raja Emas", ItemCategory.WEAPON, 1360, null, 0, 660, 0xFFFFD54F, "Legendaris • +165 ATK • Penghancur Bos (+24% DMG, +30% Bos)."),
+        GameItemDef("sword_22", "Pedang Sayap Naga Api", ItemCategory.WEAPON, 1520, null, 0, 750, 0xFFFF6E40, "Legendaris • +187 ATK • Api Membara (+32% DMG Api, +14% Crit)."),
+        GameItemDef("sword_23", "Pedang Cahaya Malaikat", ItemCategory.WEAPON, 1700, null, 0, 850, 0xFFFFF59D, "Legendaris • +212 ATK • Penghancur Bos (+28% DMG, +35% Bos)."),
+        GameItemDef("sword_24", "Pedang Prisma Pelangi", ItemCategory.WEAPON, 1880, null, 0, 960, 0xFF80D8FF, "Legendaris • +240 ATK • Sambar Petir (+32% DMG, +18% Crit)."),
+        GameItemDef("sword_25", "Pedang Petir Surgawi", ItemCategory.WEAPON, 2080, null, 0, 1080, 0xFFFFD740, "Mitologi • +270 ATK • Sambar Petir (+38% DMG Petir, +20% Crit)."),
+        GameItemDef("sword_26", "Pedang Gerhana Surya", ItemCategory.WEAPON, 2300, null, 0, 1220, 0xFFFFAB40, "Mitologi • +305 ATK • Api Membara (+40% DMG Surya, +20% Crit)."),
+        GameItemDef("sword_27", "Pedang Galaksi Bintang", ItemCategory.WEAPON, 2550, null, 0, 1380, 0xFF7C4DFF, "Mitologi • +345 ATK • Penghancur Bos (+40% DMG, +45% Bos)."),
+        GameItemDef("sword_28", "Pedang Phoenix Abadi", ItemCategory.WEAPON, 2850, null, 0, 1560, 0xFFFF5252, "Mitologi • +390 ATK • Api Membara (+45% DMG Api, +24% Crit)."),
+        GameItemDef("sword_29", "Pedang Penguasa Abyss", ItemCategory.WEAPON, 3200, null, 0, 1780, 0xFFE040FB, "Mitologi • +445 ATK • Penghancur Bos (+48% DMG, +55% Bos)."),
+        GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, null, 0, 2200, 0xFFFFF176, "Mitologi Tertinggi • +550 ATK • Aether (+55% DMG, +30% Crit, +65% Bos!)."),
 
         // Livestock Products
         GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan Ayam Kampung. Bahan kue, sate & Keju Lembah."),
@@ -578,6 +585,49 @@ object GameCatalog {
         CraftRecipe("craft_wyvern_scale_forge", "dragon_scale", 2, mapOf("loot_wyvern_scale" to 1), 56, cookSeconds = 150),
         CraftRecipe("craft_ember_relic", "boss_relic", 1, mapOf("loot_ember_heart" to 1, "wood_ember" to 2), 95, cookSeconds = 240)
     )
+
+    val weaponForgeRecipes: List<WeaponForgeRecipe> = listOf(
+        // Tier BIASA (10.000 Emas + bahan awal bertingkat; sword_01 gratis untuk player baru!)
+        WeaponForgeRecipe("sword_02", 10_000L, mapOf("wood" to 8, "stone" to 6, "iron_ore" to 3, "slime_gel" to 3), 80L),
+        WeaponForgeRecipe("sword_03", 10_000L, mapOf("wood_oak" to 8, "iron_ore" to 5, "slime_gel" to 4, "goblin_fang" to 3), 110L),
+        WeaponForgeRecipe("sword_04", 10_000L, mapOf("wood_oak" to 10, "stone" to 10, "iron_ore" to 7, "goblin_fang" to 5), 140L),
+        WeaponForgeRecipe("sword_05", 10_000L, mapOf("hardwood" to 6, "iron_ore" to 10, "goblin_fang" to 6, "shadow_pelt" to 4), 180L),
+
+        // Tier LANGKA (20.000 Emas — kelipatan 2!)
+        WeaponForgeRecipe("sword_06", 20_000L, mapOf("hardwood" to 8, "iron_ore" to 12, "gold_ore" to 3, "shadow_pelt" to 5), 240L),
+        WeaponForgeRecipe("sword_07", 20_000L, mapOf("wood_sakura" to 8, "iron_ore" to 12, "gold_ore" to 4, "shadow_pelt" to 6), 280L),
+        WeaponForgeRecipe("sword_08", 20_000L, mapOf("wood_maple" to 8, "gold_ore" to 5, "crystal" to 2, "ancient_bone" to 5), 320L),
+        WeaponForgeRecipe("sword_09", 20_000L, mapOf("hardwood" to 10, "wood_sakura" to 8, "gold_ore" to 6, "ancient_bone" to 6), 360L),
+        WeaponForgeRecipe("sword_10", 20_000L, mapOf("hardwood" to 12, "gold_ore" to 8, "crystal" to 3, "ancient_bone" to 8), 420L),
+
+        // Tier EPIK (40.000 Emas — kelipatan 2!)
+        WeaponForgeRecipe("sword_11", 40_000L, mapOf("wood_maple" to 10, "gold_ore" to 10, "crystal" to 4, "golem_core" to 2), 520L),
+        WeaponForgeRecipe("sword_12", 40_000L, mapOf("wood_snow" to 10, "gold_ore" to 10, "crystal" to 6, "golem_core" to 3), 580L),
+        WeaponForgeRecipe("sword_13", 40_000L, mapOf("wood_dead" to 10, "gold_ore" to 12, "crystal" to 6, "golem_core" to 4), 640L),
+        WeaponForgeRecipe("sword_14", 40_000L, mapOf("wood_ice" to 10, "wood_snow" to 8, "crystal" to 8, "golem_core" to 4), 700L),
+        WeaponForgeRecipe("sword_15", 40_000L, mapOf("wood_palm" to 12, "gold_ore" to 14, "crystal" to 9, "golem_core" to 5), 760L),
+        WeaponForgeRecipe("sword_16", 40_000L, mapOf("stone" to 25, "gold_ore" to 14, "crystal" to 10, "golem_core" to 7), 840L),
+        WeaponForgeRecipe("sword_17", 40_000L, mapOf("wood_dead" to 14, "ancient_bone" to 14, "crystal" to 11, "golem_core" to 7), 920L),
+
+        // Tier LEGENDARIS (80.000 Emas — kelipatan 2!)
+        WeaponForgeRecipe("sword_18", 80_000L, mapOf("wood_mushroom" to 12, "crystal" to 12, "golem_core" to 8, "dragon_scale" to 3), 1150L),
+        WeaponForgeRecipe("sword_19", 80_000L, mapOf("wood_ice" to 14, "crystal" to 14, "golem_core" to 8, "dragon_scale" to 4), 1280L),
+        WeaponForgeRecipe("sword_20", 80_000L, mapOf("wood_ember" to 10, "gold_ore" to 18, "crystal" to 14, "dragon_scale" to 5), 1400L),
+        WeaponForgeRecipe("sword_21", 80_000L, mapOf("hardwood" to 20, "gold_ore" to 22, "crystal" to 16, "dragon_scale" to 6, "boss_relic" to 1), 1550L),
+        WeaponForgeRecipe("sword_22", 80_000L, mapOf("wood_ember" to 14, "crystal" to 16, "golem_core" to 10, "dragon_scale" to 8, "boss_relic" to 1), 1700L),
+        WeaponForgeRecipe("sword_23", 80_000L, mapOf("wood_sakura" to 18, "crystal" to 18, "golem_core" to 10, "dragon_scale" to 9, "boss_relic" to 2), 1850L),
+        WeaponForgeRecipe("sword_24", 80_000L, mapOf("wood_ice" to 18, "wood_mushroom" to 14, "crystal" to 20, "dragon_scale" to 10, "boss_relic" to 2), 2050L),
+
+        // Tier MITOLOGI (160.000 Emas — kelipatan 2! Bahan paling langka & Relik Raid)
+        WeaponForgeRecipe("sword_25", 160_000L, mapOf("wood_ice" to 20, "crystal" to 22, "golem_core" to 12, "dragon_scale" to 12, "boss_relic" to 3), 2500L),
+        WeaponForgeRecipe("sword_26", 160_000L, mapOf("wood_ember" to 20, "gold_ore" to 28, "crystal" to 24, "dragon_scale" to 14, "boss_relic" to 3), 2800L),
+        WeaponForgeRecipe("sword_27", 160_000L, mapOf("wood_mushroom" to 20, "crystal" to 26, "golem_core" to 14, "dragon_scale" to 15, "boss_relic" to 4), 3100L),
+        WeaponForgeRecipe("sword_28", 160_000L, mapOf("wood_ember" to 24, "crystal" to 28, "golem_core" to 16, "dragon_scale" to 16, "boss_relic" to 4), 3500L),
+        WeaponForgeRecipe("sword_29", 160_000L, mapOf("wood_dead" to 24, "wood_ember" to 24, "crystal" to 30, "dragon_scale" to 18, "boss_relic" to 5), 4000L),
+        WeaponForgeRecipe("sword_30", 160_000L, mapOf("wood_ember" to 30, "wood_ice" to 25, "crystal" to 35, "golem_core" to 20, "dragon_scale" to 22, "boss_relic" to 6), 5000L)
+    )
+
+    val weaponForgeById: Map<String, WeaponForgeRecipe> = weaponForgeRecipes.associateBy { it.weaponId }
 
     val weaponEffectById: Map<String, WeaponEffectDef> = mapOf(
         "sword_01" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.CRIT_EDGE, critBonus = 0.04f, summary = "+4% Crit"),

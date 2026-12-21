@@ -625,7 +625,8 @@ data class RemotePlayerVisualState(
     var walkPhase: Float = 0f,
     var isMoving: Boolean = false,
     var facing: String = "down",
-    var swingTimer: Float = 0f
+    var swingTimer: Float = 0f,
+    var activeAction: String = "idle"
 )
 
 fun DrawScope.drawPartyTeammate(
@@ -644,11 +645,26 @@ fun DrawScope.drawPartyTeammate(
     val facingUp = facing == "up"
     val facingDown = facing == "down"
     val facingLeft = facing == "left"
-    val swingActive = visual.swingTimer > 0f || member.action == "swing"
-    val swingProgress = if (visual.swingTimer > 0f) (1f - visual.swingTimer / 0.32f).coerceIn(0f, 1f) else ((t * 3.5f) % 1f)
+    val rawAction = member.action.ifBlank { visual.activeAction }
+    val isFishing = rawAction == "fish"
+    val isFishCatch = rawAction == "fish_catch"
+    val isMine = rawAction == "mine"
+    val isChop = rawAction == "chop"
+    val isHoe = rawAction == "hoe"
+    val isWater = rawAction == "water"
+    val isSkill = rawAction == "skill"
+    val isToolAction = isMine || isChop || isHoe || isWater || isFishCatch
+    val isCombatSwing = rawAction == "sword" || rawAction == "swing" || isSkill
+    val swingActive = visual.swingTimer > 0f || isCombatSwing || isToolAction
+    val maxDur = if (isToolAction || isSkill) 0.44f else 0.32f
+    val swingProgress = if (visual.swingTimer > 0f) {
+        (1f - visual.swingTimer / maxDur).coerceIn(0f, 1f)
+    } else {
+        ((t * if (isToolAction) 2.6f else 3.5f) % 1f)
+    }
 
     // Footstep dust puffs while remote player is walking
-    if (visual.isMoving) {
+    if (visual.isMoving && !isFishing) {
         val dirX = when (facing) {
             "left" -> -1f
             "right" -> 1f
@@ -698,78 +714,128 @@ fun DrawScope.drawPartyTeammate(
         )
     }
 
-    // Choose authentic 4-directional tier sprite matching local player scale & quality
+    // Remote player fishing rod, line & bobber when actively fishing!
+    if (isFishing) {
+        val (dxF, dyF) = when (facing) {
+            "left" -> -1f to 0f
+            "right" -> 1f to 0f
+            "up" -> 0f to -1f
+            else -> 0f to 1f
+        }
+        val handX = cx + dxF * 16f
+        val handY = cy - 18f + dyF * 6f
+        val rodTipX = handX + dxF * 46f + (if (dxF == 0f) 14f else 0f)
+        val rodTipY = handY - 26f + dyF * 18f
+        val bobX = cx + dxF * 96f + (if (dxF == 0f) 18f else 0f)
+        val bobY = cy + dyF * 82f + 10f + sin(t * 3.4f) * 3.2f
+        val ripR = 9f + ((t * 15f) % 16f)
+        val ripA = (1f - (ripR - 9f) / 16f).coerceIn(0f, 1f) * 0.52f
+        drawOval(
+            color = Color.White.copy(alpha = ripA),
+            topLeft = Offset(bobX - ripR, bobY - ripR * 0.42f),
+            size = Size(ripR * 2f, ripR * 0.84f),
+            style = Stroke(width = 1.8f)
+        )
+        drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4f, cap = StrokeCap.Round)
+        drawLine(Color(0xFFEAF7FF).copy(alpha = 0.88f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 1.8f)
+        drawCircle(Color(0xFFE84848), 5f, Offset(bobX, bobY - 2f))
+        drawCircle(Color.White, 2.8f, Offset(bobX, bobY + 2f))
+    }
+
+    // Choose authentic 4-directional tier sprite (including genuine MINE/CHOP/FISH/HOE/WATER action sheets!)
     val tier = member.equippedTier.coerceIn(1, 5)
     val tierFrames = atlas.getTierCharacterFrames(tier)
+    fun DirectionalSpriteSheet.forFacing(): List<androidx.compose.ui.graphics.ImageBitmap> = when {
+        facingUp -> up
+        facingDown -> down
+        facingLeft -> left
+        else -> right
+    }
     val walkIdx = ((visual.walkPhase * 4f).toInt() % 4 + 4) % 4
+    val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
     val sprite = when {
-        swingActive -> {
-            val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
-            when {
-                facingDown -> tierFrames.attackDown[actionIdx]
-                facingLeft -> tierFrames.attackLeft[actionIdx]
-                else -> tierFrames.attackRight[actionIdx]
-            }
+        isFishing -> when {
+            facingUp -> tierFrames.up[0]
+            facingDown -> tierFrames.down[0]
+            facingLeft -> tierFrames.left[1]
+            else -> tierFrames.right[1]
         }
-        visual.isMoving -> {
-            when {
-                facingUp -> tierFrames.up[walkIdx]
-                facingDown -> tierFrames.down[walkIdx]
-                facingLeft -> tierFrames.left[walkIdx]
-                else -> tierFrames.right[walkIdx]
-            }
+        isFishCatch -> atlas.getTierActionSheet(tier, TierActionKind.FISH).forFacing()[3]
+        isMine -> atlas.getTierActionSheet(tier, TierActionKind.MINE).forFacing()[actionIdx]
+        isChop -> atlas.getTierActionSheet(tier, TierActionKind.CHOP).forFacing()[actionIdx]
+        isHoe -> atlas.getTierActionSheet(tier, TierActionKind.HOE).forFacing()[actionIdx]
+        isWater -> atlas.getTierActionSheet(tier, TierActionKind.WATER).forFacing()[actionIdx]
+        isSkill -> tierFrames.spin
+        isCombatSwing && swingActive -> when {
+            facingDown -> tierFrames.attackDown[actionIdx]
+            facingLeft -> tierFrames.attackLeft[actionIdx]
+            else -> tierFrames.attackRight[actionIdx]
         }
-        else -> {
-            when {
-                facingUp -> tierFrames.up[0]
-                facingDown -> tierFrames.down[0]
-                facingLeft -> tierFrames.left[1]
-                else -> tierFrames.right[1]
-            }
+        visual.isMoving -> when {
+            facingUp -> tierFrames.up[walkIdx]
+            facingDown -> tierFrames.down[walkIdx]
+            facingLeft -> tierFrames.left[walkIdx]
+            else -> tierFrames.right[walkIdx]
+        }
+        else -> when {
+            facingUp -> tierFrames.up[0]
+            facingDown -> tierFrames.down[0]
+            facingLeft -> tierFrames.left[1]
+            else -> tierFrames.right[1]
         }
     }
 
-    val eqWeaponBmp = member.weaponId.takeIf { it.isNotBlank() }?.let { atlas.getItemBitmap(it) }
-    val weaponBehind = facingUp && !swingActive
+    // Hide sword during fishing / mining / chopping / farming actions (exact match with local player!)
+    val eqWeaponBmp = if (!isFishing && !isToolAction) {
+        member.weaponId.takeIf { it.isNotBlank() }?.let { atlas.getItemBitmap(it) }
+    } else null
+    val weaponBehind = facingUp && !isCombatSwing
 
     fun drawRemoteWeapon() {
         val bmp = eqWeaponBmp ?: return
         val mirrored = facingLeft || facingDown
         val side = if (mirrored) -1f else 1f
-        val slashAngle = if (swingActive) {
+        val slashAngle = if (isCombatSwing && swingActive) {
             side * (115f - swingProgress * 165f)
         } else {
             side * if (facingUp) 24f else 20f
         }
         val weapX = cx + side * 22f
         val weapY = cy + if (facingUp) 2f else 6f
-        if (swingActive) {
+        if (isSkill) {
+            // Aether spin shockwave ring
+            drawCircle(
+                color = Color(0xFF4FC3F7).copy(alpha = (1f - swingProgress) * 0.55f),
+                radius = 42f + swingProgress * 54f,
+                center = Offset(cx, cy - 8f),
+                style = Stroke(width = 5f)
+            )
+        }
+        if (isCombatSwing && swingActive) {
             val fx = GameCatalog.weaponEffectById[member.weaponId]
-            if (fx != null) {
-                val fxColor = Color(fx.effectType.fxColorHex)
-                val baseAngle = when (facing) {
-                    "left" -> 180f
-                    "up" -> -90f
-                    "down" -> 90f
-                    else -> 0f
-                }
-                val arcR = 44f
-                drawArc(
-                    color = fxColor.copy(alpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.85f)),
-                    startAngle = baseAngle - 55f,
-                    sweepAngle = 110f * swingProgress.coerceIn(0.25f, 1f),
-                    useCenter = false,
-                    topLeft = Offset(cx - arcR, cy - arcR),
-                    size = Size(arcR * 2f, arcR * 2f),
-                    style = Stroke(width = 6f, cap = StrokeCap.Round)
-                )
+            val fxColor = Color(fx?.effectType?.fxColorHex ?: 0xFFFFE082)
+            val baseAngle = when (facing) {
+                "left" -> 180f
+                "up" -> -90f
+                "down" -> 90f
+                else -> 0f
             }
+            val arcR = 46f
+            drawArc(
+                color = fxColor.copy(alpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.85f)),
+                startAngle = baseAngle - 55f,
+                sweepAngle = 110f * swingProgress.coerceIn(0.25f, 1f),
+                useCenter = false,
+                topLeft = Offset(cx - arcR, cy - arcR),
+                size = Size(arcR * 2f, arcR * 2f),
+                style = Stroke(width = 6.5f, cap = StrokeCap.Round)
+            )
         }
         drawSprite(
             bitmap = bmp,
             cx = weapX,
             bottomY = weapY,
-            targetHeight = if (swingActive) 62f else 54f,
+            targetHeight = if (isCombatSwing && swingActive) 62f else 54f,
             flipX = mirrored,
             rotationDegrees = slashAngle
         )
@@ -780,10 +846,10 @@ fun DrawScope.drawPartyTeammate(
     }
 
     // Natural breathing & stride scale (matches local hero: targetHeight = 118f, zero blue tint!)
-    val idleBreath = if (!visual.isMoving && !swingActive) sin(t * 2.8f + member.uid.hashCode() * 0.1f) else 0f
-    val walkBob = if (visual.isMoving && !swingActive) kotlin.math.abs(sin(visual.walkPhase * 1.15f)) * 2.0f else 0f
-    val scaleX = if (visual.isMoving) 1f - sin(visual.walkPhase * 2.3f) * 0.012f else 1f - idleBreath * 0.010f
-    val scaleY = if (visual.isMoving) 1f + sin(visual.walkPhase * 2.3f) * 0.014f else 1f + idleBreath * 0.018f
+    val idleBreath = if (!visual.isMoving && !swingActive && !isFishing) sin(t * 2.8f + member.uid.hashCode() * 0.1f) else 0f
+    val walkBob = if (visual.isMoving && !swingActive && !isFishing) kotlin.math.abs(sin(visual.walkPhase * 1.15f)) * 2.0f else 0f
+    val scaleX = if (visual.isMoving && !isFishing) 1f - sin(visual.walkPhase * 2.3f) * 0.012f else 1f - idleBreath * 0.010f
+    val scaleY = if (visual.isMoving && !isFishing) 1f + sin(visual.walkPhase * 2.3f) * 0.014f else 1f + idleBreath * 0.018f
 
     drawSprite(
         bitmap = sprite,
@@ -793,6 +859,27 @@ fun DrawScope.drawPartyTeammate(
         scaleX = scaleX,
         scaleY = scaleY
     )
+
+    // Tool impact sparks for remote mining & wood-chip bursts for remote chopping!
+    if ((isMine || isChop) && swingProgress > 0.45f) {
+        val (dxT, dyT) = when (facing) {
+            "left" -> -34f to -12f
+            "right" -> 34f to -12f
+            "up" -> 0f to -42f
+            else -> 0f to 24f
+        }
+        val sparkAlpha = (1f - (swingProgress - 0.45f) / 0.55f).coerceIn(0f, 1f)
+        val sparkColor = if (isMine) Color(0xFFFFE082) else Color(0xFFD7A86E)
+        for (i in 0..3) {
+            val ang = i * (PI.toFloat() / 2f) + 0.5f
+            val r = 6f + (1f - sparkAlpha) * 18f
+            drawCircle(
+                color = sparkColor.copy(alpha = sparkAlpha * 0.85f),
+                radius = 3.8f * sparkAlpha + 1.2f,
+                center = Offset(cx + dxT + cos(ang) * r, cy + dyT + sin(ang) * r)
+            )
+        }
+    }
 
     if (eqWeaponBmp != null && !weaponBehind) {
         drawRemoteWeapon()
@@ -809,7 +896,9 @@ fun DrawScope.drawPartyTeammate(
         labelPaint.textSize = 23f
         val textW = labelPaint.measureText(displayLabel)
         val hasTitle = member.title.isNotBlank()
-        val pillBaseY = if (hasTitle) cy - 118f else cy - 102f
+        val showPartyHp = member.isPartyMember
+        val hpLift = if (showPartyHp) 14f else 0f
+        val pillBaseY = (if (hasTitle) cy - 118f else cy - 102f) - hpLift
         val pillW = textW + 24f
         val pillH = 30f
         val pillTop = pillBaseY - 22f
@@ -842,7 +931,40 @@ fun DrawScope.drawPartyTeammate(
         labelPaint.color = prevColor
 
         if (hasTitle) {
-            drawContext.canvas.nativeCanvas.drawText("«${member.title}»", cx, cy - 95f, subPaint)
+            drawContext.canvas.nativeCanvas.drawText("«${member.title}»", cx, cy - 95f - hpLift, subPaint)
+        }
+
+        // Live Party Teammate HP Bar directly below Name & Title!
+        if (showPartyHp) {
+            val safeMax = member.maxHp.coerceAtLeast(1)
+            val hpRatio = (member.hp.toFloat() / safeMax.toFloat()).coerceIn(0f, 1f)
+            val barW = 82f
+            val barH = 10f
+            val barTop = cy - 98f
+            val hpFillColor = when {
+                hpRatio > 0.55f -> Color(0xFF3CCB7F)
+                hpRatio > 0.25f -> Color(0xFFF2C14E)
+                else -> Color(0xFFFF5252)
+            }
+            drawRoundRect(
+                color = Color(0xD9101A14),
+                topLeft = Offset(cx - barW / 2f, barTop),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(5f, 5f)
+            )
+            drawRoundRect(
+                color = hpFillColor,
+                topLeft = Offset(cx - barW / 2f + 1.5f, barTop + 1.5f),
+                size = Size((barW - 3f) * hpRatio, barH - 3f),
+                cornerRadius = CornerRadius(4f, 4f)
+            )
+            drawRoundRect(
+                color = Color(0xFF4CC9F0).copy(alpha = 0.75f),
+                topLeft = Offset(cx - barW / 2f, barTop),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(5f, 5f),
+                style = Stroke(width = 1.2f)
+            )
         }
     }
 }

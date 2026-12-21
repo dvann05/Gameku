@@ -40,7 +40,9 @@ data class RemotePlayer(
     val y: Float,
     val facing: String,
     val action: String,
-    val roomId: String
+    val roomId: String,
+    val hp: Int = 100,
+    val maxHp: Int = 100
 ) {
     fun toPartyMemberInfo(): PartyMemberInfo = PartyMemberInfo(
         uid = uid,
@@ -57,7 +59,9 @@ data class RemotePlayer(
         facing = facing,
         action = action,
         equippedTier = tier.coerceIn(1, 5),
-        isPartyMember = false
+        isPartyMember = false,
+        hp = hp,
+        maxHp = maxHp
     )
 }
 
@@ -244,6 +248,8 @@ class MultiplayerClient(
     private var lastTitle: String = ""
     private var lastLevel: Int = 1
     private var lastTier: Int = 1
+    private var lastHp: Int = 100
+    private var lastMaxHp: Int = 100
     private var lastHeroClass: String = "WARRIOR"
     private var lastWeaponId: String = ""
     private var lastX: Float = 4220f
@@ -316,13 +322,17 @@ class MultiplayerClient(
         level: Int,
         nowMs: Long,
         title: String = lastTitle,
-        tier: Int = lastTier
+        tier: Int = lastTier,
+        hp: Int = lastHp,
+        maxHp: Int = lastMaxHp
     ) {
         if (!authenticated) return
         if (nowMs - lastMoveSentMs < MOVE_MIN_INTERVAL_MS) return
 
         val cleanTitle = title.take(32)
         val cleanTier = tier.coerceIn(1, 5)
+        val safeMaxHp = maxHp.coerceAtLeast(1)
+        val safeHp = hp.coerceIn(0, safeMaxHp)
         val changed = abs(x - lastX) > 1.5f ||
             abs(y - lastY) > 1.5f ||
             facing != lastFacing ||
@@ -331,7 +341,9 @@ class MultiplayerClient(
             weaponId != lastWeaponId ||
             level != lastLevel ||
             cleanTier != lastTier ||
-            cleanTitle != lastTitle
+            cleanTitle != lastTitle ||
+            safeHp != lastHp ||
+            safeMaxHp != lastMaxHp
 
         if (!changed) return
 
@@ -345,6 +357,8 @@ class MultiplayerClient(
         lastLevel = level
         lastTier = cleanTier
         lastTitle = cleanTitle
+        lastHp = safeHp
+        lastMaxHp = safeMaxHp
 
         sendJson(
             JSONObject()
@@ -353,6 +367,8 @@ class MultiplayerClient(
                 .put("y", y.toDouble())
                 .put("facing", facing)
                 .put("action", action)
+                .put("hp", safeHp)
+                .put("maxHp", safeMaxHp)
                 .put("heroClass", heroClass)
                 .put("weaponId", weaponId)
                 .put("level", level)
@@ -871,6 +887,8 @@ class MultiplayerClient(
         } else {
             CharacterTiers.all.lastOrNull { lvl >= it.minLevel }?.tier ?: 1
         }
+        val maxHpVal = obj.optInt("maxHp", 100).coerceAtLeast(1)
+        val hpVal = obj.optInt("hp", maxHpVal).coerceIn(0, maxHpVal)
         return RemotePlayer(
             uid = uid,
             name = obj.optString("name", "Petualang"),
@@ -883,7 +901,9 @@ class MultiplayerClient(
             y = obj.optDouble("y", 2960.0).toFloat(),
             facing = obj.optString("facing", "down"),
             action = obj.optString("action", "idle"),
-            roomId = obj.optString("roomId", currentRoomId)
+            roomId = obj.optString("roomId", currentRoomId),
+            hp = hpVal,
+            maxHp = maxHpVal
         )
     }
 

@@ -220,6 +220,8 @@ function toPublicPlayer(p) {
     facing: p.facing,
     action: p.action,
     roomId: p.roomId,
+    hp: p.hp ?? 100,
+    maxHp: p.maxHp ?? 100,
   };
 }
 
@@ -441,6 +443,8 @@ wss.on('connection', (ws, req) => {
           y: clampCoord(msg.y, 850),
           facing: sanitizeFacing(msg.facing),
           action: sanitizeText(msg.action || 'idle', 20),
+          hp: Math.max(0, Math.min(999999, Math.floor(Number(msg.hp) || 100))),
+          maxHp: Math.max(1, Math.min(999999, Math.floor(Number(msg.maxHp) || 100))),
           roomId: null,
           partyId: null,
           tradeId: null,
@@ -500,6 +504,12 @@ wss.on('connection', (ws, req) => {
         if (typeof msg.title === 'string') session.title = sanitizeText(msg.title, 32);
         if (msg.level !== undefined) {
           session.level = Math.max(1, Math.min(999, Math.floor(Number(msg.level) || session.level)));
+        }
+        if (msg.maxHp !== undefined) {
+          session.maxHp = Math.max(1, Math.min(999999, Math.floor(Number(msg.maxHp) || session.maxHp || 100)));
+        }
+        if (msg.hp !== undefined) {
+          session.hp = Math.max(0, Math.min(session.maxHp || 999999, Math.floor(Number(msg.hp) || 0)));
         }
         if (msg.tier !== undefined) {
           session.tier = Math.max(1, Math.min(5, Math.floor(Number(msg.tier) || session.tier || 1)));
