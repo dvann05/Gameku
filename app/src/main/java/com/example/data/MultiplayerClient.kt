@@ -33,6 +33,7 @@ data class RemotePlayer(
     val name: String,
     val title: String = "",
     val level: Int,
+    val tier: Int = 1,
     val heroClass: String,
     val weaponId: String,
     val x: Float,
@@ -51,7 +52,12 @@ data class RemotePlayer(
         zone = if (roomId.startsWith("estate:")) "Wilayahku" else "Lembah Agung",
         posX = x,
         posY = y,
-        title = title
+        title = title,
+        weaponId = weaponId,
+        facing = facing,
+        action = action,
+        equippedTier = tier.coerceIn(1, 5),
+        isPartyMember = false
     )
 }
 
@@ -130,6 +136,7 @@ class MultiplayerClient(
     private var lastDisplayName: String = "Perintis"
     private var lastTitle: String = ""
     private var lastLevel: Int = 1
+    private var lastTier: Int = 1
     private var lastHeroClass: String = "WARRIOR"
     private var lastWeaponId: String = ""
     private var lastX: Float = 4220f
@@ -146,12 +153,14 @@ class MultiplayerClient(
         x: Float,
         y: Float,
         roomId: String = "valley",
-        title: String = ""
+        title: String = "",
+        tier: Int = 1
     ) {
         if (wsUrl.isBlank() || selfUid.isBlank()) return
         lastDisplayName = displayName
         lastTitle = title.take(32)
         lastLevel = level
+        lastTier = tier.coerceIn(1, 5)
         lastHeroClass = heroClass
         lastWeaponId = weaponId
         lastX = x
@@ -199,12 +208,14 @@ class MultiplayerClient(
         weaponId: String,
         level: Int,
         nowMs: Long,
-        title: String = lastTitle
+        title: String = lastTitle,
+        tier: Int = lastTier
     ) {
         if (!authenticated) return
         if (nowMs - lastMoveSentMs < MOVE_MIN_INTERVAL_MS) return
 
         val cleanTitle = title.take(32)
+        val cleanTier = tier.coerceIn(1, 5)
         val changed = abs(x - lastX) > 1.5f ||
             abs(y - lastY) > 1.5f ||
             facing != lastFacing ||
@@ -212,6 +223,7 @@ class MultiplayerClient(
             heroClass != lastHeroClass ||
             weaponId != lastWeaponId ||
             level != lastLevel ||
+            cleanTier != lastTier ||
             cleanTitle != lastTitle
 
         if (!changed) return
@@ -224,6 +236,7 @@ class MultiplayerClient(
         lastHeroClass = heroClass
         lastWeaponId = weaponId
         lastLevel = level
+        lastTier = cleanTier
         lastTitle = cleanTitle
 
         sendJson(
@@ -236,6 +249,7 @@ class MultiplayerClient(
                 .put("heroClass", heroClass)
                 .put("weaponId", weaponId)
                 .put("level", level)
+                .put("tier", cleanTier)
                 .put("title", cleanTitle)
         )
     }
@@ -298,6 +312,7 @@ class MultiplayerClient(
                 .put("name", lastDisplayName)
                 .put("title", lastTitle)
                 .put("level", lastLevel)
+                .put("tier", lastTier)
                 .put("heroClass", lastHeroClass)
                 .put("weaponId", lastWeaponId)
                 .put("x", lastX.toDouble())
@@ -452,11 +467,19 @@ class MultiplayerClient(
     private fun parseRemotePlayer(obj: JSONObject): RemotePlayer? {
         val uid = obj.optString("uid")
         if (uid.isBlank()) return null
+        val lvl = obj.optInt("level", 1)
+        val rawTier = obj.optInt("tier", 0)
+        val resolvedTier = if (rawTier in 1..5) {
+            rawTier
+        } else {
+            CharacterTiers.all.lastOrNull { lvl >= it.minLevel }?.tier ?: 1
+        }
         return RemotePlayer(
             uid = uid,
             name = obj.optString("name", "Petualang"),
             title = obj.optString("title", ""),
-            level = obj.optInt("level", 1),
+            level = lvl,
+            tier = resolvedTier,
             heroClass = obj.optString("heroClass", "WARRIOR"),
             weaponId = obj.optString("weaponId", ""),
             x = obj.optDouble("x", 4220.0).toFloat(),

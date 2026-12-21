@@ -482,7 +482,8 @@ class GameViewModel(
                         x = snap.playerX,
                         y = snap.playerY,
                         roomId = if (snap.inEstate) "estate:$currentUserId" else "valley",
-                        title = loaded.activeDisplayTitle
+                        title = loaded.activeDisplayTitle,
+                        tier = loaded.appearance.equippedTier
                     )
                 },
                 onFailure = { err ->
@@ -1730,7 +1731,8 @@ class GameViewModel(
                         weaponId = state.equippedWeaponId.orEmpty(),
                         level = updatedSave.level.toInt(),
                         nowMs = nowMs,
-                        title = updatedSave.activeDisplayTitle
+                        title = updatedSave.activeDisplayTitle,
+                        tier = updatedSave.appearance.equippedTier
                     )
 
                     val target = if (state.inEstate) {
@@ -3052,6 +3054,24 @@ class GameViewModel(
                 ))
             )
         }
+    }
+
+    fun greetPlayer(targetName: String) {
+        val cleanTarget = targetName.trim().take(18)
+        val label = "👋 Halo $cleanTarget!"
+        val nowMs = System.currentTimeMillis()
+        multiplayerClient.sendEmote(label)
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+        _uiState.update { state ->
+            state.copy(
+                emoteBubbles = state.emoteBubbles + (currentUserId to ActiveEmoteBubble(
+                    uid = currentUserId,
+                    text = label,
+                    expiresAtMs = nowMs + 4200L
+                ))
+            )
+        }
+        showBanner("Menyapa $cleanTarget!")
     }
 
     fun talkToNpc(npcId: String) {

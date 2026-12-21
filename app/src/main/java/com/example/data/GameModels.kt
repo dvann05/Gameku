@@ -277,7 +277,12 @@ data class PartyMemberInfo(
     val zone: String = "Alun-Alun Desa",
     val posX: Float = 4220f,
     val posY: Float = 2960f,
-    val title: String = ""
+    val title: String = "",
+    val weaponId: String = "",
+    val facing: String = "down",
+    val action: String = "idle",
+    val equippedTier: Int = 1,
+    val isPartyMember: Boolean = false
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "displayName" to displayName.take(30),

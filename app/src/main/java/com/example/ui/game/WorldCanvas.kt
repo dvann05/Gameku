@@ -48,12 +48,18 @@ fun WorldCanvas(
     state: GameWorldUiState,
     activeRaid: BossRaidSession?,
     partyTeammates: List<PartyMemberInfo>,
+    selectedRemotePlayerUid: String? = null,
     onTapPenRoof: (String) -> Unit = {},
+    onTapPlayer: (PartyMemberInfo) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val latestState by rememberUpdatedState(state)
+    val latestTeammates by rememberUpdatedState(partyTeammates)
     val latestOnTapPenRoof by rememberUpdatedState(onTapPenRoof)
+    val latestOnTapPlayer by rememberUpdatedState(onTapPlayer)
     val atlas = rememberGameSpriteAtlas()
+    val remoteVisuals = remember { HashMap<String, RemotePlayerVisualState>() }
+    val lastRemoteAnimTime = remember { floatArrayOf(-1f) }
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#FFF7F2E4")
@@ -91,7 +97,6 @@ fun WorldCanvas(
             .pointerInput(Unit) {
                 detectTapGestures { tapOffset ->
                     val st = latestState
-                    if (!st.inEstate || st.save.pasturePens.isEmpty()) return@detectTapGestures
                     val viewW = size.width.toFloat()
                     val viewH = size.height.toFloat()
                     val zoom = (minOf(viewW / 980f, viewH / 540f)).coerceIn(0.85f, 1.45f)
@@ -101,6 +106,26 @@ fun WorldCanvas(
                     val camY = st.playerY - visibleH / 2f
                     val wx = tapOffset.x / zoom + camX
                     val wy = tapOffset.y / zoom + camY
+
+                    // 1. Tap another online player to open Player Interaction Card
+                    val tappedMate = latestTeammates.minByOrNull { mate ->
+                        val vis = remoteVisuals[mate.uid]
+                        val rx = vis?.renderX ?: mate.posX
+                        val ry = (vis?.renderY ?: mate.posY) - 26f
+                        WorldLayout.distance(wx, wy, rx, ry)
+                    }
+                    if (tappedMate != null) {
+                        val vis = remoteVisuals[tappedMate.uid]
+                        val rx = vis?.renderX ?: tappedMate.posX
+                        val ry = (vis?.renderY ?: tappedMate.posY) - 26f
+                        if (WorldLayout.distance(wx, wy, rx, ry) <= 68f) {
+                            latestOnTapPlayer(tappedMate)
+                            return@detectTapGestures
+                        }
+                    }
+
+                    // 2. Tap pasture pen roof badge inside Wilayahku to harvest
+                    if (!st.inEstate || st.save.pasturePens.isEmpty()) return@detectTapGestures
                     for (pen in st.save.pasturePens) {
                         val (rx, ry) = EstateBounds.penRoofBadgePos(pen)
                         val (bx, by) = EstateBounds.penBuildingPos(pen)
@@ -419,10 +444,49 @@ fun WorldCanvas(
                 })
             }
 
-            // Online Party Teammates & Multiplayer Players
+            // Online Party Teammates & Multiplayer Players (smoothly interpolated + animated)
+            val prevRemoteT = lastRemoteAnimTime[0]
+            val remoteDt = if (prevRemoteT < 0f) 0.016f else (t - prevRemoteT).coerceIn(0.001f, 0.1f)
+            lastRemoteAnimTime[0] = t
+            val activeRemoteUids = partyTeammates.map { it.uid }.toHashSet()
+            remoteVisuals.keys.retainAll(activeRemoteUids)
             for (mate in partyTeammates) {
+                val vis = remoteVisuals.getOrPut(mate.uid) {
+                    RemotePlayerVisualState(
+                        renderX = mate.posX,
+                        renderY = mate.posY,
+                        facing = mate.facing.ifBlank { "down" }
+                    )
+                }
+                val dx = mate.posX - vis.renderX
+                val dy = mate.posY - vis.renderY
+                val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                if (dist > 280f) {
+                    vis.renderX = mate.posX
+                    vis.renderY = mate.posY
+                    vis.isMoving = false
+                } else {
+                    val blend = (1f - kotlin.math.exp(-11f * remoteDt)).coerceIn(0.08f, 1f)
+                    vis.renderX += dx * blend
+                    vis.renderY += dy * blend
+                    vis.isMoving = dist > 2.2f || mate.action == "walk"
+                    if (vis.isMoving) {
+                        vis.walkPhase += remoteDt * 7.8f
+                    }
+                }
+                if (mate.facing.isNotBlank()) vis.facing = mate.facing
+                if (mate.action == "swing") {
+                    if (vis.swingTimer <= 0f) vis.swingTimer = 0.32f
+                }
+                if (vis.swingTimer > 0f) {
+                    vis.swingTimer = (vis.swingTimer - remoteDt).coerceAtLeast(0f)
+                }
+                if (!inView(vis.renderX, vis.renderY, margin = 160f)) continue
                 val mateEmote = state.emoteBubbles[mate.uid]?.text
-                depthQueue.add((mate.posY + 24f) to { drawPartyTeammate(mate, t, labelPaint, subPaint, atlas, mateEmote) })
+                val isSel = selectedRemotePlayerUid == mate.uid
+                depthQueue.add((vis.renderY + 24f) to {
+                    drawPartyTeammate(mate, vis, t, labelPaint, subPaint, atlas, mateEmote, isSel)
+                })
             }
 
             // Player Character + Walk Dust + Chop/Sword Swing Arc + Title + Emote Bubble

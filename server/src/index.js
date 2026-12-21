@@ -126,6 +126,7 @@ function toPublicPlayer(p) {
     name: p.name,
     title: p.title || '',
     level: p.level,
+    tier: p.tier || 1,
     heroClass: p.heroClass,
     weaponId: p.weaponId,
     x: p.x,
@@ -347,6 +348,7 @@ wss.on('connection', (ws, req) => {
           name: user.name,
           title: sanitizeText(msg.title || '', 32),
           level: Math.max(1, Math.min(999, Math.floor(Number(msg.level) || 1))),
+          tier: Math.max(1, Math.min(5, Math.floor(Number(msg.tier) || 1))),
           heroClass: sanitizeClass(msg.heroClass),
           weaponId: sanitizeText(msg.weaponId || '', 32),
           x: clampCoord(msg.x, 1200),
@@ -410,6 +412,9 @@ wss.on('connection', (ws, req) => {
         if (typeof msg.title === 'string') session.title = sanitizeText(msg.title, 32);
         if (msg.level !== undefined) {
           session.level = Math.max(1, Math.min(999, Math.floor(Number(msg.level) || session.level)));
+        }
+        if (msg.tier !== undefined) {
+          session.tier = Math.max(1, Math.min(5, Math.floor(Number(msg.tier) || session.tier || 1)));
         }
 
         if (session.roomId) markDirty(session.roomId, session.uid);

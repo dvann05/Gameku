@@ -231,15 +231,41 @@ fun GameScreen(
     } ?: 0
 
     val myParty = (myPartiesState as? UiState.Success)?.data?.firstOrNull()
-    val partyTeammates = remember(myParty, mpRemotePlayers, viewModel.currentUserId) {
+    val partyMemberUidSet = remember(myParty) {
+        myParty?.memberUids?.toSet().orEmpty()
+    }
+    val partyTeammates = remember(myParty, partyMemberUidSet, mpRemotePlayers, viewModel.currentUserId, state.inEstate) {
         val merged = LinkedHashMap<String, com.example.data.PartyMemberInfo>()
+        // 1. Party members from Firestore (only show in same room: Lembah Agung vs Wilayahku)
         myParty?.members?.values
             ?.filter { it.uid != viewModel.currentUserId }
-            ?.forEach { merged[it.uid] = it }
+            ?.filter { member ->
+                val mateInEstate = member.zone.startsWith("Wilayahku", ignoreCase = true)
+                mateInEstate == state.inEstate
+            }
+            ?.forEach { member ->
+                merged[member.uid] = member.copy(isPartyMember = true)
+            }
+        // 2. Live WebSocket multiplayer players (authoritative real-time position, facing, action, weapon & tier)
+        val expectedEstateRoom = "estate:${viewModel.currentUserId}"
         mpRemotePlayers
             .filter { it.uid != viewModel.currentUserId }
-            .forEach { merged[it.uid] = it.toPartyMemberInfo() }
+            .filter { remote ->
+                if (state.inEstate) remote.roomId == expectedEstateRoom else !remote.roomId.startsWith("estate:")
+            }
+            .forEach { remote ->
+                val existing = merged[remote.uid]
+                val isMate = existing?.isPartyMember == true || partyMemberUidSet.contains(remote.uid)
+                merged[remote.uid] = remote.toPartyMemberInfo().copy(
+                    powerScore = existing?.powerScore ?: (remote.level * 100L),
+                    isPartyMember = isMate
+                )
+            }
         merged.values.toList()
+    }
+    var selectedRemotePlayerUid by remember { mutableStateOf<String?>(null) }
+    val selectedRemotePlayer = remember(selectedRemotePlayerUid, partyTeammates) {
+        selectedRemotePlayerUid?.let { uid -> partyTeammates.firstOrNull { it.uid == uid } }
     }
     val allRaids = (bossRaidsState as? UiState.Success)?.data.orEmpty()
     val activeRaid = allRaids.firstOrNull {
@@ -258,7 +284,11 @@ fun GameScreen(
             state = state,
             activeRaid = activeRaid,
             partyTeammates = partyTeammates,
+            selectedRemotePlayerUid = selectedRemotePlayer?.uid,
             onTapPenRoof = { penId -> viewModel.collectPen(penId) },
+            onTapPlayer = { mate ->
+                selectedRemotePlayerUid = if (selectedRemotePlayerUid == mate.uid) null else mate.uid
+            },
             modifier = Modifier.fillMaxSize()
         )
 
@@ -968,11 +998,240 @@ fun GameScreen(
                 onClose = viewModel::closePanel
             )
         }
+        if (selectedRemotePlayer != null && state.activePanel == ActivePanel.NONE) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = 64.dp, end = 14.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                RemotePlayerInspectCard(
+                    player = selectedRemotePlayer,
+                    onGreet = {
+                        viewModel.greetPlayer(selectedRemotePlayer.displayName)
+                        selectedRemotePlayerUid = null
+                    },
+                    onOpenParty = {
+                        selectedRemotePlayerUid = null
+                        viewModel.openPanel(ActivePanel.PARTY)
+                    },
+                    onOpenChat = {
+                        selectedRemotePlayerUid = null
+                        viewModel.openPanel(ActivePanel.CHAT)
+                    },
+                    onClose = { selectedRemotePlayerUid = null }
+                )
+            }
+        }
         if (state.save.userId.isNotBlank() && !state.save.appearance.characterCreated) {
             com.example.ui.panels.CharacterCreationOverlay(
                 suggestedName = state.save.displayName,
                 onConfirm = viewModel::completeCharacterCreation
             )
+        }
+    }
+}
+
+@Composable
+private fun RemotePlayerInspectCard(
+    player: com.example.data.PartyMemberInfo,
+    onGreet: () -> Unit,
+    onOpenParty: () -> Unit,
+    onOpenChat: () -> Unit,
+    onClose: () -> Unit
+) {
+    val tierDef = com.example.data.CharacterTiers.byTier(player.equippedTier)
+    val weaponDef = player.weaponId.takeIf { it.isNotBlank() }?.let { GameCatalog.itemById[it] }
+    val weaponIconRes = weaponDef?.let { com.example.ui.panels.itemIconRes(it.id) }
+    val accentColor = if (player.isPartyMember) Color(0xFF4CC9F0) else SovereignGold
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = DeepForestBg.copy(alpha = 0.94f),
+        border = BorderStroke(1.8.dp, accentColor.copy(alpha = 0.85f)),
+        shadowElevation = 10.dp,
+        modifier = Modifier.width(292.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(tierDef.accentHex).copy(alpha = 0.24f),
+                        border = BorderStroke(1.5.dp, Color(tierDef.accentHex)),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "T${tierDef.tier}",
+                                color = Color(tierDef.accentHex),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = player.displayName,
+                                color = ParchmentCream,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = accentColor.copy(alpha = 0.20f)
+                            ) {
+                                Text(
+                                    text = "Lv.${player.level}",
+                                    color = accentColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (player.title.isNotBlank()) {
+                                "«${player.title}»"
+                            } else if (player.isPartyMember) {
+                                "★ Anggota Party • ${player.zone}"
+                            } else {
+                                "Petualang Online • ${player.zone}"
+                            },
+                            color = if (player.title.isNotBlank()) SovereignGold else Color(0xFFBFD4C5),
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onClose,
+                    shape = CircleShape,
+                    color = ForestPanelSurface.copy(alpha = 0.9f),
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("✕", color = ParchmentCream, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Equipped weapon info row
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = ForestPanelSurface.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, ForestBorder.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    if (weaponIconRes != null) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = weaponIconRes),
+                            contentDescription = weaponDef.name,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = SovereignGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = weaponDef?.name ?: "Tanpa Senjata",
+                        color = ParchmentCream,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = if (player.isPartyMember) "Satu Party" else tierDef.levelRangeLabel,
+                        color = if (player.isPartyMember) Color(0xFF4CC9F0) else Color(0xFF9EB5A4),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Quick player-to-player action buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    onClick = onGreet,
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF285943),
+                    border = BorderStroke(1.dp, Color(0xFF4CC97E).copy(alpha = 0.7f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("👋 Sapa", color = ParchmentCream, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    onClick = onOpenParty,
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF1F4258),
+                    border = BorderStroke(1.dp, Color(0xFF4CC9F0).copy(alpha = 0.7f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (player.isPartyMember) "★ Party" else "⚔️ Party",
+                            color = ParchmentCream,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenChat,
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF4A381C),
+                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("💬 Chat", color = ParchmentCream, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }

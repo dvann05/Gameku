@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import com.example.data.BossRaidSession
 import com.example.data.CharacterAppearance
 import com.example.data.CombatCatalog
+import com.example.data.GameCatalog
 import com.example.data.MonsterSpecies
 import com.example.data.PartyMemberInfo
 import com.example.game.AnimalFacing
@@ -561,38 +562,231 @@ fun DrawScope.drawEmoteSpeechBubble(
     labelPaint.color = prevColor
 }
 
+data class RemotePlayerVisualState(
+    var renderX: Float,
+    var renderY: Float,
+    var walkPhase: Float = 0f,
+    var isMoving: Boolean = false,
+    var facing: String = "down",
+    var swingTimer: Float = 0f
+)
+
 fun DrawScope.drawPartyTeammate(
     member: PartyMemberInfo,
+    visual: RemotePlayerVisualState,
     t: Float,
     labelPaint: Paint,
     subPaint: Paint,
     atlas: GameSpriteAtlas,
-    emoteText: String? = null
+    emoteText: String? = null,
+    isSelected: Boolean = false
 ) {
-    // Cyan Party Synergy Ring under teammate
-    val pulse = 1f + 0.08f * sin(t * 4f)
-    drawCircle(
-        color = Color(0xFF3BB8D8).copy(alpha = 0.65f),
-        radius = 30f * pulse,
-        center = Offset(member.posX, member.posY + 14f),
-        style = Stroke(width = 3.5f)
+    val cx = visual.renderX
+    val cy = visual.renderY
+    val facing = visual.facing.ifBlank { member.facing }
+    val facingUp = facing == "up"
+    val facingDown = facing == "down"
+    val facingLeft = facing == "left"
+    val swingActive = visual.swingTimer > 0f || member.action == "swing"
+    val swingProgress = if (visual.swingTimer > 0f) (1f - visual.swingTimer / 0.32f).coerceIn(0f, 1f) else ((t * 3.5f) % 1f)
+
+    // Footstep dust puffs while remote player is walking
+    if (visual.isMoving) {
+        val dirX = when (facing) {
+            "left" -> -1f
+            "right" -> 1f
+            else -> 0f
+        }
+        val dirY = when (facing) {
+            "up" -> -1f
+            "down" -> 1f
+            else -> 0f
+        }
+        for (i in 0..1) {
+            val puffPhase = ((visual.walkPhase * 0.45f + i * 0.5f) % 1f)
+            val trailDist = 12f + puffPhase * 22f
+            val px = cx - dirX * trailDist + sin(t * 8f + i * 2f) * 3.5f
+            val py = cy + 18f - dirY * trailDist - puffPhase * 6f
+            drawCircle(
+                Color(0xFFE8DFC8).copy(alpha = (1f - puffPhase) * 0.40f),
+                3.5f + puffPhase * 5f,
+                Offset(px, py)
+            )
+        }
+    }
+
+    // Grounded contact shadow (same proportion as local hero)
+    drawOval(
+        Color(0xFF0E1D14).copy(alpha = 0.46f),
+        Offset(cx - 26f, cy + 12f),
+        Size(52f, 16f)
     )
-    drawOval(Color(0xFF0E1D14).copy(alpha = 0.45f), Offset(member.posX - 24f, member.posY + 12f), Size(48f, 16f))
-    val bob = sin(t * 3.2f) * 2f
+
+    // Selection ring when tapped, or subtle Party synergy ring for party members
+    if (isSelected) {
+        val selPulse = 1f + 0.08f * sin(t * 5.5f)
+        drawOval(
+            color = Color(0xFFF2C14E).copy(alpha = 0.85f),
+            topLeft = Offset(cx - 34f * selPulse, cy + 5f),
+            size = Size(68f * selPulse, 24f),
+            style = Stroke(width = 3.5f)
+        )
+    } else if (member.isPartyMember) {
+        val pulse = 1f + 0.06f * sin(t * 4f)
+        drawOval(
+            color = Color(0xFF3BB8D8).copy(alpha = 0.58f),
+            topLeft = Offset(cx - 32f * pulse, cy + 6f),
+            size = Size(64f * pulse, 22f),
+            style = Stroke(width = 3f)
+        )
+    }
+
+    // Choose authentic 4-directional tier sprite matching local player scale & quality
+    val tier = member.equippedTier.coerceIn(1, 5)
+    val tierFrames = atlas.getHeroTierFrames(tier)
+    val walkIdx = ((visual.walkPhase * 4f).toInt() % 4 + 4) % 4
+    val sprite = when {
+        swingActive -> {
+            val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
+            when {
+                facingDown -> tierFrames.attackDown[actionIdx]
+                facingLeft -> tierFrames.attackLeft[actionIdx]
+                else -> tierFrames.attackRight[actionIdx]
+            }
+        }
+        visual.isMoving -> {
+            when {
+                facingUp -> tierFrames.up[walkIdx]
+                facingDown -> tierFrames.down[walkIdx]
+                facingLeft -> tierFrames.left[walkIdx]
+                else -> tierFrames.right[walkIdx]
+            }
+        }
+        else -> {
+            when {
+                facingUp -> tierFrames.up[0]
+                facingDown -> tierFrames.down[0]
+                facingLeft -> tierFrames.left[1]
+                else -> tierFrames.right[1]
+            }
+        }
+    }
+
+    val eqWeaponBmp = member.weaponId.takeIf { it.isNotBlank() }?.let { atlas.getItemBitmap(it) }
+    val weaponBehind = facingUp && !swingActive
+
+    fun drawRemoteWeapon() {
+        val bmp = eqWeaponBmp ?: return
+        val mirrored = facingLeft || facingDown
+        val side = if (mirrored) -1f else 1f
+        val slashAngle = if (swingActive) {
+            side * (115f - swingProgress * 165f)
+        } else {
+            side * if (facingUp) 24f else 20f
+        }
+        val weapX = cx + side * 22f
+        val weapY = cy + if (facingUp) 2f else 6f
+        if (swingActive) {
+            val fx = GameCatalog.weaponEffectById[member.weaponId]
+            if (fx != null) {
+                val fxColor = Color(fx.effectType.fxColorHex)
+                val baseAngle = when (facing) {
+                    "left" -> 180f
+                    "up" -> -90f
+                    "down" -> 90f
+                    else -> 0f
+                }
+                val arcR = 44f
+                drawArc(
+                    color = fxColor.copy(alpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.85f)),
+                    startAngle = baseAngle - 55f,
+                    sweepAngle = 110f * swingProgress.coerceIn(0.25f, 1f),
+                    useCenter = false,
+                    topLeft = Offset(cx - arcR, cy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 6f, cap = StrokeCap.Round)
+                )
+            }
+        }
+        drawSprite(
+            bitmap = bmp,
+            cx = weapX,
+            bottomY = weapY,
+            targetHeight = if (swingActive) 62f else 54f,
+            flipX = mirrored,
+            rotationDegrees = slashAngle
+        )
+    }
+
+    if (eqWeaponBmp != null && weaponBehind) {
+        drawRemoteWeapon()
+    }
+
+    // Natural breathing & stride scale (matches local hero: targetHeight = 118f, zero blue tint!)
+    val idleBreath = if (!visual.isMoving && !swingActive) sin(t * 2.8f + member.uid.hashCode() * 0.1f) else 0f
+    val walkBob = if (visual.isMoving && !swingActive) kotlin.math.abs(sin(visual.walkPhase * 1.15f)) * 2.0f else 0f
+    val scaleX = if (visual.isMoving) 1f - sin(visual.walkPhase * 2.3f) * 0.012f else 1f - idleBreath * 0.010f
+    val scaleY = if (visual.isMoving) 1f + sin(visual.walkPhase * 2.3f) * 0.014f else 1f + idleBreath * 0.018f
+
     drawSprite(
-        bitmap = atlas.hero,
-        cx = member.posX,
-        bottomY = member.posY + 24f + bob,
-        targetHeight = 82f,
-        tintOverlay = Color(0xFF3BB8D8).copy(alpha = 0.14f)
+        bitmap = sprite,
+        cx = cx,
+        bottomY = cy + 24f - walkBob,
+        targetHeight = 118f,
+        scaleX = scaleX,
+        scaleY = scaleY
     )
+
+    if (eqWeaponBmp != null && !weaponBehind) {
+        drawRemoteWeapon()
+    }
+
+    // Crisp, readable nameplate pill above head (or emote bubble when emoting)
     if (!emoteText.isNullOrBlank()) {
-        drawEmoteSpeechBubble(member.posX, member.posY - 64f, emoteText, labelPaint)
-    } else if (member.title.isNotBlank()) {
-        drawContext.canvas.nativeCanvas.drawText(member.displayName, member.posX, member.posY - 82f, labelPaint)
-        drawContext.canvas.nativeCanvas.drawText("«${member.title}»", member.posX, member.posY - 64f, subPaint)
+        drawEmoteSpeechBubble(cx, cy - 98f, emoteText, labelPaint)
     } else {
-        drawContext.canvas.nativeCanvas.drawText(member.displayName, member.posX, member.posY - 66f, labelPaint)
+        val namePrefix = if (member.isPartyMember) "★ " else ""
+        val displayLabel = "${namePrefix}Lv.${member.level} ${member.displayName}"
+        val prevSize = labelPaint.textSize
+        val prevColor = labelPaint.color
+        labelPaint.textSize = 23f
+        val textW = labelPaint.measureText(displayLabel)
+        val hasTitle = member.title.isNotBlank()
+        val pillBaseY = if (hasTitle) cy - 118f else cy - 102f
+        val pillW = textW + 24f
+        val pillH = 30f
+        val pillTop = pillBaseY - 22f
+        val pillBg = if (member.isPartyMember) Color(0xFF102824).copy(alpha = 0.78f) else Color(0xFF132018).copy(alpha = 0.72f)
+        val pillBorder = when {
+            isSelected -> Color(0xFFF2C14E)
+            member.isPartyMember -> Color(0xFF4CC9F0).copy(alpha = 0.85f)
+            else -> Color(0xFFE8DFC8).copy(alpha = 0.45f)
+        }
+        drawRoundRect(
+            color = pillBg,
+            topLeft = Offset(cx - pillW / 2f, pillTop),
+            size = Size(pillW, pillH),
+            cornerRadius = CornerRadius(12f, 12f)
+        )
+        drawRoundRect(
+            color = pillBorder,
+            topLeft = Offset(cx - pillW / 2f, pillTop),
+            size = Size(pillW, pillH),
+            cornerRadius = CornerRadius(12f, 12f),
+            style = Stroke(width = if (isSelected) 2.2f else 1.4f)
+        )
+        labelPaint.color = if (member.isPartyMember) {
+            android.graphics.Color.parseColor("#FF9BE8FF")
+        } else {
+            android.graphics.Color.parseColor("#FFF7F2E4")
+        }
+        drawContext.canvas.nativeCanvas.drawText(displayLabel, cx, pillBaseY, labelPaint)
+        labelPaint.textSize = prevSize
+        labelPaint.color = prevColor
+
+        if (hasTitle) {
+            drawContext.canvas.nativeCanvas.drawText("«${member.title}»", cx, cy - 95f, subPaint)
+        }
     }
 }
 
