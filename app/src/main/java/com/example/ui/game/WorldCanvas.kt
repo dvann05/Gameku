@@ -356,7 +356,14 @@ fun WorldCanvas(
                 }
 
                 // Floating Popups inside House
-                drawFloatingPopups(state.popups, nowMs, popupPaint, atlas)
+                for (pop in state.popups) {
+                    val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)
+                    val alpha = ((1f - progress) * 255).toInt().coerceIn(0, 255)
+                    val rise = progress * 55f
+                    popupPaint.color = pop.colorHex.toInt()
+                    popupPaint.alpha = alpha
+                    drawContext.canvas.nativeCanvas.drawText(pop.text, pop.worldX, pop.worldY - rise, popupPaint)
+                }
                 return@withTransform
             }
 

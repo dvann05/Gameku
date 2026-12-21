@@ -1318,7 +1318,7 @@ class GameViewModel(
         val updatedFurn = state.houseFurniture.filterNot { it.furnitureId == furnitureId }
         val updatedSave = state.save.addItem(target.itemId, 1).withRecomputedPower()
         repository.persistLocalFurniture(currentUserId, updatedFurn)
-        emitSfx(SfxType.HARVEST, volume = 0.72f)
+        emitSfx(SfxType.COIN, volume = 0.72f)
         _uiState.update {
             it.copy(
                 save = updatedSave,
