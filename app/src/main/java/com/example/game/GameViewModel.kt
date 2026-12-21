@@ -3344,7 +3344,7 @@ class GameViewModel(
                 save = updated,
                 heldItemId = null,
                 equippedWeaponId = weaponId,
-                popups = it.popups + createPopup("TEMPA: ${itemDef.name}!", it.playerX, it.playerY - 52f, itemDef.colorHex)
+                popups = it.popups + createPopup("TEMPA: ${itemDef.name}!", it.playerX, it.playerY - 52f, itemDef.accentHex)
             )
         }
         showBanner("Berhasil menempa ${itemDef.name} & langsung dipakai! (+${recipe.xpReward} XP)")

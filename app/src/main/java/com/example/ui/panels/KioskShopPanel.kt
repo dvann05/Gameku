@@ -423,7 +423,7 @@ fun WeaponForgeContent(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .background(Color(item.colorHex).copy(alpha = 0.16f), RoundedCornerShape(9.dp)),
+                                .background(Color(item.accentHex).copy(alpha = 0.16f), RoundedCornerShape(9.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             if (iconRes != null) {
