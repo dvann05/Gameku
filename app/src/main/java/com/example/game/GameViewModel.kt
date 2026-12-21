@@ -133,7 +133,7 @@ data class GameWorldUiState(
     val bossHitFlash: Float = 0f,
     val selectedSeedId: String = "wheat_seed",
     val heldItemId: String? = null,
-    val equippedWeaponId: String? = null,
+    val equippedWeaponId: String? = "sword_01",
     val activeBuff: ActiveBuffState = ActiveBuffState(),
     val activeCooking: List<CookingJob> = emptyList(),
     val fishing: FishingMinigameState = FishingMinigameState(),
@@ -3281,7 +3281,12 @@ class GameViewModel(
                 characterCreated = true
             )
         )
-        _uiState.update { it.copy(save = updated) }
+        _uiState.update {
+            it.copy(
+                save = updated,
+                equippedWeaponId = resolveEquippedWeapon(it.equippedWeaponId, updated)
+            )
+        }
         saveImmediately()
         showBanner("Selamat datang di Lembah Agung, $cleaned!")
     }

@@ -934,7 +934,7 @@ class GameRepository(
         "pickaxeLevel" to save.pickaxeLevel.coerceIn(1L, 5L),
         "rodLevel" to save.rodLevel.coerceIn(1L, 5L),
         "swordLevel" to save.swordLevel.coerceIn(1L, 5L),
-        "inventory" to save.inventory.entries.take(80).associate { it.key to it.value.coerceAtLeast(0L) },
+        "inventory" to save.inventory.entries.take(300).associate { it.key to it.value.coerceAtLeast(0L) },
         "structures" to save.structures.take(10),
         "placedStructures" to save.placedStructures.take(10).map { it.toMap() },
         "estateUnlocked" to save.estateUnlocked,
@@ -1038,7 +1038,7 @@ class GameRepository(
         return PlayerSave(
             userId = data["userId"] as? String ?: fallbackUid,
             displayName = data["displayName"] as? String ?: "Perintis",
-            gold = (data["gold"] as? Number)?.toLong() ?: 160L,
+            gold = (data["gold"] as? Number)?.toLong() ?: 1000L,
             xp = (data["xp"] as? Number)?.toLong() ?: 0L,
             level = parsedLv,
             energy = (data["energy"] as? Number)?.toLong() ?: 100L,

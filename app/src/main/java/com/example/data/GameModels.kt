@@ -116,7 +116,7 @@ data class PlacedStructure(
 data class PlayerSave(
     val userId: String = "",
     val displayName: String = "Perintis",
-    val gold: Long = 160L,
+    val gold: Long = 1000L,
     val xp: Long = 0L,
     val level: Long = 1L,
     val energy: Long = 100L,
@@ -127,12 +127,13 @@ data class PlayerSave(
     val rodLevel: Long = 1L,
     val swordLevel: Long = 1L,
     val inventory: Map<String, Long> = mapOf(
+        "sword_01" to 1L,
         "wood" to 8L,
         "stone" to 4L,
         "wheat_seed" to 5L,
         "carrot_seed" to 2L,
-        "bread" to 3L,
-        "health_potion" to 2L
+        "bread" to 20L,
+        "health_potion" to 20L
     ),
     val structures: List<String> = emptyList(),
     val placedStructures: List<PlacedStructure> = emptyList(),
