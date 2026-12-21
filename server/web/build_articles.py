@@ -8,9 +8,29 @@ os.makedirs(UPDATES_DIR, exist_ok=True)
 
 ARTICLES = [
     {
+        "slug": "v1-29-6-p2p-trade-party-peternakan-baru",
+        "version": "v1.29.6",
+        "badge": "v1.29.6 · Terbaru",
+        "date": "2026-12-21",
+        "date_label": "21 Desember 2026",
+        "cat": "karakter",
+        "cat_label": "Multiplayer & Peternakan",
+        "img": "/assets/icon.png",
+        "title": "Sistem P2P Lengkap (Trade, Teman, Chat Pribadi, Party), 5 Kandang Peternakan & Optimasi Instalasi APK",
+        "lead": "Interaksi antar pemain kini makin hidup lewat Direct Trade anti-scam, Chat Pribadi, Tambah Teman, Party berbagi EXP & drop, ditambah 5 kandang peternakan baru dan optimasi build APK untuk Play Protect.",
+        "intro": "Pembaruan besar v1.29.0 hingga v1.29.6 membawa ekspansi multiplayer P2P penuh secara real-time, perombakan visual karakter pemain lain setara karakter utama, 5 kandang peternakan baru dengan rantai crafting zirah, paket starter lebih dermawan, serta optimasi build APK agar lebih ramah saat pemasangan di Android.",
+        "points": [
+            ("Sistem P2P Lengkap & Visual Player Asli", "Ketuk karakter pemain lain untuk membuka Profil Player, Tambah Teman, Direct Trade koin/senjata/item anti-scam, Chat Pribadi 1-on-1, dan Ajak Party dengan popup persetujuan real-time. Seluruh pemain lain kini tampil dengan kostum Tier 1–5 dan senjata asli."),
+            ("Shared EXP & Identical Drop saat Party", "Berburu Monster, Bos Raid, Mining, Tebang Pohon, hingga Mancing bersama anggota Party otomatis membagikan EXP secara adil serta memberikan drop item yang sama ke seluruh anggota Party."),
+            ("5 Kandang Peternakan Baru & Rantai Baju Zirah", "Tambahan Kandang Domba Putih/Hitam, Kelinci, Sapi, dan Merpati terbang bebas di Wilayahku, panen sekaligus dari atas atap kandang, pindah kandang grid 80×80, ekspansi luas Wilayahku Lv.1–12, serta rantai crafting Kain hingga Baju Zirah Agung Aether."),
+            ("Paket Starter Baru & Optimasi Build APK Sideload", "Karakter baru langsung mendapat 1.000 koin, 20 Potion HP, 20 Roti Hangat, dan Pedang Kayu Latihan terpasang. Build APK kini menggunakan -dontobfuscate untuk membantu mengurangi false-positive Google Play Protect sambil tetap tersegel sertifikat rilis resmi.")
+        ],
+        "featured": True
+    },
+    {
         "slug": "v1-27-0-12-kayu-bioma-resep-misi-baru",
         "version": "v1.27.0",
-        "badge": "v1.27.0 · Terbaru",
+        "badge": "v1.27.0",
         "date": "2026-12-21",
         "date_label": "21 Desember 2026",
         "cat": "dunia",
@@ -25,7 +45,7 @@ ARTICLES = [
             ("30 Misi Harian & Mingguan + Penunjuk Arah Bioma", "Misi diperbarui menjadi 15 Harian & 15 Mingguan termasuk misi Pemburu Kayu Bioma dan Kolektor Kayu Langka dengan panah navigasi langsung ke pohon bioma langka terdekat."),
             ("Tombol Hide/Show Misi Aktif Lebih Tebal & Di Luar Kotak", "Tombol < kini dipindahkan ke luar sebelah kanan kotak Misi Aktif dengan bingkai emas tebal 1.6dp agar mudah dilihat dan ditekan di layar HP.")
         ],
-        "featured": True
+        "featured": False
     },
     {
         "slug": "v1-26-1-domain-resmi-ssl-website",
@@ -426,7 +446,7 @@ for idx, a in enumerate(ARTICLES):
         <a href="/updates" class="active">Apa yang Baru?</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
-        <a href="/download/LembahAgung-v1.26.1.apk" download class="nav-cta">Unduh v1.26.1</a>
+        <a href="/download/LembahAgung-v1.29.6.apk" download class="nav-cta">Unduh v1.29.6</a>
       </nav>
     </div>
   </header>
@@ -460,10 +480,10 @@ for idx, a in enumerate(ARTICLES):
 
         <div class="cta-box">
           <div>
-            <strong>Mainkan Versi Terbaru Lembah Agung (v1.26.1)</strong>
-            <span>Unduh langsung APK resmi Android (32,8 MB) — gratis &amp; aman via HTTPS.</span>
+            <strong>Mainkan Versi Terbaru Lembah Agung (v1.29.6)</strong>
+            <span>Unduh langsung APK resmi Android (33,8 MB) — gratis &amp; aman via HTTPS.</span>
           </div>
-          <a href="/download/LembahAgung-v1.26.1.apk" download class="btn-dl">Unduh APK v1.26.1</a>
+          <a href="/download/LembahAgung-v1.29.6.apk" download class="btn-dl">Unduh APK v1.29.6</a>
         </div>
       </div>
     </article>
@@ -479,7 +499,7 @@ for idx, a in enumerate(ARTICLES):
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Semua Artikel</a>
-        <a href="/download/LembahAgung-v1.26.1.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.29.6.apk" download>Unduh APK</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
       </div>
@@ -516,7 +536,7 @@ for a in ARTICLES:
           </ul>
           <div class="article-footer">
             <a href="/updates/{a['slug']}" class="read-link">Baca Artikel Lengkap &rarr;</a>
-            <a href="/download/LembahAgung-v1.26.1.apk" download class="dl-mini">Unduh v1.26.1</a>
+            <a href="/download/LembahAgung-v1.29.6.apk" download class="dl-mini">Unduh v1.29.6</a>
           </div>
         </div>
       </article>""")
@@ -626,7 +646,7 @@ updates_index_html = f"""<!DOCTYPE html>
         <a href="/updates" class="active">Apa yang Baru?</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
-        <a href="/download/LembahAgung-v1.26.1.apk" download class="nav-cta">Unduh v1.26.1</a>
+        <a href="/download/LembahAgung-v1.29.6.apk" download class="nav-cta">Unduh v1.29.6</a>
       </nav>
     </div>
   </header>
@@ -656,7 +676,7 @@ updates_index_html = f"""<!DOCTYPE html>
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Apa yang Baru?</a>
-        <a href="/download/LembahAgung-v1.26.1.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.29.6.apk" download>Unduh APK</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Kebijakan Privasi</a>
       </div>

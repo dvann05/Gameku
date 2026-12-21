@@ -21,6 +21,10 @@
 #-renamesourcefileattribute SourceFile
 
 # --- Gameku: keep app models for Firestore reflection (toObjects) & enums ---
+# Matikan obfuscation (rename a.b.c) agar mengurangi false-positive Play Protect
+# pada APK sideload, sambil tetap mempertahankan shrinking ukuran APK.
+-dontobfuscate
+
 -keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
 -keep class com.example.** { *; }
 -keepclassmembers class * {
