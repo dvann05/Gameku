@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.GameCatalog
 import com.example.data.PlayerSave
+import com.example.ui.game.rememberGameSpriteAtlas
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.DeepForestBg
 import com.example.ui.theme.ForestBorder
@@ -268,9 +269,11 @@ fun InventoryPanel(
     onCraftRecipe: (String) -> Unit,
     onBuyItem: (String, Int) -> Unit,
     onBuyAnimal: (String) -> Unit,
+    onEquipOrBuyCosmetic: (String) -> Unit = {},
     onClose: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
+    val atlas = rememberGameSpriteAtlas()
     PanelModalFrame(
         title = "Tas, Kerajinan & Toko",
         subtitle = "Pilih barang untuk dibawa/dipakai karakter, jual, buang, atau belanja ∞",
@@ -294,7 +297,7 @@ fun InventoryPanel(
 
                     if (owned.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Tas masih kosong. Beli benih/senjata di Kios Alun-Alun atau panen!", color = MutedSageText)
+                            Text("Tas masih kosong. Beli benih di Kios Alun-Alun, tempa senjata di Kios Senjata, atau panen!", color = MutedSageText)
                         }
                     } else {
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -733,7 +736,6 @@ fun InventoryPanel(
                 else -> {
                     var shopSubTab by remember { mutableIntStateOf(0) }
                     val seedItems = remember { GameCatalog.items.filter { it.category == ItemCategory.SEED && it.buyPrice != null } }
-                    val weaponItems = remember { GameCatalog.items.filter { it.category == ItemCategory.WEAPON && it.buyPrice != null } }
                     val supplyItems = remember {
                         GameCatalog.items.filter {
                             it.buyPrice != null &&
@@ -745,7 +747,7 @@ fun InventoryPanel(
 
                     Column(modifier = Modifier.fillMaxSize()) {
                         PanelTabRow(
-                            tabs = listOf("Benih ∞ (${seedItems.size})", "Senjata ∞ (${weaponItems.size})", "Umum & Ternak"),
+                            tabs = listOf("Benih ∞ (${seedItems.size})", "Efek Teleportasi", "Umum & Ternak"),
                             selectedIndex = shopSubTab,
                             onSelect = { shopSubTab = it }
                         )
@@ -758,11 +760,11 @@ fun InventoryPanel(
                                 isSeedShop = true,
                                 onBuyItem = onBuyItem
                             )
-                            1 -> ShopItemGridContent(
-                                items = weaponItems,
+                            1 -> TeleportEffectShopContent(
                                 save = save,
-                                isSeedShop = false,
-                                onBuyItem = onBuyItem
+                                atlas = atlas,
+                                onEquipOrBuyCosmetic = onEquipOrBuyCosmetic,
+                                modifier = Modifier.weight(1f).fillMaxWidth()
                             )
                             else -> {
                                 LazyColumn(

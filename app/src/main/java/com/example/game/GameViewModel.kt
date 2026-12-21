@@ -2152,7 +2152,9 @@ class GameViewModel(
                         fishing = nextFishing,
                         particles = updatedParticles,
                         screenShakeTimer = max(0f, state.screenShakeTimer - dt),
-                        teleportFxTimer = if (wasDefeatedThisTick && resolveTeleportTier(updatedSave) > 0) 1.35f else max(0f, state.teleportFxTimer - dt),
+                        teleportFxTimer = if (wasDefeatedThisTick && resolveTeleportTier(updatedSave) > 0) 1.35f
+                        else if (state.activePanel == ActivePanel.NONE) max(0f, state.teleportFxTimer - dt)
+                        else state.teleportFxTimer,
                         teleportFxX = if (wasDefeatedThisTick) px else state.teleportFxX,
                         teleportFxY = if (wasDefeatedThisTick) py else state.teleportFxY,
                         teleportFxTier = if (wasDefeatedThisTick) resolveTeleportTier(updatedSave) else state.teleportFxTier,

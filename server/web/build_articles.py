@@ -9,8 +9,8 @@ os.makedirs(UPDATES_DIR, exist_ok=True)
 ARTICLES = [
     {
         "slug": "v1-31-0-bengkel-tempa-senjata-toko-teleport-chat-party-hp",
-        "version": "v1.31.0",
-        "badge": "v1.31.0 · Terbaru",
+        "version": "v1.31.1",
+        "badge": "v1.31.1 · Terbaru",
         "date": "2026-12-22",
         "date_label": "22 Desember 2026",
         "cat": "karakter",
@@ -21,7 +21,7 @@ ARTICLES = [
         "intro": "Pembaruan v1.31.0 menyempurnakan ekonomi senjata, sosial multiplayer, dan detail visual antar pemain di Lembah Agung. Kini progres berburu dan mengumpulkan bahan terasa jauh lebih bermakna dengan Bengkel Tempa Senjata, Toko Efek Teleportasi, serta sinkronisasi aksi dan bar HP Party real-time.",
         "points": [
             ("Bengkel Tempa 29 Senjata (Bahan + Koin Kelipatan 2)", "Seluruh senjata dihapus dari toko beli langsung — Pedang Kayu Latihan tetap gratis untuk pemula, sementara 29 pedang berikutnya ditempa menggunakan bahan item bertingkat + koin mulai 10.000G (Biasa) → 20.000G (Langka) → 40.000G (Epik) → 80.000G (Legendaris) → 160.000G (Mitologi)."),
-            ("Toko Efek Teleportasi (10.000G / 20.000G / 40.000G)", "Tersedia di menu Kostum & Kios Sihir lengkap dengan pratinjau animasi 28-frame di atas karakter: Teleport Dasar (10.000G), Teleport Elit (20.000G), dan Teleport Master Sayap Emas (40.000G)."),
+            ("Toko Efek Teleportasi (10.000G / 20.000G / 40.000G)", "Tersedia di menu Kostum, Kios Sihir, serta langsung di tab Tas → Toko & Ternak (menggantikan tab Senjata yang kini khusus di Kios Senjata), lengkap dengan pratinjau animasi 28-frame di atas karakter: Teleport Dasar (10.000G), Teleport Elit (20.000G), dan Teleport Master Sayap Emas (40.000G)."),
             ("Chat Sosial Anti-Hilang, Chat Pribadi di Sosial & Party HUD Rapi", "Bug chat sosial terpotong setelah 60 pesan sudah diperbaiki dan digabung WebSocket real-time. Tab Chat Pribadi kini hadir langsung di dalam tombol Sosial (klik nama player untuk chat 1-on-1), dan tombol Keluar Party dipindah ke HUD kiri atas agar tidak menutupi tombol Sosial."),
             ("Lokasi Semua Player di Minimap, Bar HP Party & Aksi Asli Antar Player", "Seluruh player online kini terlihat di Minimap & Peta Dunia, teman Party menampilkan bar HP real-time tepat di bawah nama & gelar, serta aksi mancing (joran + pelampung), mining (beliung), menebang pohon (kapak), dan hunting (pedang/jurus) terlihat persis seperti aslinya!")
         ],
@@ -486,7 +486,7 @@ for idx, a in enumerate(ARTICLES):
         <a href="/updates" class="active">Apa yang Baru?</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
-        <a href="/download/LembahAgung-v1.31.0.apk" download class="nav-cta">Unduh v1.31.0</a>
+        <a href="/download/LembahAgung-v1.31.1.apk" download class="nav-cta">Unduh v1.31.1</a>
       </nav>
     </div>
   </header>
@@ -520,10 +520,10 @@ for idx, a in enumerate(ARTICLES):
 
         <div class="cta-box">
           <div>
-            <strong>Mainkan Versi Terbaru Lembah Agung (v1.31.0)</strong>
+            <strong>Mainkan Versi Terbaru Lembah Agung (v1.31.1)</strong>
             <span>Unduh langsung APK resmi Android (33,8 MB) — gratis &amp; aman via HTTPS.</span>
           </div>
-          <a href="/download/LembahAgung-v1.31.0.apk" download class="btn-dl">Unduh APK v1.31.0</a>
+          <a href="/download/LembahAgung-v1.31.1.apk" download class="btn-dl">Unduh APK v1.31.1</a>
         </div>
       </div>
     </article>
@@ -539,7 +539,7 @@ for idx, a in enumerate(ARTICLES):
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Semua Artikel</a>
-        <a href="/download/LembahAgung-v1.31.0.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.31.1.apk" download>Unduh APK</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
       </div>
@@ -576,7 +576,7 @@ for a in ARTICLES:
           </ul>
           <div class="article-footer">
             <a href="/updates/{a['slug']}" class="read-link">Baca Artikel Lengkap &rarr;</a>
-            <a href="/download/LembahAgung-v1.31.0.apk" download class="dl-mini">Unduh v1.31.0</a>
+            <a href="/download/LembahAgung-v1.31.1.apk" download class="dl-mini">Unduh v1.31.1</a>
           </div>
         </div>
       </article>""")
@@ -686,7 +686,7 @@ updates_index_html = f"""<!DOCTYPE html>
         <a href="/updates" class="active">Apa yang Baru?</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
-        <a href="/download/LembahAgung-v1.31.0.apk" download class="nav-cta">Unduh v1.31.0</a>
+        <a href="/download/LembahAgung-v1.31.1.apk" download class="nav-cta">Unduh v1.31.1</a>
       </nav>
     </div>
   </header>
@@ -716,7 +716,7 @@ updates_index_html = f"""<!DOCTYPE html>
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Apa yang Baru?</a>
-        <a href="/download/LembahAgung-v1.31.0.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.31.1.apk" download>Unduh APK</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Kebijakan Privasi</a>
       </div>

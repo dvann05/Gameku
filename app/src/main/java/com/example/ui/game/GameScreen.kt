@@ -890,6 +890,7 @@ fun GameScreen(
                 onCraftRecipe = viewModel::craftRecipe,
                 onBuyItem = viewModel::buyShopItem,
                 onBuyAnimal = viewModel::buyAnimal,
+                onEquipOrBuyCosmetic = viewModel::equipOrBuyCosmetic,
                 onClose = viewModel::closePanel
             )
             ActivePanel.SHOP_WEAPONS -> KioskShopPanel(
