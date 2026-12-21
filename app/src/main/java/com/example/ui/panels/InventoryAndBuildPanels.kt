@@ -741,7 +741,8 @@ fun InventoryPanel(
                             it.buyPrice != null &&
                                 it.category != ItemCategory.SEED &&
                                 it.category != ItemCategory.WEAPON &&
-                                it.category != ItemCategory.ESTATE
+                                it.category != ItemCategory.ESTATE &&
+                                it.category != ItemCategory.FURNITURE
                         }
                     }
 

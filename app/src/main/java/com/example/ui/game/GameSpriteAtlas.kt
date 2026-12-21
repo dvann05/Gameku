@@ -556,6 +556,72 @@ class GameSpriteAtlas(private val resources: Resources) {
     private val directionalMonsterCache = HashMap<MonsterSpecies, DirectionalSpriteSheet>(24)
     private val raidBossCache = HashMap<String, RaidBossSpriteSet>(3)
     private val teleportFxCache = HashMap<Int, List<ImageBitmap>>(3)
+    private var houseInteriorBgCache: ImageBitmap? = null
+    private val furnitureSheetCache = HashMap<Int, List<List<ImageBitmap>>>(4)
+    private var houseNpcCache: HouseNpcSpriteSet? = null
+
+    fun getHouseNpcSprites(): HouseNpcSpriteSet {
+        houseNpcCache?.let { return it }
+        val set = HouseNpcSpriteSet(
+            walk = loadSpriteSheetGrid(R.drawable.spr_house_npc_walk, cols = 6, rows = 4),
+            mop = loadSpriteSheetGrid(R.drawable.spr_house_npc_mop, cols = 6, rows = 4),
+            cook = loadSpriteSheetGrid(R.drawable.spr_house_npc_cook, cols = 6, rows = 4),
+            sit = loadSpriteSheetGrid(R.drawable.spr_house_npc_sit, cols = 6, rows = 4),
+            dance = loadSpriteSheetGrid(R.drawable.spr_house_npc_dance, cols = 6, rows = 4)
+        )
+        houseNpcCache = set
+        return set
+    }
+
+    fun getHouseInteriorBg(): ImageBitmap {
+        houseInteriorBgCache?.let { return it }
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val bmp = BitmapFactory.decodeResource(resources, R.drawable.bg_house_interior, opts).asImageBitmap()
+        houseInteriorBgCache = bmp
+        return bmp
+    }
+
+    fun getFurnitureSprite(itemId: String, rotation: Int): ImageBitmap? {
+        val (sheetIdx, rowIdx) = when (itemId) {
+            "furn_chair" -> 1 to 0
+            "furn_chest" -> 1 to 1
+            "furn_bookshelf" -> 1 to 2
+            "furn_wardrobe" -> 1 to 3
+            "furn_stove" -> 2 to 0
+            "furn_kitchen_table" -> 2 to 1
+            "furn_weapon_rack" -> 2 to 2
+            "furn_clock" -> 2 to 3
+            "furn_bed_single" -> 3 to 0
+            "furn_bed_royal" -> 3 to 1
+            "furn_dining_table" -> 3 to 2
+            "furn_sofa" -> 3 to 3
+            "furn_alchemy" -> 4 to 0
+            "furn_fireplace" -> 4 to 1
+            "furn_rug" -> 4 to 2
+            "furn_nightstand" -> 4 to 3
+            else -> return null
+        }
+        val rows = furnitureSheetCache.getOrPut(sheetIdx) {
+            val resId = when (sheetIdx) {
+                1 -> R.drawable.spr_furn_sheet_1
+                2 -> R.drawable.spr_furn_sheet_2
+                3 -> R.drawable.spr_furn_sheet_3
+                else -> R.drawable.spr_furn_sheet_4
+            }
+            val opts = BitmapFactory.Options().apply { inScaled = false }
+            val raw = BitmapFactory.decodeResource(resources, resId, opts)
+            val cw = (raw.width / 4).coerceAtLeast(1)
+            val ch = (raw.height / 4).coerceAtLeast(1)
+            val grid = List(4) { r ->
+                List(4) { c ->
+                    Bitmap.createBitmap(raw, c * cw, r * ch, cw, ch).asImageBitmap()
+                }
+            }
+            raw.recycle()
+            grid
+        }
+        return rows.getOrNull(rowIdx)?.getOrNull(rotation and 3)
+    }
 
     fun getTeleportFxFrames(tier: Int): List<ImageBitmap> {
         val t = tier.coerceIn(1, 3)
@@ -664,6 +730,14 @@ class GameSpriteAtlas(private val resources: Resources) {
 data class RaidBossSpriteSet(
     val run: DirectionalSpriteSheet,
     val fight: DirectionalSpriteSheet
+)
+
+data class HouseNpcSpriteSet(
+    val walk: DirectionalSpriteSheet,
+    val mop: DirectionalSpriteSheet,
+    val cook: DirectionalSpriteSheet,
+    val sit: DirectionalSpriteSheet,
+    val dance: DirectionalSpriteSheet
 )
 
 enum class TierActionKind {

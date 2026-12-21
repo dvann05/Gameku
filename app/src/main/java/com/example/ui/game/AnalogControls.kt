@@ -183,6 +183,7 @@ fun ActionButtonsCluster(
     onQuickHpPotion: () -> Unit,
     onClearHeldItem: () -> Unit,
     onRemoveFarmPlot: () -> Unit,
+    onRotateFurniture: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isCombatTarget = nearbyTarget is NearbyTarget.Monster || nearbyTarget is NearbyTarget.RaidBoss
@@ -199,9 +200,12 @@ fun ActionButtonsCluster(
         nearbyTarget is NearbyTarget.HousePortal ||
             nearbyTarget is NearbyTarget.EstateGate ||
             nearbyTarget is NearbyTarget.EstateExitGate ||
-            nearbyTarget is NearbyTarget.EstateHouse -> Icons.Filled.Castle
+            nearbyTarget is NearbyTarget.EstateHouse ||
+            nearbyTarget is NearbyTarget.HouseExitDoor -> Icons.Filled.Castle
         nearbyTarget is NearbyTarget.EstateSteward -> Icons.Filled.Storefront
-        nearbyTarget is NearbyTarget.PlaceEstateItem -> Icons.Filled.Agriculture
+        nearbyTarget is NearbyTarget.PlaceEstateItem ||
+            nearbyTarget is NearbyTarget.PlaceHouseFurniture -> Icons.Filled.Agriculture
+        nearbyTarget is NearbyTarget.PlacedHouseFurniture -> Icons.Filled.TouchApp
         nearbyTarget is NearbyTarget.Villager -> Icons.Filled.Forum
         nearbyTarget is NearbyTarget.TradeBoard ||
             nearbyTarget is NearbyTarget.WeaponStall ||
@@ -254,9 +258,42 @@ fun ActionButtonsCluster(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Delete placed Farm Plot button when standing near one in Wilayahku
+            // Rotate Furniture button when holding furniture inside the House!
             AnimatedVisibility(
-                visible = nearbyTarget is NearbyTarget.FarmPlot && !fishing.active,
+                visible = nearbyTarget is NearbyTarget.PlaceHouseFurniture && !fishing.active,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    onClick = onRotateFurniture,
+                    shape = CircleShape,
+                    color = SovereignGold.copy(alpha = 0.96f),
+                    border = BorderStroke(2.2.dp, Color(0xFFFFF8E1)),
+                    modifier = Modifier.size(62.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "↻",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Black,
+                            color = DeepForestBg
+                        )
+                        Text(
+                            text = "Putar",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DeepForestBg
+                        )
+                    }
+                }
+            }
+
+            // Delete/Pickup button when standing near a Farm Plot in Wilayahku OR Placed Furniture in House
+            AnimatedVisibility(
+                visible = (nearbyTarget is NearbyTarget.FarmPlot || nearbyTarget is NearbyTarget.PlacedHouseFurniture) && !fishing.active,
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
@@ -275,12 +312,12 @@ fun ActionButtonsCluster(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Delete,
-                            contentDescription = "Hapus Tanah",
+                            contentDescription = "Angkat",
                             tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
                         Text(
-                            text = "Hapus",
+                            text = if (nearbyTarget is NearbyTarget.PlacedHouseFurniture) "Angkat" else "Hapus",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White

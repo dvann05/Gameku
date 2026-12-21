@@ -221,5 +221,22 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "sword_28" -> R.drawable.ico_sword_28
     "sword_29" -> R.drawable.ico_sword_29
     "sword_30" -> R.drawable.ico_sword_30
+    // 16 House Interior Furniture Icons
+    "furn_chair" -> R.drawable.ico_furn_chair
+    "furn_chest" -> R.drawable.ico_furn_chest
+    "furn_bookshelf" -> R.drawable.ico_furn_bookshelf
+    "furn_wardrobe" -> R.drawable.ico_furn_wardrobe
+    "furn_stove" -> R.drawable.ico_furn_stove
+    "furn_kitchen_table" -> R.drawable.ico_furn_kitchen_table
+    "furn_weapon_rack" -> R.drawable.ico_furn_weapon_rack
+    "furn_clock" -> R.drawable.ico_furn_clock
+    "furn_bed_single" -> R.drawable.ico_furn_bed_single
+    "furn_bed_royal" -> R.drawable.ico_furn_bed_royal
+    "furn_dining_table" -> R.drawable.ico_furn_dining_table
+    "furn_sofa" -> R.drawable.ico_furn_sofa
+    "furn_alchemy" -> R.drawable.ico_furn_alchemy
+    "furn_fireplace" -> R.drawable.ico_furn_fireplace
+    "furn_rug" -> R.drawable.ico_furn_rug
+    "furn_nightstand" -> R.drawable.ico_furn_nightstand
     else -> null
 }

@@ -20,24 +20,24 @@ object WorldBounds {
     const val HOUSE_X = 1020f + OX
     const val HOUSE_Y = 345f + OY
 
-    // Expanded Grand Village Plaza Landmarks & Interactive Kiosks
-    const val RANK_MONUMENT_X = 930f + OX
-    const val RANK_MONUMENT_Y = 825f + OY
+    // Expanded Grand Village Plaza Landmarks & Interactive Kiosks (wide spacing, larger stalls!)
+    const val RANK_MONUMENT_X = 700f + OX
+    const val RANK_MONUMENT_Y = 900f + OY
 
-    const val QUEST_BOARD_X = 960f + OX
-    const val QUEST_BOARD_Y = 610f + OY
+    const val QUEST_BOARD_X = 720f + OX
+    const val QUEST_BOARD_Y = 600f + OY
 
-    const val WEAPON_STALL_X = 1240f + OX
-    const val WEAPON_STALL_Y = 600f + OY
+    const val WEAPON_STALL_X = 1090f + OX
+    const val WEAPON_STALL_Y = 595f + OY
 
-    const val SEED_STALL_X = 1540f + OX
-    const val SEED_STALL_Y = 600f + OY
+    const val SEED_STALL_X = 1470f + OX
+    const val SEED_STALL_Y = 595f + OY
 
-    const val TRADE_BOARD_X = 1240f + OX
-    const val TRADE_BOARD_Y = 1055f + OY
+    const val TRADE_BOARD_X = 1060f + OX
+    const val TRADE_BOARD_Y = 1215f + OY
 
-    const val MAGIC_STALL_X = 1520f + OX
-    const val MAGIC_STALL_Y = 1045f + OY
+    const val MAGIC_STALL_X = 1420f + OX
+    const val MAGIC_STALL_Y = 1215f + OY
 
     // Fishing Pier Tip
     const val PIER_X = 1715f + OX
@@ -248,6 +248,53 @@ object EstateBounds {
     }
     const val PLOT_HALF_SIZE = 40f
     const val FARM_GRID_SIZE = 80f
+}
+
+object HouseInteriorBounds {
+    const val WIDTH = 1600f
+    const val HEIGHT = 900f
+    const val GRID_SIZE = 80f
+    const val FLOOR_LEFT = 80f
+    const val FLOOR_RIGHT = 1520f
+    const val FLOOR_TOP = 248f
+    const val FLOOR_BOTTOM = 840f
+    const val EXIT_DOOR_X = 560f
+    const val EXIT_DOOR_Y = 258f
+    const val SPAWN_X = 560f
+    const val SPAWN_Y = 340f
+
+    fun snapToGrid(rawX: Float, rawY: Float): Pair<Float, Float> {
+        val gx = (kotlin.math.floor(rawX / GRID_SIZE) * GRID_SIZE + GRID_SIZE / 2f)
+            .coerceIn(120f, 1480f)
+        val gy = (kotlin.math.floor(rawY / GRID_SIZE) * GRID_SIZE + GRID_SIZE / 2f)
+            .coerceIn(280f, 800f)
+        return gx to gy
+    }
+
+    fun isNearExitDoor(gx: Float, gy: Float): Boolean =
+        kotlin.math.abs(gx - EXIT_DOOR_X) <= 75f && gy <= 325f
+
+    fun furnitureTargetHeight(itemId: String): Float = when (itemId) {
+        "furn_rug" -> 118f
+        "furn_bed_royal" -> 132f
+        "furn_bed_single" -> 122f
+        "furn_fireplace" -> 134f
+        "furn_clock" -> 134f
+        "furn_bookshelf", "furn_wardrobe" -> 126f
+        "furn_weapon_rack", "furn_alchemy" -> 114f
+        "furn_sofa", "furn_stove" -> 108f
+        "furn_dining_table", "furn_kitchen_table" -> 102f
+        "furn_chest" -> 86f
+        "furn_chair", "furn_nightstand" -> 84f
+        else -> 96f
+    }
+
+    fun rotationLabel(rot: Int): String = when (rot and 3) {
+        0 -> "Depan"
+        1 -> "Belakang"
+        2 -> "Kiri"
+        else -> "Kanan"
+    }
 }
 
 enum class ResourceNodeKind {
@@ -561,7 +608,42 @@ sealed interface NearbyTarget {
 
     data class EstateHouse(val currentLevel: Int, override val worldX: Float = EstateBounds.HOUSE_X, override val worldY: Float = EstateBounds.HOUSE_Y + 60f) : NearbyTarget {
         override val label = "Rumah Lv.$currentLevel"
-        override val actionVerb = "Upgrade"
+        override val actionVerb = "Rumah"
+    }
+
+    data class HouseExitDoor(
+        override val worldX: Float = HouseInteriorBounds.EXIT_DOOR_X,
+        override val worldY: Float = HouseInteriorBounds.EXIT_DOOR_Y
+    ) : NearbyTarget {
+        override val label = "Pintu Keluar ke Wilayahku"
+        override val actionVerb = "Keluar"
+    }
+
+    data class PlaceHouseFurniture(
+        val itemId: String,
+        val itemName: String,
+        val rotation: Int,
+        val canPlace: Boolean,
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = if (canPlace) {
+            "Taruh $itemName (${HouseInteriorBounds.rotationLabel(rotation)})"
+        } else {
+            "Posisi terhalang / pintu!"
+        }
+        override val actionVerb = "Taruh"
+    }
+
+    data class PlacedHouseFurniture(
+        val furnitureId: String,
+        val itemId: String,
+        val itemName: String,
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = itemName
+        override val actionVerb = "Angkat"
     }
 
     data class EstateSteward(val npc: NpcDef = GameCatalog.estateNpc) : NearbyTarget {
@@ -616,8 +698,8 @@ sealed interface NearbyTarget {
     }
 
     data class WeaponStall(override val worldX: Float = WorldBounds.WEAPON_STALL_X, override val worldY: Float = WorldBounds.WEAPON_STALL_Y) : NearbyTarget {
-        override val label = "Kios Senjata ∞"
-        override val actionVerb = "Senjata"
+        override val label = "Bengkel Senjata"
+        override val actionVerb = "Tempa"
     }
 
     data class SeedStall(override val worldX: Float = WorldBounds.SEED_STALL_X, override val worldY: Float = WorldBounds.SEED_STALL_Y) : NearbyTarget {
@@ -679,9 +761,9 @@ object WorldLayout {
             sNode("t12", ResourceNodeKind.PINE_TREE, 145f, 1080f, 8),
             sNode("t13", ResourceNodeKind.OAK_TREE, 180f, 1345f, 12),
             sNode("t14", ResourceNodeKind.PINE_TREE, 465f, 1365f, 8),
-            sNode("t15", ResourceNodeKind.OAK_TREE, 865f, 1310f, 12),
-            sNode("t16", ResourceNodeKind.PINE_TREE, 1185f, 1295f, 8),
-            sNode("t17", ResourceNodeKind.OAK_TREE, 1445f, 1315f, 12),
+            sNode("t15", ResourceNodeKind.OAK_TREE, 865f, 1465f, 12),
+            sNode("t16", ResourceNodeKind.PINE_TREE, 1185f, 1460f, 8),
+            sNode("t17", ResourceNodeKind.OAK_TREE, 1445f, 1475f, 12),
             // 3. Perbukitan Utara & Sekitar Danau Desa
             sNode("t18", ResourceNodeKind.PINE_TREE, 865f, 150f, 8),
             sNode("t19", ResourceNodeKind.OAK_TREE, 1245f, 155f, 12),
@@ -842,8 +924,8 @@ object WorldLayout {
             sNode("m10", ResourceNodeKind.STONE_ROCK, 280f, 430f, 8),
             sNode("m11", ResourceNodeKind.IRON_VEIN, 515f, 385f, 12),
             sNode("m12", ResourceNodeKind.STONE_ROCK, 140f, 1220f, 8),
-            sNode("m13", ResourceNodeKind.IRON_VEIN, 690f, 1340f, 12),
-            sNode("m14", ResourceNodeKind.STONE_ROCK, 1310f, 1245f, 8),
+            sNode("m13", ResourceNodeKind.IRON_VEIN, 690f, 1470f, 12),
+            sNode("m14", ResourceNodeKind.STONE_ROCK, 1320f, 1455f, 8),
             sNode("m15", ResourceNodeKind.IRON_VEIN, 1640f, 1365f, 12),
             // 3. Rimba Goblin & Padang Bunga Selatan
             sNode("fm1", ResourceNodeKind.STONE_ROCK, 2280f, 415f, 8),
@@ -864,7 +946,7 @@ object WorldLayout {
             sNode("cm6", ResourceNodeKind.CRYSTAL_VEIN, 5620f, 1180f, 22),
             sNode("cm7", ResourceNodeKind.CRYSTAL_VEIN, 7020f, 1180f, 22),
             sNode("cm8", ResourceNodeKind.GOLD_VEIN, 5540f, 1780f, 16),
-            sNode("cm9", ResourceNodeKind.CRYSTAL_VEIN, 6160f, 1960f, 22),
+            sNode("cm9", ResourceNodeKind.CRYSTAL_VEIN, 5680f, 1960f, 22),
             sNode("cm10", ResourceNodeKind.CRYSTAL_VEIN, 6860f, 1880f, 22),
             sNode("cm11", ResourceNodeKind.GOLD_VEIN, 7620f, 1720f, 16),
             // 5. Puncak Salju Abadi
@@ -887,7 +969,7 @@ object WorldLayout {
             sNode("om8", ResourceNodeKind.CRYSTAL_VEIN, 9860f, 2880f, 22),
             sNode("om9", ResourceNodeKind.GOLD_VEIN, 10320f, 3440f, 16),
             sNode("om10", ResourceNodeKind.CRYSTAL_VEIN, 8420f, 4180f, 22),
-            sNode("om11", ResourceNodeKind.CRYSTAL_VEIN, 9840f, 4240f, 22),
+            sNode("om11", ResourceNodeKind.CRYSTAL_VEIN, 9840f, 4620f, 22),
             // 7. Reruntuhan Golem, Pantai Zamrud, Rawa Aether & Kawah Naga
             sNode("rm1", ResourceNodeKind.STONE_ROCK, 460f, 3420f, 8),
             sNode("rm2", ResourceNodeKind.IRON_VEIN, 880f, 3680f, 12),
@@ -1080,7 +1162,7 @@ object WorldLayout {
             spawn("mon_crys_wolf_2", MonsterSpecies.SHADOW_WOLF, 7180f, 540f),
             spawn("mon_crys_skel_1", MonsterSpecies.ANCIENT_SKELETON, 5740f, 1520f),
             spawn("mon_crys_skel_2", MonsterSpecies.ANCIENT_SKELETON, 6980f, 1580f),
-            spawn("mon_crys_skel_3", MonsterSpecies.ANCIENT_SKELETON, 6380f, 2060f),
+            spawn("mon_crys_skel_3", MonsterSpecies.ANCIENT_SKELETON, 7020f, 2240f),
             spawn("mon_crys_golem_1", MonsterSpecies.STONE_GOLEM, 5640f, 2040f),
             spawn("mon_crys_golem_2", MonsterSpecies.STONE_GOLEM, 7380f, 1980f),
 
@@ -1127,7 +1209,7 @@ object WorldLayout {
             spawn("mon_obs_skel_1", MonsterSpecies.ANCIENT_SKELETON, 8380f, 3040f),
             spawn("mon_obs_golem_1", MonsterSpecies.STONE_GOLEM, 8680f, 3860f),
             spawn("mon_obs_golem_2", MonsterSpecies.STONE_GOLEM, 9740f, 3160f),
-            spawn("mon_obs_wyv_1", MonsterSpecies.FLAME_WYVERN, 9840f, 3860f),
+            spawn("mon_obs_wyv_1", MonsterSpecies.FLAME_WYVERN, 8920f, 3220f),
             spawn("mon_obs_wyv_2", MonsterSpecies.FLAME_WYVERN, 9160f, 4340f),
 
             // 10. Kawah Naga Agung Outskirts (South-East Volcanic Caldera — Lv.10)
@@ -1209,7 +1291,7 @@ object WorldLayout {
             // Roh Air (Lv.7) — Dataran Kristal, Rawa Aether, Danau Gletser Utara
             spawn("mon_water_cr1", MonsterSpecies.WATER_ELEMENTAL, 5920f, 980f),
             spawn("mon_water_cr2", MonsterSpecies.WATER_ELEMENTAL, 6860f, 1080f),
-            spawn("mon_water_cr3", MonsterSpecies.WATER_ELEMENTAL, 6380f, 1620f),
+            spawn("mon_water_cr3", MonsterSpecies.WATER_ELEMENTAL, 7020f, 1520f),
             spawn("mon_water_ma1", MonsterSpecies.WATER_ELEMENTAL, 5040f, 5780f),
             spawn("mon_water_ma2", MonsterSpecies.WATER_ELEMENTAL, 6120f, 5920f),
             spawnAbs("mon_water_gl1", MonsterSpecies.WATER_ELEMENTAL, 11420f, 1260f),
@@ -1255,11 +1337,11 @@ object WorldLayout {
             spawn("mon_garg_2", MonsterSpecies.STONE_GARGOYLE, 2360f, 4960f),
             spawnAbs("mon_garg_3", MonsterSpecies.STONE_GARGOYLE, 920f, 6920f),
             spawn("mon_garg_4", MonsterSpecies.STONE_GARGOYLE, 8960f, 2940f),
-            spawn("mon_garg_5", MonsterSpecies.STONE_GARGOYLE, 9480f, 3580f),
+            spawn("mon_garg_5", MonsterSpecies.STONE_GARGOYLE, 9480f, 3040f),
 
             // 6. Minotaur Pembinasa (Lv.21) — Ngarai Obsidian & Reruntuhan Barat Dalam
             spawn("mon_mino_1", MonsterSpecies.MINOTAUR_BERSERKER, 8440f, 4340f),
-            spawn("mon_mino_2", MonsterSpecies.MINOTAUR_BERSERKER, 9320f, 4080f),
+            spawn("mon_mino_2", MonsterSpecies.MINOTAUR_BERSERKER, 8780f, 4280f),
             spawn("mon_mino_3", MonsterSpecies.MINOTAUR_BERSERKER, 10180f, 3440f),
             spawnAbs("mon_mino_4", MonsterSpecies.MINOTAUR_BERSERKER, 1840f, 7380f),
 
@@ -1476,16 +1558,16 @@ object WorldLayout {
         // 1. Estate Gate Building (Main World Entrance to Wilayahku)
         if (hitBox(x, y, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y - 12f, 62f, WorldBounds.HOUSE_Y + 52f)) return true
 
-        // 2. Expanded Village Plaza Kiosks & Landmarks
-        if (hitBox(x, y, WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y - 22f, 54f, WorldBounds.WEAPON_STALL_Y + 32f)) return true
-        if (hitBox(x, y, WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y - 22f, 54f, WorldBounds.SEED_STALL_Y + 32f)) return true
-        if (hitBox(x, y, WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y - 22f, 54f, WorldBounds.MAGIC_STALL_Y + 32f)) return true
-        if (hitBox(x, y, WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y - 22f, 54f, WorldBounds.TRADE_BOARD_Y + 32f)) return true
-        if (hitBox(x, y, WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y - 10f, 38f, WorldBounds.QUEST_BOARD_Y + 26f)) return true
-        if (hitBox(x, y, WorldBounds.RANK_MONUMENT_X, WorldBounds.RANK_MONUMENT_Y - 16f, 38f, WorldBounds.RANK_MONUMENT_Y + 28f)) return true
-        if (hitCircle(x, y, 1240f + ox, 822f + oy, 36f)) return true // Village Stone Well
-        if (hitBox(x, y, 975f + ox, 1038f + oy, 54f, 1078f + oy)) return true // Caravan Wagon
-        if (hitBox(x, y, 1375f + ox, 1054f + oy, 34f, 1086f + oy)) return true // Produce Crates
+        // 2. Expanded Village Plaza Kiosks & Landmarks (larger stalls with spacious separation)
+        if (hitBox(x, y, WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y - 26f, 66f, WorldBounds.WEAPON_STALL_Y + 36f)) return true
+        if (hitBox(x, y, WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y - 26f, 66f, WorldBounds.SEED_STALL_Y + 36f)) return true
+        if (hitBox(x, y, WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y - 26f, 66f, WorldBounds.MAGIC_STALL_Y + 36f)) return true
+        if (hitBox(x, y, WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y - 26f, 66f, WorldBounds.TRADE_BOARD_Y + 36f)) return true
+        if (hitBox(x, y, WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y - 14f, 44f, WorldBounds.QUEST_BOARD_Y + 28f)) return true
+        if (hitBox(x, y, WorldBounds.RANK_MONUMENT_X, WorldBounds.RANK_MONUMENT_Y - 18f, 44f, WorldBounds.RANK_MONUMENT_Y + 30f)) return true
+        if (hitCircle(x, y, 1100f + ox, 896f + oy, 40f)) return true // Village Stone Well
+        if (hitBox(x, y, 715f + ox, 1188f + oy, 60f, 1236f + oy)) return true // Caravan Wagon
+        if (hitBox(x, y, 1245f + ox, 1212f + oy, 36f, 1248f + oy)) return true // Produce Crates
 
         // 3. Crystal Quarry Mine Entrance & Crate + All 3 Raid Candi Altars
         if (hitBox(x, y, 1760f + ox, 122f + oy, 64f, 182f + oy)) return true

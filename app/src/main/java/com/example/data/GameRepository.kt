@@ -1098,6 +1098,7 @@ class GameRepository(
         if (local.gold != cloud.gold) return local.gold > cloud.gold
         if (local.farmPlots.size != cloud.farmPlots.size) return local.farmPlots.size > cloud.farmPlots.size
         if (local.animals.size != cloud.animals.size) return local.animals.size > cloud.animals.size
+        if (local.ownedCosmetics.size != cloud.ownedCosmetics.size) return local.ownedCosmetics.size > cloud.ownedCosmetics.size
         return local.inventory.values.sum() > cloud.inventory.values.sum()
     }
 
@@ -1118,6 +1119,54 @@ class GameRepository(
             prefs.edit().putString("save_${save.userId}", json.toString()).also { if (sync) it.commit() else it.apply() }
         } catch (_: Exception) {
             // Ignore local storage errors
+        }
+    }
+
+    fun persistLocalFurniture(userId: String, items: List<PlacedFurniture>) {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
+        try {
+            val arr = JSONArray()
+            for (f in items.take(64)) {
+                arr.put(
+                    JSONObject()
+                        .put("furnitureId", f.furnitureId)
+                        .put("itemId", f.itemId)
+                        .put("x", f.x.toDouble())
+                        .put("y", f.y.toDouble())
+                        .put("rotation", f.rotation.coerceIn(0, 3))
+                )
+            }
+            prefs.edit().putString("furniture_$userId", arr.toString()).apply()
+        } catch (_: Exception) {
+            // Ignore local storage errors
+        }
+    }
+
+    fun loadLocalFurniture(userId: String): List<PlacedFurniture> {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return emptyList()
+        val raw = prefs.getString("furniture_$userId", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = ArrayList<PlacedFurniture>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("furnitureId")
+                val itemId = obj.optString("itemId")
+                if (id.isNotBlank() && itemId.isNotBlank()) {
+                    list.add(
+                        PlacedFurniture(
+                            furnitureId = id,
+                            itemId = itemId,
+                            x = obj.optDouble("x", 560.0).toFloat(),
+                            y = obj.optDouble("y", 440.0).toFloat(),
+                            rotation = obj.optInt("rotation", 0).coerceIn(0, 3)
+                        )
+                    )
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

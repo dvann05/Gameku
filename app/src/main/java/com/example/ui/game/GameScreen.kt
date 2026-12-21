@@ -4,7 +4,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,9 +62,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +79,8 @@ import com.example.data.GameCatalog
 import com.example.data.UiState
 import com.example.game.ActivePanel
 import com.example.game.GameViewModel
+import com.example.game.HouseNpcDialogState
+import com.example.game.HouseNpcExpression
 import com.example.game.NearbyTarget
 import com.example.game.SfxType
 import com.example.game.rememberGameAudioManager
@@ -517,15 +526,17 @@ fun GameScreen(
                                 )
                             }
 
-                            if (state.inEstate) {
+                            if (state.inHouseInterior || state.inEstate) {
                                 Surface(
-                                    onClick = { viewModel.exitEstate() },
+                                    onClick = {
+                                        if (state.inHouseInterior) viewModel.exitHouseInterior() else viewModel.exitEstate()
+                                    },
                                     shape = RoundedCornerShape(10.dp),
                                     color = SovereignGold,
                                     border = BorderStroke(1.dp, DeepForestBg)
                                 ) {
                                     Text(
-                                        text = "← Keluar",
+                                        text = if (state.inHouseInterior) "← Keluar Rumah" else "← Keluar",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = DeepForestBg,
                                         fontWeight = FontWeight.Bold,
@@ -812,6 +823,23 @@ fun GameScreen(
                 }
             }
 
+            // Bottom-Center: Rectangular RPG Dialog Bubble for House NPC (Luna) on Enter / Exit
+            AnimatedVisibility(
+                visible = state.houseNpcDialog != null && state.activePanel == ActivePanel.NONE && !state.fishing.active,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp, start = 148.dp, end = 168.dp)
+            ) {
+                state.houseNpcDialog?.let { dlg ->
+                    HouseNpcDialogBubble(
+                        dialog = dlg,
+                        onDismiss = viewModel::dismissHouseNpcDialog
+                    )
+                }
+            }
+
             // Bottom-Center: Interactive Fishing Minigame Bar (ONLY when fish bites — hidden while waiting!)
             AnimatedVisibility(
                 visible = state.fishing.active && !state.fishing.isWaitingForBite,
@@ -867,7 +895,11 @@ fun GameScreen(
                     onQuickEat = viewModel::quickEatBestFood,
                     onQuickHpPotion = viewModel::quickUseHpPotion,
                     onClearHeldItem = viewModel::clearHeldItem,
-                    onRemoveFarmPlot = viewModel::removeNearbyFarmPlot,
+                    onRemoveFarmPlot = {
+                        if (state.inHouseInterior) viewModel.removeNearbyHouseFurniture()
+                        else viewModel.removeNearbyFarmPlot()
+                    },
+                    onRotateFurniture = viewModel::rotateHeldFurniture,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 6.dp, bottom = 4.dp)
@@ -925,6 +957,77 @@ fun GameScreen(
                 onBuyAnimal = viewModel::buyAnimal,
                 onClose = viewModel::closePanel
             )
+            ActivePanel.HOUSE_ACTION -> {
+                val houseTier = GameCatalog.houseTiers.firstOrNull { it.level == state.save.houseLevel.toInt() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x99120B05)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = ForestPanelSurface,
+                        border = BorderStroke(2.dp, SovereignGold),
+                        shadowElevation = 12.dp,
+                        modifier = Modifier.width(320.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Rumah Lv.${state.save.houseLevel}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = SovereignGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = houseTier?.name ?: "Rumah Pribadi",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ParchmentText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            androidx.compose.material3.Button(
+                                onClick = { viewModel.enterHouseInterior() },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = MeadowEmerald,
+                                    contentColor = DeepForestBg
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                            ) {
+                                Icon(Icons.Filled.Castle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Masuk ke Dalam Rumah", fontWeight = FontWeight.Bold)
+                            }
+                            androidx.compose.material3.Button(
+                                onClick = { viewModel.openPanel(ActivePanel.BUILD) },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = SovereignGold,
+                                    contentColor = DeepForestBg
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                            ) {
+                                Text("Upgrade Rumah & Bangunan", fontWeight = FontWeight.Bold)
+                            }
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = viewModel::closePanel,
+                                border = BorderStroke(1.dp, ForestBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp)
+                            ) {
+                                Text("Tutup", color = ParchmentText)
+                            }
+                        }
+                    }
+                }
+            }
             ActivePanel.BUILD -> BuildPanel(
                 save = state.save,
                 onUpgradeHouse = viewModel::upgradeHouse,
@@ -1501,6 +1604,117 @@ private fun HudMenuButton(
                         .size(8.dp)
                         .background(CrimsonAlert, CircleShape)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HouseNpcDialogBubble(
+    dialog: HouseNpcDialogState,
+    onDismiss: () -> Unit
+) {
+    val portraitRes = when (dialog.expression) {
+        HouseNpcExpression.SMILE -> R.drawable.portrait_luna_smile
+        HouseNpcExpression.HAPPY -> R.drawable.portrait_luna_happy
+        HouseNpcExpression.SHY -> R.drawable.portrait_luna_shy
+        HouseNpcExpression.SURPRISED -> R.drawable.portrait_luna_surprised
+        HouseNpcExpression.SAD -> R.drawable.portrait_luna_sad
+        HouseNpcExpression.POUT -> R.drawable.portrait_luna_pout
+    }
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.6.dp, SovereignGold.copy(alpha = 0.92f)),
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .widthIn(min = 280.dp, max = 460.dp)
+            .clickable(onClick = onDismiss)
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xF2151222),
+                            Color(0xF21F1A30),
+                            Color(0xEE181426)
+                        )
+                    )
+                )
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.BottomCenter,
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF3E355E).copy(alpha = 0.85f),
+                                    Color(0xFF191529).copy(alpha = 0.95f)
+                                )
+                            )
+                        )
+                ) {
+                    Image(
+                        painter = painterResource(id = portraitRes),
+                        contentDescription = dialog.speaker,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = dialog.speaker,
+                                color = SovereignGold,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "• ${dialog.subtitle}",
+                                color = Color(0xFFCBBEE6),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = "✕",
+                            color = MutedSageText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = dialog.text,
+                        color = ParchmentText,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

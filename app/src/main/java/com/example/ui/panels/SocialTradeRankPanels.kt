@@ -55,6 +55,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -414,7 +415,7 @@ fun SocialPanel(
 
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = if (isMine) Arrangement.Start else Arrangement.End
+                                                horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(9.dp),
@@ -673,8 +674,11 @@ fun SocialPanel(
                         }
                     }
                 } else {
-                    // Thread pesan pribadi bersama player yang diklik
+                    // Thread pesan pribadi bersama player yang diklik (ala WhatsApp: kita kanan, lawan kiri)
                     val dmList = privateChats[partner.first].orEmpty().asReversed()
+                    LaunchedEffect(partner.first, dmList.size) {
+                        onMarkDmRead(partner.first)
+                    }
                     Column(modifier = Modifier.fillMaxSize()) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -723,7 +727,7 @@ fun SocialPanel(
                                         val isMine = m.fromUid == currentUserId
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = if (isMine) Arrangement.Start else Arrangement.End
+                                            horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),

@@ -93,6 +93,14 @@ data class LivestockState(
     }
 }
 
+data class PlacedFurniture(
+    val furnitureId: String = "",
+    val itemId: String = "furn_chair",
+    val x: Float = 560f,
+    val y: Float = 440f,
+    val rotation: Int = 0 // 0=Depan, 1=Belakang, 2=Kiri, 3=Kanan
+)
+
 data class PlacedStructure(
     val structureId: String = "",
     val x: Float = 0f,

@@ -77,7 +77,8 @@ enum class ActivePanel {
     SHOP_SEEDS,
     SHOP_MAGIC,
     ESTATE_GATE,
-    ESTATE_SHOP
+    ESTATE_SHOP,
+    HOUSE_ACTION
 }
 
 data class ActiveBuffState(
@@ -100,11 +101,55 @@ data class CookingJob(
     val totalSec: Int
 )
 
+enum class HouseNpcActivity(val label: String) {
+    MOPPING("Mengepel Lantai"),
+    COOKING("Memasak"),
+    SITTING("Duduk Santai"),
+    DANCING("Menari")
+}
+
+enum class HouseNpcExpression {
+    SMILE,
+    HAPPY,
+    SHY,
+    SURPRISED,
+    SAD,
+    POUT
+}
+
+data class HouseNpcDialogState(
+    val speaker: String = "Luna",
+    val subtitle: String = "Penjaga Rumah",
+    val text: String = "",
+    val expression: HouseNpcExpression = HouseNpcExpression.SMILE,
+    val remainingSec: Float = 0f
+)
+
+data class HouseNpcState(
+    val name: String = "Luna",
+    val x: Float = 860f,
+    val y: Float = 520f,
+    val targetX: Float = 860f,
+    val targetY: Float = 520f,
+    val facing: AnimalFacing = AnimalFacing.DOWN,
+    val activity: HouseNpcActivity = HouseNpcActivity.MOPPING,
+    val isMoving: Boolean = false,
+    val animTime: Float = 0f,
+    val activityTimerSec: Float = 72f,
+    val subActionTimerSec: Float = 12f,
+    val targetFurnitureId: String? = null
+)
+
 data class GameWorldUiState(
     val loading: Boolean = true,
     val loadError: String? = null,
     val save: PlayerSave = PlayerSave(),
     val inEstate: Boolean = false,
+    val inHouseInterior: Boolean = false,
+    val houseFurniture: List<com.example.data.PlacedFurniture> = emptyList(),
+    val houseNpc: HouseNpcState = HouseNpcState(),
+    val houseNpcDialog: HouseNpcDialogState? = null,
+    val heldFurnitureRotation: Int = 0,
     val playerX: Float = 4220f,
     val playerY: Float = 2960f,
     val facingX: Float = 0f,
@@ -668,6 +713,7 @@ class GameViewModel(
             result.fold(
                 onSuccess = { loadedRaw ->
                     val loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
+                    val loadedFurn = repository.loadLocalFurniture(currentUserId)
                     val animalPos = buildAnimalWorldPositions(loaded.animals, loaded.pasturePens)
                     val maxHp = computeMaxHp(loaded)
                     val maxMp = computeMaxMp(loaded)
@@ -675,6 +721,7 @@ class GameViewModel(
                         it.copy(
                             loading = false,
                             save = loaded,
+                            houseFurniture = loadedFurn,
                             equippedWeaponId = resolveEquippedWeapon(it.equippedWeaponId, loaded),
                             playerHp = maxHp,
                             maxPlayerHp = maxHp,
@@ -947,6 +994,7 @@ class GameViewModel(
             val activeRaid = currentActiveRaid()
             state.copy(
                 inEstate = false,
+                inHouseInterior = false,
                 playerX = targetX,
                 playerY = targetY,
                 waypoint = null,
@@ -1051,6 +1099,7 @@ class GameViewModel(
             val nextHeld = if (GameCatalog.isPlaceableEstateItem(cur.heldItemId)) null else cur.heldItemId
             cur.copy(
                 inEstate = false,
+                inHouseInterior = false,
                 playerX = outX,
                 playerY = outY,
                 facingX = 0f,
@@ -1068,6 +1117,438 @@ class GameViewModel(
             )
         }
         showBanner("Kembali ke Lembah Agung.")
+    }
+
+    // --- HOUSE INTERIOR & GRID-SNAPPED FURNITURE PLACEMENT ---
+
+    private var houseFarewellShownThisVisit: Boolean = false
+    private var lastHouseFarewellMs: Long = 0L
+
+    fun dismissHouseNpcDialog() {
+        _uiState.update { it.copy(houseNpcDialog = null) }
+    }
+
+    private fun buildWelcomeHouseDialog(
+        playerName: String,
+        furniture: List<com.example.data.PlacedFurniture>
+    ): HouseNpcDialogState {
+        val name = playerName.ifBlank { "Tuan" }
+        val hasStove = furniture.any { it.itemId == "furn_stove" }
+        val hasSeat = furniture.any { it.itemId == "furn_chair" || it.itemId == "furn_sofa" }
+        val pool = mutableListOf(
+            HouseNpcExpression.HAPPY to "Selamat datang pulang, $name! Rumah sudah kubersihkan, silakan beristirahat sejenak.",
+            HouseNpcExpression.SMILE to "Akhirnya $name pulang juga! Bagaimana petualanganmu di Lembah Agung hari ini?",
+            HouseNpcExpression.SHY to "Eh, $name sudah kembali... Syukurlah kamu pulang dengan selamat. Ayo masuk!",
+            HouseNpcExpression.SURPRISED to "Oh, $name! Aku baru saja merapikan ruangan. Selamat datang di rumah!"
+        )
+        if (hasStove) {
+            pool.add(
+                HouseNpcExpression.HAPPY to "Selamat datang, $name! Kompor tungkunya sudah siap, sebentar lagi aku buatkan masakan hangat ya!"
+            )
+        }
+        if (hasSeat) {
+            pool.add(
+                HouseNpcExpression.SMILE to "Selamat pulang, $name! Duduk santai dulu di kursi atau sofa biar lelahmu hilang."
+            )
+        }
+        val (expr, msg) = pool[Random.nextInt(pool.size)]
+        return HouseNpcDialogState(
+            speaker = "Luna",
+            subtitle = "Penjaga Rumah",
+            text = msg,
+            expression = expr,
+            remainingSec = 6.8f
+        )
+    }
+
+    private fun buildFarewellHouseDialog(playerName: String, durationSec: Float = 5.5f): HouseNpcDialogState {
+        val name = playerName.ifBlank { "Tuan" }
+        val pool = listOf(
+            HouseNpcExpression.SAD to "$name sudah mau keluar lagi ya...? Hati-hati di jalan, jangan lupa cepat pulang!",
+            HouseNpcExpression.POUT to "Hmph, baru sebentar di rumah sudah mau pergi bertualang lagi... Jaga dirimu baik-baik ya, $name!",
+            HouseNpcExpression.SHY to "Semoga petualangan hari ini lancar, $name! Rumah akan selalu kujaga tetap bersih dan hangat.",
+            HouseNpcExpression.SMILE to "Jangan lupa periksa ramuan dan senjatamu sebelum pergi, $name. Aku tunggu kepulanganmu!"
+        )
+        val (expr, msg) = pool[Random.nextInt(pool.size)]
+        return HouseNpcDialogState(
+            speaker = "Luna",
+            subtitle = "Penjaga Rumah",
+            text = msg,
+            expression = expr,
+            remainingSec = durationSec
+        )
+    }
+
+    fun enterHouseInterior() {
+        val state = _uiState.value
+        if (!state.save.estateUnlocked) {
+            openPanel(ActivePanel.ESTATE_GATE)
+            return
+        }
+        emitSfx(SfxType.UI_CLICK, volume = 0.72f)
+        houseFarewellShownThisVisit = false
+        _uiState.update { cur ->
+            val nextHeld = if (GameCatalog.isPlaceableEstateItem(cur.heldItemId)) null else cur.heldItemId
+            val freshNpc = pickNextHouseNpcActivity(
+                npc = cur.houseNpc,
+                furniture = cur.houseFurniture,
+                allowSame = true
+            )
+            val welcomeDlg = buildWelcomeHouseDialog(cur.save.displayName, cur.houseFurniture)
+            cur.copy(
+                inEstate = true,
+                inHouseInterior = true,
+                houseNpc = freshNpc,
+                houseNpcDialog = welcomeDlg,
+                playerX = HouseInteriorBounds.SPAWN_X,
+                playerY = HouseInteriorBounds.SPAWN_Y,
+                facingX = 0f,
+                facingY = 1f,
+                heldItemId = nextHeld,
+                activePanel = ActivePanel.NONE,
+                currentZone = "Dalam Rumah (Lv.${cur.save.houseLevel})",
+                inCombatZone = false,
+                popups = cur.popups + createPopup("Selamat Datang di Rumah!", HouseInteriorBounds.SPAWN_X, HouseInteriorBounds.SPAWN_Y - 46f, 0xFFF2C14E)
+            )
+        }
+        showBanner("Memasuki Dalam Rumah! Pilih furnitur di Tas, putar dengan ↻, lalu tekan A untuk menaruh di grid.")
+    }
+
+    fun exitHouseInterior() {
+        emitSfx(SfxType.UI_CLICK, volume = 0.70f)
+        val outX = EstateBounds.HOUSE_X
+        val outY = EstateBounds.HOUSE_Y + 115f
+        lastHouseFarewellMs = System.currentTimeMillis()
+        _uiState.update { cur ->
+            val nextHeld = if (GameCatalog.isFurnitureItem(cur.heldItemId)) null else cur.heldItemId
+            val farewellDlg = cur.houseNpcDialog?.takeIf { it.remainingSec > 1.8f }
+                ?: buildFarewellHouseDialog(cur.save.displayName, durationSec = 4.6f)
+            cur.copy(
+                inEstate = true,
+                inHouseInterior = false,
+                houseNpcDialog = farewellDlg,
+                playerX = outX,
+                playerY = outY,
+                facingX = 0f,
+                facingY = 1f,
+                heldItemId = nextHeld,
+                activePanel = ActivePanel.NONE,
+                currentZone = "Wilayahku (Rumah Lv.${cur.save.houseLevel})",
+                inCombatZone = false,
+                popups = cur.popups + createPopup("Keluar ke Wilayahku", outX, outY - 46f, 0xFF3CCB7F)
+            )
+        }
+        showBanner("Keluar ke halaman Wilayahku.")
+    }
+
+    fun rotateHeldFurniture() {
+        _uiState.update { cur ->
+            val nextRot = (cur.heldFurnitureRotation + 1) and 3
+            cur.copy(heldFurnitureRotation = nextRot)
+        }
+        emitSfx(SfxType.UI_CLICK, volume = 0.55f)
+    }
+
+    private fun placeHeldFurniture(itemId: String, gx: Float, gy: Float, rotation: Int, canPlace: Boolean) {
+        val state = _uiState.value
+        if (!state.inHouseInterior) {
+            showBanner("Masuk ke dalam Rumah terlebih dahulu untuk menaruh furnitur!")
+            return
+        }
+        if (!canPlace) {
+            showBanner("Kotak grid sudah terisi atau terlalu dekat pintu! Geser sedikit.")
+            return
+        }
+        if (state.save.countOf(itemId) <= 0L) {
+            _uiState.update { it.copy(heldItemId = null) }
+            return
+        }
+        if (state.houseFurniture.size >= 64) {
+            showBanner("Batas maksimal furnitur di dalam rumah tercapai (64/64)!")
+            return
+        }
+        val itemDef = GameCatalog.itemById[itemId] ?: return
+        val newFurn = com.example.data.PlacedFurniture(
+            furnitureId = "f_${System.currentTimeMillis()}_${Random.nextInt(100, 999)}",
+            itemId = itemId,
+            x = gx,
+            y = gy,
+            rotation = rotation and 3
+        )
+        val updatedSave = state.save.removeItem(itemId, 1).withRecomputedPower()
+        val updatedFurn = state.houseFurniture + newFurn
+        val remaining = updatedSave.countOf(itemId)
+        repository.persistLocalFurniture(currentUserId, updatedFurn)
+        emitSfx(SfxType.BUILD, volume = 0.78f)
+        val furnReactionDlg = when (itemId) {
+            "furn_stove" -> HouseNpcDialogState(
+                speaker = "Luna",
+                subtitle = "Penjaga Rumah",
+                text = "Wah, Kompor Tungku baru! Sekarang aku bisa memasak makanan hangat di rumah ini, ${state.save.displayName.ifBlank { "Tuan" }}!",
+                expression = HouseNpcExpression.HAPPY,
+                remainingSec = 5.4f
+            )
+            "furn_chair", "furn_sofa" -> HouseNpcDialogState(
+                speaker = "Luna",
+                subtitle = "Penjaga Rumah",
+                text = "Yeay, ada tempat duduk baru yang nyaman! Rumah kita jadi makin hangat, terima kasih ${state.save.displayName.ifBlank { "Tuan" }}!",
+                expression = HouseNpcExpression.HAPPY,
+                remainingSec = 5.4f
+            )
+            else -> null
+        }
+        _uiState.update {
+            it.copy(
+                save = updatedSave,
+                houseFurniture = updatedFurn,
+                houseNpcDialog = furnReactionDlg ?: it.houseNpcDialog,
+                heldItemId = if (remaining > 0L) itemId else null,
+                popups = it.popups + createPopup("Taruh ${itemDef.name}!", gx, gy - 42f, 0xFF3CCB7F)
+            )
+        }
+        showBanner("${itemDef.name} berhasil ditaruh rapi di grid! (Sisa di Tas: $remaining)")
+        saveImmediately()
+    }
+
+    fun pickupHouseFurniture(furnitureId: String) {
+        val state = _uiState.value
+        if (!state.inHouseInterior) return
+        val target = state.houseFurniture.firstOrNull { it.furnitureId == furnitureId } ?: return
+        val itemDef = GameCatalog.itemById[target.itemId]
+        val updatedFurn = state.houseFurniture.filterNot { it.furnitureId == furnitureId }
+        val updatedSave = state.save.addItem(target.itemId, 1).withRecomputedPower()
+        repository.persistLocalFurniture(currentUserId, updatedFurn)
+        emitSfx(SfxType.HARVEST, volume = 0.72f)
+        _uiState.update {
+            it.copy(
+                save = updatedSave,
+                houseFurniture = updatedFurn,
+                popups = it.popups + createPopup("+1 ${itemDef?.name ?: "Furnitur"}", target.x, target.y - 42f, 0xFFF2C14E)
+            )
+        }
+        showBanner("${itemDef?.name ?: "Furnitur"} diangkat kembali ke Tas (+1)!")
+        saveImmediately()
+    }
+
+    fun removeNearbyHouseFurniture() {
+        val target = _uiState.value.nearbyTarget as? NearbyTarget.PlacedHouseFurniture ?: return
+        pickupHouseFurniture(target.furnitureId)
+    }
+
+    private fun pickRandomHouseFloorSpot(
+        furniture: List<com.example.data.PlacedFurniture>,
+        fromX: Float,
+        fromY: Float,
+        minDist: Float = 150f
+    ): Pair<Float, Float> {
+        var bestX = 860f
+        var bestY = 540f
+        var bestScore = -1f
+        for (attempt in 0 until 28) {
+            val rx = 180f + Random.nextFloat() * 1240f
+            val ry = 325f + Random.nextFloat() * 465f
+            if (HouseInteriorBounds.isNearExitDoor(rx, ry)) continue
+            var blocked = false
+            for (f in furniture) {
+                if (f.itemId == "furn_rug") continue
+                if (abs(rx - f.x) < 58f && abs(ry - f.y) < 52f) {
+                    blocked = true
+                    break
+                }
+            }
+            if (blocked) continue
+            val d = hypot(rx - fromX, ry - fromY)
+            if (d >= minDist) return rx to ry
+            if (d > bestScore) {
+                bestScore = d
+                bestX = rx
+                bestY = ry
+            }
+        }
+        return bestX to bestY
+    }
+
+    private fun pickNextHouseNpcActivity(
+        npc: HouseNpcState,
+        furniture: List<com.example.data.PlacedFurniture>,
+        allowSame: Boolean = false
+    ): HouseNpcState {
+        val stoves = furniture.filter { it.itemId == "furn_stove" }
+        val seats = furniture.filter { it.itemId == "furn_chair" || it.itemId == "furn_sofa" }
+        val eligible = ArrayList<HouseNpcActivity>(4).apply {
+            add(HouseNpcActivity.MOPPING)
+            add(HouseNpcActivity.DANCING)
+            if (stoves.isNotEmpty()) add(HouseNpcActivity.COOKING)
+            if (seats.isNotEmpty()) add(HouseNpcActivity.SITTING)
+        }
+        val pool = if (!allowSame && eligible.size > 1) {
+            eligible.filterNot { it == npc.activity }
+        } else {
+            eligible
+        }
+        val nextAct = pool[Random.nextInt(pool.size)]
+        // Minimum 60 seconds (1 minute) up to 95 seconds before switching to next random activity
+        val durationSec = 60f + Random.nextFloat() * 35f
+
+        return when (nextAct) {
+            HouseNpcActivity.COOKING -> {
+                val stove = stoves[Random.nextInt(stoves.size)]
+                val tx = stove.x.coerceIn(140f, 1460f)
+                val ty = (stove.y + 44f).coerceIn(310f, 805f)
+                npc.copy(
+                    activity = HouseNpcActivity.COOKING,
+                    targetX = tx,
+                    targetY = ty,
+                    targetFurnitureId = stove.furnitureId,
+                    activityTimerSec = durationSec,
+                    subActionTimerSec = 14f,
+                    isMoving = hypot(tx - npc.x, ty - npc.y) > 4f
+                )
+            }
+            HouseNpcActivity.SITTING -> {
+                val seat = seats[Random.nextInt(seats.size)]
+                val tx = seat.x
+                val ty = seat.y + 4f
+                npc.copy(
+                    activity = HouseNpcActivity.SITTING,
+                    targetX = tx,
+                    targetY = ty,
+                    targetFurnitureId = seat.furnitureId,
+                    activityTimerSec = durationSec,
+                    subActionTimerSec = 16f,
+                    isMoving = hypot(tx - npc.x, ty - npc.y) > 4f
+                )
+            }
+            HouseNpcActivity.MOPPING -> {
+                val (tx, ty) = pickRandomHouseFloorSpot(furniture, npc.x, npc.y, minDist = 170f)
+                npc.copy(
+                    activity = HouseNpcActivity.MOPPING,
+                    targetX = tx,
+                    targetY = ty,
+                    targetFurnitureId = null,
+                    activityTimerSec = durationSec,
+                    subActionTimerSec = 10f + Random.nextFloat() * 7f,
+                    isMoving = hypot(tx - npc.x, ty - npc.y) > 4f
+                )
+            }
+            HouseNpcActivity.DANCING -> {
+                val (tx, ty) = pickRandomHouseFloorSpot(furniture, npc.x, npc.y, minDist = 130f)
+                npc.copy(
+                    activity = HouseNpcActivity.DANCING,
+                    targetX = tx,
+                    targetY = ty,
+                    targetFurnitureId = null,
+                    activityTimerSec = durationSec,
+                    subActionTimerSec = 7f + Random.nextFloat() * 6f,
+                    isMoving = hypot(tx - npc.x, ty - npc.y) > 4f
+                )
+            }
+        }
+    }
+
+    private fun tickHouseNpc(
+        npc: HouseNpcState,
+        dt: Float,
+        furniture: List<com.example.data.PlacedFurniture>
+    ): HouseNpcState {
+        var cur = npc.copy(
+            animTime = npc.animTime + dt,
+            activityTimerSec = npc.activityTimerSec - dt
+        )
+
+        // If target stove or chair/sofa was picked up by the player, gracefully switch to another random activity
+        val targetFurn = cur.targetFurnitureId?.let { tid -> furniture.firstOrNull { it.furnitureId == tid } }
+        if ((cur.activity == HouseNpcActivity.COOKING || cur.activity == HouseNpcActivity.SITTING) && targetFurn == null) {
+            return pickNextHouseNpcActivity(cur, furniture, allowSame = false)
+        }
+
+        // Switch to a new random eligible activity once the >= 60s timer completes
+        if (cur.activityTimerSec <= 0f) {
+            return pickNextHouseNpcActivity(cur, furniture, allowSame = false)
+        }
+
+        val dx = cur.targetX - cur.x
+        val dy = cur.targetY - cur.y
+        val dist = hypot(dx, dy)
+        if (dist > 4f) {
+            val speed = 108f
+            val step = min(dist, speed * dt)
+            val nx = (cur.x + (dx / dist) * step).coerceIn(130f, 1470f)
+            val ny = (cur.y + (dy / dist) * step).coerceIn(290f, 815f)
+            val face = if (abs(dx) > abs(dy)) {
+                if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+            } else {
+                if (dy >= 0f) AnimalFacing.DOWN else AnimalFacing.UP
+            }
+            return cur.copy(
+                x = nx,
+                y = ny,
+                facing = face,
+                isMoving = true
+            )
+        }
+
+        // Arrived at activity destination — perform grounded activity!
+        cur = cur.copy(x = cur.targetX, y = cur.targetY, isMoving = false)
+        return when (cur.activity) {
+            HouseNpcActivity.COOKING -> cur.copy(facing = AnimalFacing.UP)
+            HouseNpcActivity.SITTING -> {
+                val seatFace = when ((targetFurn?.rotation ?: 0) and 3) {
+                    1 -> AnimalFacing.UP
+                    2 -> AnimalFacing.LEFT
+                    3 -> AnimalFacing.RIGHT
+                    else -> AnimalFacing.DOWN
+                }
+                cur.copy(facing = seatFace)
+            }
+            HouseNpcActivity.MOPPING -> {
+                val nextSub = cur.subActionTimerSec - dt
+                if (nextSub <= 0f) {
+                    // Move to a different floor area so she mops around the room, never stuck in one spot!
+                    val (tx, ty) = pickRandomHouseFloorSpot(furniture, cur.x, cur.y, minDist = 180f)
+                    cur.copy(
+                        targetX = tx,
+                        targetY = ty,
+                        subActionTimerSec = 10f + Random.nextFloat() * 7f,
+                        isMoving = true
+                    )
+                } else {
+                    cur.copy(subActionTimerSec = nextSub)
+                }
+            }
+            HouseNpcActivity.DANCING -> {
+                val nextSub = cur.subActionTimerSec - dt
+                if (nextSub <= 0f) {
+                    if (Random.nextFloat() < 0.35f) {
+                        val (tx, ty) = pickRandomHouseFloorSpot(furniture, cur.x, cur.y, minDist = 120f)
+                        cur.copy(
+                            targetX = tx,
+                            targetY = ty,
+                            subActionTimerSec = 7f + Random.nextFloat() * 6f,
+                            isMoving = true
+                        )
+                    } else {
+                        val dirs = AnimalFacing.values()
+                        cur.copy(
+                            facing = dirs[Random.nextInt(dirs.size)],
+                            subActionTimerSec = 6f + Random.nextFloat() * 5f
+                        )
+                    }
+                } else {
+                    cur.copy(subActionTimerSec = nextSub)
+                }
+            }
+        }
+    }
+
+    private fun isBlockedInHouse(x: Float, y: Float, furniture: List<com.example.data.PlacedFurniture>): Boolean {
+        for (f in furniture) {
+            if (f.itemId == "furn_rug") continue
+            val dx = kotlin.math.abs(x - f.x)
+            val dy = kotlin.math.abs(y - f.y)
+            if (dx < 34f && dy < 26f) return true
+        }
+        return false
     }
 
     private fun placeHeldEstateItem(itemId: String, targetX: Float, targetY: Float, canPlace: Boolean) {
@@ -1297,7 +1778,20 @@ class GameViewModel(
                         val baseSpeed = if (isActuallySprinting) 325f else 220f
                         val agiSpeedBonus = (state.save.statAgi * 0.003f).coerceAtMost(0.22f)
                         val speed = baseSpeed * (1f + nextBuff.speedBonusPercent / 100f + agiSpeedBonus)
-                        if (state.inEstate) {
+                        if (state.inHouseInterior) {
+                            val nextX = (px + ax * speed * dt).coerceIn(HouseInteriorBounds.FLOOR_LEFT, HouseInteriorBounds.FLOOR_RIGHT)
+                            val nextY = (py + ay * speed * dt).coerceIn(HouseInteriorBounds.FLOOR_TOP, HouseInteriorBounds.FLOOR_BOTTOM)
+                            val furn = state.houseFurniture
+                            val currentlyStuck = isBlockedInHouse(px, py, furn)
+                            if (currentlyStuck || !isBlockedInHouse(nextX, nextY, furn)) {
+                                px = nextX
+                                py = nextY
+                            } else if (!isBlockedInHouse(nextX, py, furn)) {
+                                px = nextX
+                            } else if (!isBlockedInHouse(px, nextY, furn)) {
+                                py = nextY
+                            }
+                        } else if (state.inEstate) {
                             val houseLv = state.save.houseLevel.toInt()
                             val estW = EstateBounds.widthForHouseLevel(houseLv)
                             val estH = EstateBounds.heightForHouseLevel(houseLv)
@@ -1349,7 +1843,9 @@ class GameViewModel(
                     var hitFlash = max(0f, state.playerHitFlash - dt)
                     val newPopups = mutableListOf<FloatingPopup>()
 
-                    val nearHome = if (state.inEstate) {
+                    val nearHome = if (state.inHouseInterior) {
+                        true
+                    } else if (state.inEstate) {
                         WorldLayout.distance(px, py, EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y + 60f) < 280f
                     } else {
                         WorldLayout.distance(px, py, WorldBounds.HOUSE_X, WorldBounds.HOUSE_Y + 60f) < 240f
@@ -2066,7 +2562,11 @@ class GameViewModel(
                     }
 
                     // Companion VPS real-time multiplayer room & position sync (~12 Hz throttled)
-                    val mpRoom = if (state.inEstate) "estate:$currentUserId" else "valley"
+                    val mpRoom = when {
+                        state.inHouseInterior -> "house:$currentUserId"
+                        state.inEstate -> "estate:$currentUserId"
+                        else -> "valley"
+                    }
                     val mpFacing = when {
                         kotlin.math.abs(fx) > kotlin.math.abs(fy) -> if (fx >= 0f) "right" else "left"
                         fy < 0f -> "up"
@@ -2102,20 +2602,51 @@ class GameViewModel(
                         maxHp = maxHp
                     )
 
-                    val target = if (state.inEstate) {
-                        findNearestTargetInEstate(px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals)
-                    } else {
-                        findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, activeRaid, nextBossX, nextBossY)
+                    val target = when {
+                        state.inHouseInterior -> findNearestTargetInHouseInterior(
+                            px, py, fx, fy, state.heldItemId, state.heldFurnitureRotation, updatedSave, state.houseFurniture
+                        )
+                        state.inEstate -> findNearestTargetInEstate(
+                            px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals
+                        )
+                        else -> findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, activeRaid, nextBossX, nextBossY)
                     }
 
-                    val zoneLabel = if (state.inEstate) {
-                        "Wilayahku (Rumah Lv.${updatedSave.houseLevel})"
+                    val zoneLabel = when {
+                        state.inHouseInterior -> "Dalam Rumah (Lv.${updatedSave.houseLevel})"
+                        state.inEstate -> "Wilayahku (Rumah Lv.${updatedSave.houseLevel})"
+                        else -> WorldLayout.zoneNameFor(px, py)
+                    }
+
+                    val nextHouseNpc = if (state.inHouseInterior) {
+                        tickHouseNpc(state.houseNpc, dt, state.houseFurniture)
                     } else {
-                        WorldLayout.zoneNameFor(px, py)
+                        state.houseNpc
+                    }
+
+                    // Decay active Luna dialog & trigger farewell when player approaches the exit door!
+                    var nextHouseDialog = state.houseNpcDialog?.let { dlg ->
+                        val rem = dlg.remainingSec - dt
+                        if (rem <= 0f) null else dlg.copy(remainingSec = rem)
+                    }
+                    if (state.inHouseInterior) {
+                        if (py > 430f) {
+                            houseFarewellShownThisVisit = false
+                        } else if (
+                            target is NearbyTarget.HouseExitDoor &&
+                            !houseFarewellShownThisVisit &&
+                            nowMs - lastHouseFarewellMs >= 16_000L
+                        ) {
+                            houseFarewellShownThisVisit = true
+                            lastHouseFarewellMs = nowMs
+                            nextHouseDialog = buildFarewellHouseDialog(updatedSave.displayName, durationSec = 5.8f)
+                        }
                     }
 
                     state.copy(
                         save = updatedSave,
+                        houseNpc = nextHouseNpc,
+                        houseNpcDialog = nextHouseDialog,
                         playerX = px,
                         playerY = py,
                         facingX = fx,
@@ -2225,7 +2756,10 @@ class GameViewModel(
             is NearbyTarget.HousePortal -> openPanel(ActivePanel.BUILD)
             is NearbyTarget.EstateGate -> if (target.unlocked) enterEstate() else openPanel(ActivePanel.ESTATE_GATE)
             is NearbyTarget.EstateExitGate -> exitEstate()
-            is NearbyTarget.EstateHouse -> openPanel(ActivePanel.BUILD)
+            is NearbyTarget.EstateHouse -> openPanel(ActivePanel.HOUSE_ACTION)
+            is NearbyTarget.HouseExitDoor -> exitHouseInterior()
+            is NearbyTarget.PlaceHouseFurniture -> placeHeldFurniture(target.itemId, target.worldX, target.worldY, target.rotation, target.canPlace)
+            is NearbyTarget.PlacedHouseFurniture -> pickupHouseFurniture(target.furnitureId)
             is NearbyTarget.EstateSteward -> openPanel(ActivePanel.ESTATE_SHOP)
             is NearbyTarget.PlaceEstateItem -> placeHeldEstateItem(target.itemId, target.worldX, target.worldY, target.canPlace)
             is NearbyTarget.EstateStructure -> pickupEstateStructure(target.structureId)
@@ -3086,7 +3620,7 @@ class GameViewModel(
         val updated = save.copy(gold = save.gold - total).addItem(itemId, qty).withRecomputedPower()
         val nextSeed = if (def.category == ItemCategory.SEED) itemId else _uiState.value.selectedSeedId
         val nextHeld = when (def.category) {
-            ItemCategory.SEED, ItemCategory.ESTATE -> itemId
+            ItemCategory.SEED, ItemCategory.ESTATE, ItemCategory.FURNITURE -> itemId
             else -> _uiState.value.heldItemId
         }
         val nextWeapon = if (def.category == ItemCategory.WEAPON) itemId else _uiState.value.equippedWeaponId
@@ -3831,6 +4365,8 @@ class GameViewModel(
     }
 
     fun deleteChatMessage(messageId: String) {
+        _liveWsChatMessages.update { prev -> prev.filterNot { it.id == messageId } }
+        if (messageId.startsWith("local_") || messageId.startsWith("ws_")) return
         viewModelScope.launch {
             repository.deleteVillageMessage(messageId)
         }
@@ -4421,6 +4957,71 @@ class GameViewModel(
         val exitDist = WorldLayout.distance(px, py, EstateBounds.EXIT_GATE_X, gateY)
         if (exitDist < 125f && exitDist < bestDist) {
             best = NearbyTarget.EstateExitGate(EstateBounds.EXIT_GATE_X, gateY)
+        }
+        return best
+    }
+
+    private fun findNearestTargetInHouseInterior(
+        px: Float,
+        py: Float,
+        fx: Float,
+        fy: Float,
+        heldItemId: String?,
+        heldRotation: Int,
+        save: PlayerSave,
+        furniture: List<com.example.data.PlacedFurniture>
+    ): NearbyTarget? {
+        // 0a. Standing directly on the Front Exit Door Mat -> always allow exiting cleanly!
+        val doorDist = WorldLayout.distance(px, py, HouseInteriorBounds.EXIT_DOOR_X, HouseInteriorBounds.EXIT_DOOR_Y + 34f)
+        if (doorDist < 74f) {
+            return NearbyTarget.HouseExitDoor()
+        }
+
+        // 0b. Holding a Furniture item -> Snap-to-grid 80x80 placement preview (exact farming style!)
+        if (heldItemId != null && GameCatalog.isFurnitureItem(heldItemId) && save.countOf(heldItemId) > 0L) {
+            val rawX = px + fx * 86f
+            val rawY = py + fy * 86f
+            val (gx, gy) = HouseInteriorBounds.snapToGrid(rawX, rawY)
+            val isRug = heldItemId == "furn_rug"
+            val blockedDoor = HouseInteriorBounds.isNearExitDoor(gx, gy)
+            val occupied = furniture.any { existing ->
+                val sameCell = kotlin.math.abs(existing.x - gx) < 60f && kotlin.math.abs(existing.y - gy) < 60f
+                if (!sameCell) false
+                else if (isRug) existing.itemId == "furn_rug"
+                else existing.itemId != "furn_rug"
+            }
+            val itemName = GameCatalog.itemById[heldItemId]?.name ?: "Furnitur"
+            return NearbyTarget.PlaceHouseFurniture(
+                itemId = heldItemId,
+                itemName = itemName,
+                rotation = heldRotation and 3,
+                canPlace = !blockedDoor && !occupied,
+                worldX = gx,
+                worldY = gy
+            )
+        }
+
+        // 1. Near Front Exit Door Mat back to Wilayahku
+        if (doorDist < 115f) {
+            return NearbyTarget.HouseExitDoor()
+        }
+
+        // 2. Nearest placed furniture to pick up / move
+        var bestDist = 105f
+        var best: NearbyTarget? = null
+        for (f in furniture) {
+            val d = WorldLayout.distance(px, py, f.x, f.y)
+            if (d < bestDist) {
+                bestDist = d
+                val name = GameCatalog.itemById[f.itemId]?.name ?: "Furnitur"
+                best = NearbyTarget.PlacedHouseFurniture(
+                    furnitureId = f.furnitureId,
+                    itemId = f.itemId,
+                    itemName = name,
+                    worldX = f.x,
+                    worldY = f.y
+                )
+            }
         }
         return best
     }

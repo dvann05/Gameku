@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 enum class ItemCategory(val label: String) {
     RESOURCE("Bahan"),
     ESTATE("Wilayah"),
+    FURNITURE("Furnitur"),
     SEED("Benih"),
     CROP("Panen"),
     WEAPON("Senjata"),
@@ -173,6 +174,24 @@ object GameCatalog {
         GameItemDef("struct_forge", "Tungku Pandai Besi", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE07A52, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tungku Pandai Besi (+1 tambang & +420 Kekuasaan)!"),
         GameItemDef("struct_watchtower", "Menara Pengawas", ItemCategory.ESTATE, 0, null, 0, 1, 0xFF7FA6C9, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Menara Pengawas (+680 Kekuasaan)!"),
         GameItemDef("struct_monument", "Tugu Penguasa", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFA77BFF, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tugu Penguasa (+1400 Kekuasaan)!"),
+
+        // House Interior Furniture (16 pieces — buy from Pengurus Nara in Wilayahku, drop on grid inside House!)
+        GameItemDef("furn_chair", "Kursi Kayu", ItemCategory.FURNITURE, 140, 350, 0, 15, 0xFFB07846, "Kursi kayu ukir untuk ruang tamu atau meja makan di dalam rumah."),
+        GameItemDef("furn_nightstand", "Meja Lentera", ItemCategory.FURNITURE, 160, 420, 0, 18, 0xFFE8B84A, "Meja samping tempat tidur lengkap dengan lentera hangat menyala."),
+        GameItemDef("furn_chest", "Peti Harta Kayu", ItemCategory.FURNITURE, 220, 580, 0, 24, 0xFF8E7B64, "Peti kayu berlapis besi kokoh untuk menghias kamar atau gudang."),
+        GameItemDef("furn_dining_table", "Meja Makan Kayu", ItemCategory.FURNITURE, 280, 720, 0, 30, 0xFFAD7442, "Meja kayu lebar yang cocok dipadukan dengan kursi di ruang makan."),
+        GameItemDef("furn_kitchen_table", "Meja Roti & Keju", ItemCategory.FURNITURE, 340, 880, 0, 36, 0xFFD99A4E, "Meja dapur kayu lengkap dengan roti panggang hangat & keju segar."),
+        GameItemDef("furn_bookshelf", "Rak Buku Kuno", ItemCategory.FURNITURE, 380, 960, 0, 42, 0xFF7D5333, "Rak penuh gulungan kuno, buku petualangan & botol ramuan."),
+        GameItemDef("furn_wardrobe", "Lemari Pakaian", ItemCategory.FURNITURE, 420, 1080, 0, 46, 0xFF8C5B38, "Lemari kayu dua pintu dengan engsel besi tempa."),
+        GameItemDef("furn_rug", "Karpet Kerajaan", ItemCategory.FURNITURE, 480, 1250, 0, 55, 0xFFB83232, "Karpet merah tenunan emas — bisa diinjak & ditindih furnitur lain!"),
+        GameItemDef("furn_sofa", "Sofa Beludru Hijau", ItemCategory.FURNITURE, 540, 1400, 0, 62, 0xFF4D8A54, "Sofa empuk berbalut beludru hijau zamrud untuk bersantai."),
+        GameItemDef("furn_bed_single", "Kasur Kayu Nyaman", ItemCategory.FURNITURE, 580, 1500, 0, 68, 0xFFC85A42, "Tempat tidur kayu nyaman berselimut hangat."),
+        GameItemDef("furn_stove", "Kompor Tungku Besi", ItemCategory.FURNITURE, 660, 1700, 0, 78, 0xFF5A5E66, "Tungku besi cor dengan panci sup panas mengepul."),
+        GameItemDef("furn_clock", "Jam Pendulum Kuno", ItemCategory.FURNITURE, 720, 1850, 0, 85, 0xFF9C693C, "Jam berdiri klasik berpendulum kuningan untuk sudut ruangan."),
+        GameItemDef("furn_weapon_rack", "Rak Pedang & Perisai", ItemCategory.FURNITURE, 820, 2100, 0, 98, 0xFF7D8E9E, "Pajangan pedang baja & perisai kebanggaan ksatria Lembah Agung."),
+        GameItemDef("furn_alchemy", "Meja Alkimia Ramuan", ItemCategory.FURNITURE, 920, 2400, 0, 115, 0xFF9B72FF, "Meja riset penuh botol ramuan warna-warni, lumpang & gulungan sihir."),
+        GameItemDef("furn_fireplace", "Perapian Batu Hangat", ItemCategory.FURNITURE, 1020, 2650, 0, 130, 0xFFFF7043, "Perapian batu alam dengan api menyala hangat & lilin di atasnya."),
+        GameItemDef("furn_bed_royal", "Ranjang Raja Agung", ItemCategory.FURNITURE, 1150, 2950, 0, 150, 0xFFA62B43, "Ranjang kerajaan ukiran mewah berlapis emas & selimut beludru merah."),
 
         // Resources (Chopping 12 Biome Trees & Mining)
         GameItemDef("wood", "Kayu Pinus", ItemCategory.RESOURCE, 6, null, 0, 1, 0xFFB07846, "Bahan utama membangun rumah, kandang, upgrade alat, & olah Kayu Lumut."),
@@ -539,6 +558,9 @@ object GameCatalog {
     fun isPlaceableEstateItem(itemId: String?): Boolean =
         itemId == "farm_plot_item" || isPenItem(itemId) || structureIdFromItemId(itemId) != null
 
+    fun isFurnitureItem(itemId: String?): Boolean =
+        itemId != null && itemId.startsWith("furn_")
+
     val craftRecipes: List<CraftRecipe> = listOf(
         CraftRecipe("craft_bread", "bread", 2, mapOf("wheat" to 2), 14, cookSeconds = 120),
         CraftRecipe("craft_potion", "health_potion", 2, mapOf("slime_gel" to 2, "carrot" to 1), 22, cookSeconds = 120),
@@ -716,9 +738,9 @@ object GameCatalog {
     )
 
     val npcs: List<NpcDef> = listOf(
-        NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 4275f, 3225f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Alun-alun kini luas dengan Kios Senjata, Kios Benih, dan Kios Ramuan!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
-        NpcDef("smith_raka", "Raka", "Pandai Besi", 4555f, 3050f, 0xFFD96B43, "Cek Kios Senjata di sebelahku! Tersedia 30 Pedang Legendaris dengan stok unlimited!", "iron_ore", "Pilih pedang di Tas agar langsung muncul di tangan karaktermu dan menambah serangan!"),
-        NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 4625f, 3065f, 0xFF3CCB7F, "32 jenis benih sayur & buah segar tersedia unlimited di Kios Benih sebelahku!", "wool", "Pilih benih di Tas agar karaktermu langsung membawanya dan tinggal tekan A di ladang!"),
+        NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 4210f, 3320f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Alun-alun kini makin luas dengan Bengkel Senjata, Kios Benih, dan Kios Ramuan!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
+        NpcDef("smith_raka", "Raka", "Pandai Besi", 4415f, 3045f, 0xFFD96B43, "Cek Bengkel Senjata di sebelahku! Kumpulkan bahan buruan & kayu bioma untuk menempa 29 Pedang Legendaris!", "iron_ore", "Pilih pedang di Tas agar langsung muncul di tangan karaktermu dan menambah serangan!"),
+        NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 4545f, 3050f, 0xFF3CCB7F, "32 jenis benih sayur & buah segar tersedia unlimited di Kios Benih sebelahku!", "wool", "Pilih benih di Tas agar karaktermu langsung membawanya dan tinggal tekan A di ladang!"),
         NpcDef("angler_laras", "Laras", "Master Nelayan", 4765f, 3245f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat bar ikan masuk zona hijau, tekan tombol A tepat waktu!"),
         NpcDef("commander_bima", "Komandan Bima", "Kapten Perbatasan", 5330f, 3165f, 0xFFD84339, "Di timur terbentang Rimba Goblin, di selatan ada Reruntuhan Golem, di barat dan utara membentang lembah baru yang luas!", "golem_core", "Bentuk Party bersama pemain lain agar serangan & hadiah berburu meningkat hingga +45%!")
     )

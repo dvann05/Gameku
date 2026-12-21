@@ -205,18 +205,19 @@ fun EstateShopPanel(
     var tab by remember { mutableIntStateOf(0) }
     val seedItems = remember { GameCatalog.items.filter { it.category == ItemCategory.SEED && it.buyPrice != null } }
     val estateItems = remember { GameCatalog.items.filter { it.category == ItemCategory.ESTATE && it.buyPrice != null } }
+    val furnitureItems = remember { GameCatalog.items.filter { it.category == ItemCategory.FURNITURE && it.buyPrice != null } }
     val maxAnimals = (save.pasturePens.size * GameCatalog.ANIMALS_PER_PEN).coerceAtMost(100)
 
     PanelModalFrame(
         title = "Pengurus Nara — Toko Wilayahku",
-        subtitle = "Beli Tanah Pertanian, Kandang, Hewan Ternak & Bibit ∞ — bebas taruh di mana saja!",
+        subtitle = "Beli Tanah Pertanian, Kandang, Ternak, Bibit ∞ & 16 Furnitur Rumah!",
         icon = Icons.Filled.Storefront,
         gold = save.gold,
         onClose = onClose
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             PanelTabRow(
-                tabs = listOf("Tanah & Kandang", "Hewan Ternak (${save.animals.size}/$maxAnimals)", "Bibit ∞ (${seedItems.size})"),
+                tabs = listOf("Tanah & Kandang", "Ternak (${save.animals.size}/$maxAnimals)", "Bibit ∞", "Furnitur (${furnitureItems.size})"),
                 selectedIndex = tab,
                 onSelect = { tab = it }
             )
@@ -393,13 +394,102 @@ fun EstateShopPanel(
                         }
                     }
                 }
-                else -> {
+                2 -> {
                     ShopItemGridContent(
                         items = seedItems,
                         save = save,
                         isSeedShop = true,
                         onBuyItem = onBuyItem
                     )
+                }
+                else -> {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
+                    ) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = DeepForestBg,
+                                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = "Tips Dekorasi Rumah: Beli furnitur di sini, lalu dekati Rumahmu di Wilayahku & tekan A untuk Masuk. Pilih furnitur dari Tas, putar arahnya dengan ↻, lalu tekan A untuk menaruh rapi di kotak grid!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ParchmentText,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+                        items(furnitureItems, key = { it.id }) { item ->
+                            val price = item.buyPrice ?: 0
+                            val inBag = save.countOf(item.id)
+                            val iconRes = itemIconRes(item.id)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = ForestCardSurface,
+                                border = BorderStroke(1.2.dp, SovereignGold.copy(alpha = 0.55f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .background(item.color.copy(alpha = 0.20f), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (iconRes != null) {
+                                            Image(
+                                                painter = painterResource(id = iconRes),
+                                                contentDescription = item.name,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.size(46.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.name, style = MaterialTheme.typography.titleSmall, color = ParchmentText, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = "Di Tas: $inBag • +${item.powerValue} Kekuasaan",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = LakeTurquoise,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(item.description, style = MaterialTheme.typography.bodySmall, color = MutedSageText)
+                                    }
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                                        horizontalAlignment = Alignment.End
+                                    ) {
+                                        Button(
+                                            onClick = { onBuyItem(item.id, 1) },
+                                            enabled = save.gold >= price,
+                                            colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(38.dp)
+                                        ) {
+                                            Text("Beli ${price}G", fontWeight = FontWeight.Bold)
+                                        }
+                                        if (inBag > 0L) {
+                                            Button(
+                                                onClick = { onSelectItem(item.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = MeadowEmerald, contentColor = DeepForestBg),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                modifier = Modifier.height(34.dp)
+                                            ) {
+                                                Text("Bawa", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.example.data.BossRaidSession
 import com.example.data.FarmPlotState
 import com.example.data.GameCatalog
@@ -34,6 +36,7 @@ import com.example.game.AnimalWorldPos
 import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
 import com.example.game.HeroActionKind
+import com.example.game.HouseInteriorBounds
 import com.example.game.NearbyTarget
 import com.example.game.ResourceNode
 import com.example.game.ResourceNodeKind
@@ -147,8 +150,16 @@ fun WorldCanvas(
         val visibleW = viewW / zoom
         val visibleH = viewH / zoom
         val houseLv = state.save.houseLevel.toInt()
-        val mapW = if (state.inEstate) EstateBounds.widthForHouseLevel(houseLv) else WorldBounds.WIDTH
-        val mapH = if (state.inEstate) EstateBounds.heightForHouseLevel(houseLv) else WorldBounds.HEIGHT
+        val mapW = when {
+            state.inHouseInterior -> HouseInteriorBounds.WIDTH
+            state.inEstate -> EstateBounds.widthForHouseLevel(houseLv)
+            else -> WorldBounds.WIDTH
+        }
+        val mapH = when {
+            state.inHouseInterior -> HouseInteriorBounds.HEIGHT
+            state.inEstate -> EstateBounds.heightForHouseLevel(houseLv)
+            else -> WorldBounds.HEIGHT
+        }
         // Camera locked directly to player center (unclamped so outer unexplored land/ocean + clouds show at map edges!)
         val camX = state.playerX - visibleW / 2f
         val camY = state.playerY - visibleH / 2f
@@ -162,6 +173,192 @@ fun WorldCanvas(
         }) {
             val t = state.worldTime
             val nowMs = System.currentTimeMillis()
+
+            if (state.inHouseInterior) {
+                // === DALAM RUMAH (DEDICATED HOUSE INTERIOR + 80x80 GRID FURNITURE PLACEMENT) ===
+                drawRect(
+                    color = Color(0xFF1A120C),
+                    topLeft = Offset(camX - 200f, camY - 200f),
+                    size = Size(visibleW + 400f, visibleH + 400f)
+                )
+                drawImage(
+                    image = atlas.getHouseInteriorBg(),
+                    dstOffset = IntOffset(0, 0),
+                    dstSize = IntSize(HouseInteriorBounds.WIDTH.toInt(), HouseInteriorBounds.HEIGHT.toInt())
+                )
+                // Crisp golden exit door indicator on the doormat inside the house
+                val doorPulse = 0.55f + 0.30f * sin(t * 3.2f)
+                drawRoundRect(
+                    color = Color(0xFF1A120C).copy(alpha = 0.72f),
+                    topLeft = Offset(HouseInteriorBounds.EXIT_DOOR_X - 64f, HouseInteriorBounds.EXIT_DOOR_Y + 26f),
+                    size = Size(128f, 26f),
+                    cornerRadius = CornerRadius(10f, 10f)
+                )
+                drawRoundRect(
+                    color = Color(0xFFF2C14E).copy(alpha = doorPulse),
+                    topLeft = Offset(HouseInteriorBounds.EXIT_DOOR_X - 64f, HouseInteriorBounds.EXIT_DOOR_Y + 26f),
+                    size = Size(128f, 26f),
+                    cornerRadius = CornerRadius(10f, 10f),
+                    style = Stroke(width = 2f)
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    "← Pintu Keluar",
+                    HouseInteriorBounds.EXIT_DOOR_X,
+                    HouseInteriorBounds.EXIT_DOOR_Y + 45f,
+                    labelPaint
+                )
+
+                // 1. Flat Floor Rugs (walkable & drawn underneath furniture & player!)
+                for (f in state.houseFurniture) {
+                    if (f.itemId != "furn_rug") continue
+                    val bmp = atlas.getFurnitureSprite(f.itemId, f.rotation) ?: continue
+                    val th = HouseInteriorBounds.furnitureTargetHeight(f.itemId)
+                    drawSprite(bitmap = bmp, cx = f.x, bottomY = f.y + th * 0.50f, targetHeight = th)
+                }
+
+                // 2. Farming-Style 80x80 Snap-to-Grid Overlay & Ghost Preview when holding Furniture!
+                val placeFurn = state.nearbyTarget as? NearbyTarget.PlaceHouseFurniture
+                if (placeFurn != null) {
+                    val gs = HouseInteriorBounds.GRID_SIZE
+                    val half = gs / 2f
+                    val gx = placeFurn.worldX
+                    val gy = placeFurn.worldY
+                    for (dc in -3..3) {
+                        for (dr in -2..2) {
+                            val cellCx = gx + dc * gs
+                            val cellCy = gy + dr * gs
+                            if (cellCx < 100f || cellCx > 1500f || cellCy < 260f || cellCy > 820f) continue
+                            val isCenter = dc == 0 && dr == 0
+                            drawRect(
+                                color = if (isCenter) {
+                                    (if (placeFurn.canPlace) Color(0xFF3CCB7F) else Color(0xFFFF5252)).copy(alpha = 0.28f)
+                                } else {
+                                    Color(0xFFFFF8E1).copy(alpha = 0.08f)
+                                },
+                                topLeft = Offset(cellCx - half, cellCy - half),
+                                size = Size(gs, gs)
+                            )
+                            drawRect(
+                                color = if (isCenter) {
+                                    (if (placeFurn.canPlace) Color(0xFF3CCB7F) else Color(0xFFFF5252)).copy(alpha = 0.92f)
+                                } else {
+                                    Color(0xFFFFE082).copy(alpha = 0.26f)
+                                },
+                                topLeft = Offset(cellCx - half, cellCy - half),
+                                size = Size(gs, gs),
+                                style = Stroke(width = if (isCenter) 3.2f else 1.2f)
+                            )
+                        }
+                    }
+                    val previewBmp = atlas.getFurnitureSprite(placeFurn.itemId, placeFurn.rotation)
+                    if (previewBmp != null) {
+                        val th = HouseInteriorBounds.furnitureTargetHeight(placeFurn.itemId)
+                        val tint = (if (placeFurn.canPlace) Color(0xFF3CCB7F) else Color(0xFFFF5252)).copy(alpha = 0.28f)
+                        if (placeFurn.itemId != "furn_rug") {
+                            drawGroundedShadow(gx, gy + 36f, th * 0.72f, 20f, alpha = 0.34f)
+                        }
+                        drawSprite(
+                            bitmap = previewBmp,
+                            cx = gx,
+                            bottomY = if (placeFurn.itemId == "furn_rug") gy + th * 0.50f else gy + 42f,
+                            targetHeight = th,
+                            alpha = 0.80f,
+                            tintOverlay = tint
+                        )
+                    }
+                } else {
+                    // Highlight ring on targeted furniture or exit door
+                    state.nearbyTarget?.let { drawTargetRing(it, t) }
+                }
+
+                // 3. Y-Depth Sorted Standing Furniture, Grounded House NPC (Luna), & Player Character
+                depthQueue.clear()
+                for (f in state.houseFurniture) {
+                    if (f.itemId == "furn_rug") continue
+                    val bmp = atlas.getFurnitureSprite(f.itemId, f.rotation) ?: continue
+                    val th = HouseInteriorBounds.furnitureTargetHeight(f.itemId)
+                    depthQueue.add((f.y + 34f) to {
+                        // Firm floor contact shadow & grounded bottom anchor (zero floating!)
+                        drawGroundedShadow(f.x, f.y + 36f, th * 0.72f, 20f, alpha = 0.44f)
+                        drawSprite(bitmap = bmp, cx = f.x, bottomY = f.y + 42f, targetHeight = th)
+                    })
+                }
+
+                // Dedicated Indoor House NPC (Luna) — strictly grounded on the wooden floor / seat!
+                val houseNpc = state.houseNpc
+                val npcSprites = atlas.getHouseNpcSprites()
+                val npcSheet = when {
+                    houseNpc.isMoving -> npcSprites.walk
+                    houseNpc.activity == com.example.game.HouseNpcActivity.MOPPING -> npcSprites.mop
+                    houseNpc.activity == com.example.game.HouseNpcActivity.COOKING -> npcSprites.cook
+                    houseNpc.activity == com.example.game.HouseNpcActivity.SITTING -> npcSprites.sit
+                    else -> npcSprites.dance
+                }
+                val npcFrames = when (houseNpc.facing) {
+                    AnimalFacing.UP -> npcSheet.up
+                    AnimalFacing.LEFT -> npcSheet.left
+                    AnimalFacing.RIGHT -> npcSheet.right
+                    AnimalFacing.DOWN -> npcSheet.down
+                }
+                val npcFps = when {
+                    houseNpc.isMoving -> 7.5f
+                    houseNpc.activity == com.example.game.HouseNpcActivity.SITTING -> 3.0f
+                    else -> 6.0f
+                }
+                val npcFrameIdx = ((houseNpc.animTime * npcFps).toInt() % npcFrames.size.coerceAtLeast(1))
+                    .coerceIn(0, npcFrames.lastIndex.coerceAtLeast(0))
+                val npcBmp = npcFrames[npcFrameIdx]
+                val seatedFurn = if (!houseNpc.isMoving && houseNpc.activity == com.example.game.HouseNpcActivity.SITTING) {
+                    state.houseFurniture.firstOrNull { it.furnitureId == houseNpc.targetFurnitureId }
+                } else null
+                val npcDepthY = if (seatedFurn != null) seatedFurn.y + 36f else houseNpc.y + 24f
+                depthQueue.add(npcDepthY to {
+                    val drawX = seatedFurn?.x ?: houseNpc.x
+                    val drawBottomY = if (seatedFurn != null) seatedFurn.y + 35f else houseNpc.y + 25f
+                    val drawH = if (seatedFurn != null) 108f else 112f
+                    if (seatedFurn == null) {
+                        // Grounded shoe contact shadow directly on the wooden floor
+                        drawGroundedShadow(drawX, drawBottomY - 3f, 46f, 14f, alpha = 0.44f)
+                    }
+                    drawSprite(
+                        bitmap = npcBmp,
+                        cx = drawX,
+                        bottomY = drawBottomY,
+                        targetHeight = drawH
+                    )
+                    // Nameplate & current activity pill above Luna's head
+                    val tagY = drawBottomY - drawH - 12f
+                    drawRoundRect(
+                        color = Color(0xFF1A120C).copy(alpha = 0.72f),
+                        topLeft = Offset(drawX - 56f, tagY - 14f),
+                        size = Size(112f, 22f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    drawContext.canvas.nativeCanvas.drawText(
+                        houseNpc.name,
+                        drawX,
+                        tagY + 2f,
+                        labelPaint
+                    )
+                    val actLabel = if (houseNpc.isMoving) "Berjalan" else houseNpc.activity.label
+                    drawContext.canvas.nativeCanvas.drawText(
+                        actLabel,
+                        drawX,
+                        tagY - 19f,
+                        subPaint
+                    )
+                })
+
+                depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
+                depthQueue.sortBy { it.first }
+                for ((_, drawEntity) in depthQueue) {
+                    drawEntity()
+                }
+
+                // Floating Popups inside House
+                drawFloatingPopups(state.popups, nowMs, popupPaint, atlas)
+                return@withTransform
+            }
 
             // 0. Unexplored Outer World Backdrop (warm earthy land, or deep sea outside coastal/beach borders)
             drawOutOfBoundsBackdrop(
@@ -449,8 +646,11 @@ fun WorldCanvas(
                 }
             }
 
-            // Active Multiplayer Raid Boss at its live Arena position
-            if (activeRaid != null && inView(state.bossX, state.bossY)) {
+            // Active Multiplayer Raid Boss at its live Arena position (generous culling for colossal 345px boss + telegraph)
+            val bossInView = activeRaid != null &&
+                state.bossX in (camX - 440f)..(camX + visibleW + 440f) &&
+                state.bossY in (camY - 460f)..(camY + visibleH + 460f)
+            if (bossInView && activeRaid != null) {
                 depthQueue.add((state.bossY + 76f) to {
                     drawRaidBossEntity(
                         raid = activeRaid,
@@ -814,10 +1014,11 @@ private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
     drawRoundRect(roadBorder, Offset(0f + ox, 760f + oy), Size(1600f, 88f), CornerRadius(32f, 32f))
     drawRoundRect(atlas.cobbleBrush, Offset(6f + ox, 768f + oy), Size(1588f, 72f), CornerRadius(26f, 26f))
 
-    // Expanded Grand Village Plaza Cobblestone Courtyard (spacious, non-crowded!)
-    drawRoundRect(roadBorder, Offset(860f + ox, 550f + oy), Size(770f, 575f), CornerRadius(52f, 52f))
-    drawRoundRect(atlas.cobbleBrush, Offset(872f + ox, 562f + oy), Size(746f, 551f), CornerRadius(46f, 46f))
-    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.55f), radius = 110f, center = Offset(1240f + ox, 825f + oy), style = Stroke(4f))
+    // Expanded Grand Village Plaza Cobblestone Courtyard (wide & spacious!)
+    drawRoundRect(roadBorder, Offset(580f + ox, 500f + oy), Size(1040f, 820f), CornerRadius(58f, 58f))
+    drawRoundRect(atlas.cobbleBrush, Offset(594f + ox, 514f + oy), Size(1012f, 792f), CornerRadius(52f, 52f))
+    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.58f), radius = 142f, center = Offset(1100f + ox, 900f + oy), style = Stroke(4.5f))
+    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.35f), radius = 96f, center = Offset(1100f + ox, 900f + oy), style = Stroke(3f))
 
     // Trail to Forest & Quarry
     drawRoundRect(atlas.cobbleBrush, Offset(620f + ox, 315f + oy), Size(380f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
@@ -1307,10 +1508,10 @@ private fun DrawScope.drawEstateStructureSingle(
 private fun DrawScope.drawTradeStall(labelPaint: Paint, atlas: GameSpriteAtlas) {
     val tx = WorldBounds.TRADE_BOARD_X
     val ty = WorldBounds.TRADE_BOARD_Y
-    val bottomY = ty + 38f
-    drawBuildingFoundation(tx, bottomY - 18f, width = 128f, height = 42f)
-    drawSprite(atlas.structMarket, cx = tx, bottomY = bottomY, targetHeight = 132f)
-    drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, bottomY + 22f, labelPaint)
+    val bottomY = ty + 42f
+    drawBuildingFoundation(tx, bottomY - 18f, width = 162f, height = 50f)
+    drawSprite(atlas.structMarket, cx = tx, bottomY = bottomY, targetHeight = 162f)
+    drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, bottomY + 24f, labelPaint)
 }
 
 private fun addWorldDecorProps(
@@ -1342,66 +1543,66 @@ private fun addWorldDecorProps(
     }
 
     // 2. Expanded Grand Village Plaza — Spacious Interactive Kiosks & Centerpiece Well
-    if (vis(1240f + ox, 825f + oy)) {
-        depthQueue.add((832f + oy) to {
-            drawGroundedShadow(1240f + ox, 826f + oy, 74f, 26f, alpha = 0.42f)
-            drawSprite(atlas.propWell, cx = 1240f + ox, bottomY = 832f + oy, targetHeight = 90f)
+    if (vis(1100f + ox, 900f + oy)) {
+        depthQueue.add((908f + oy) to {
+            drawGroundedShadow(1100f + ox, 902f + oy, 86f, 30f, alpha = 0.42f)
+            drawSprite(atlas.propWell, cx = 1100f + ox, bottomY = 908f + oy, targetHeight = 104f)
         })
     }
     if (vis(WorldBounds.WEAPON_STALL_X, WorldBounds.WEAPON_STALL_Y)) {
         val wx = WorldBounds.WEAPON_STALL_X
-        val wy = WorldBounds.WEAPON_STALL_Y + 34f
+        val wy = WorldBounds.WEAPON_STALL_Y + 38f
         depthQueue.add(wy to {
-            drawBuildingFoundation(wx, wy - 14f, width = 132f, height = 42f)
-            drawSprite(atlas.stallWeapon, cx = wx, bottomY = wy, targetHeight = 130f)
-            drawContext.canvas.nativeCanvas.drawText("Kios Senjata ∞", wx, wy + 22f, labelPaint)
+            drawBuildingFoundation(wx, wy - 16f, width = 162f, height = 50f)
+            drawSprite(atlas.stallWeapon, cx = wx, bottomY = wy, targetHeight = 160f)
+            drawContext.canvas.nativeCanvas.drawText("Bengkel Senjata", wx, wy + 24f, labelPaint)
         })
     }
     if (vis(WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y)) {
         val sx = WorldBounds.SEED_STALL_X
-        val sy = WorldBounds.SEED_STALL_Y + 34f
+        val sy = WorldBounds.SEED_STALL_Y + 38f
         depthQueue.add(sy to {
-            drawBuildingFoundation(sx, sy - 14f, width = 132f, height = 42f)
-            drawSprite(atlas.stallProduce, cx = sx, bottomY = sy, targetHeight = 128f)
-            drawContext.canvas.nativeCanvas.drawText("Kios Benih ∞", sx, sy + 22f, labelPaint)
+            drawBuildingFoundation(sx, sy - 16f, width = 162f, height = 50f)
+            drawSprite(atlas.stallProduce, cx = sx, bottomY = sy, targetHeight = 158f)
+            drawContext.canvas.nativeCanvas.drawText("Kios Benih ∞", sx, sy + 24f, labelPaint)
         })
     }
     if (vis(WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y)) {
         val mx = WorldBounds.MAGIC_STALL_X
-        val my = WorldBounds.MAGIC_STALL_Y + 34f
+        val my = WorldBounds.MAGIC_STALL_Y + 38f
         depthQueue.add(my to {
-            drawBuildingFoundation(mx, my - 14f, width = 132f, height = 42f)
-            drawSprite(atlas.stallMagic, cx = mx, bottomY = my, targetHeight = 130f)
-            drawContext.canvas.nativeCanvas.drawText("Kios Ramuan ∞", mx, my + 22f, labelPaint)
+            drawBuildingFoundation(mx, my - 16f, width = 162f, height = 50f)
+            drawSprite(atlas.stallMagic, cx = mx, bottomY = my, targetHeight = 160f)
+            drawContext.canvas.nativeCanvas.drawText("Kios Ramuan ∞", mx, my + 24f, labelPaint)
         })
     }
     if (vis(WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y)) {
         val qx = WorldBounds.QUEST_BOARD_X
-        val qy = WorldBounds.QUEST_BOARD_Y + 30f
+        val qy = WorldBounds.QUEST_BOARD_Y + 34f
         depthQueue.add(qy to {
-            drawGroundedShadow(qx, qy - 4f, 76f, 24f, alpha = 0.38f)
-            drawSprite(atlas.propNoticeBoard, cx = qx, bottomY = qy, targetHeight = 98f)
-            drawContext.canvas.nativeCanvas.drawText("Papan Misi", qx, qy + 22f, labelPaint)
+            drawGroundedShadow(qx, qy - 4f, 88f, 28f, alpha = 0.38f)
+            drawSprite(atlas.propNoticeBoard, cx = qx, bottomY = qy, targetHeight = 114f)
+            drawContext.canvas.nativeCanvas.drawText("Papan Misi", qx, qy + 24f, labelPaint)
         })
     }
-    if (vis(975f + ox, 1080f + oy)) {
-        depthQueue.add((1080f + oy) to {
-            drawGroundedShadow(975f + ox, 1072f + oy, 122f, 36f, alpha = 0.42f)
-            drawSprite(atlas.propWagon, cx = 975f + ox, bottomY = 1080f + oy, targetHeight = 106f)
+    if (vis(715f + ox, 1236f + oy)) {
+        depthQueue.add((1236f + oy) to {
+            drawGroundedShadow(715f + ox, 1228f + oy, 134f, 40f, alpha = 0.42f)
+            drawSprite(atlas.propWagon, cx = 715f + ox, bottomY = 1236f + oy, targetHeight = 118f)
         })
     }
-    if (vis(1375f + ox, 1085f + oy)) {
-        depthQueue.add((1085f + oy) to {
-            drawGroundedShadow(1375f + ox, 1080f + oy, 72f, 24f, alpha = 0.38f)
-            drawSprite(atlas.propProduceCrates, cx = 1375f + ox, bottomY = 1085f + oy, targetHeight = 68f)
+    if (vis(1245f + ox, 1246f + oy)) {
+        depthQueue.add((1246f + oy) to {
+            drawGroundedShadow(1245f + ox, 1240f + oy, 78f, 26f, alpha = 0.38f)
+            drawSprite(atlas.propProduceCrates, cx = 1245f + ox, bottomY = 1246f + oy, targetHeight = 74f)
         })
     }
 
     // 3. Crossroads Wooden Signposts (including West & North expansion gateways!)
     val signposts = listOf(
-        Offset(845f + ox, 755f + oy),
+        Offset(560f + ox, 755f + oy),
         Offset(1660f + ox, 745f + oy),
-        Offset(1110f + ox, 1170f + oy),
+        Offset(1110f + ox, 1365f + oy),
         Offset(160f + ox, 748f + oy),
         Offset(748f + ox, 85f + oy)
     )
@@ -1415,8 +1616,8 @@ private fun addWorldDecorProps(
 
     // 5. Warm Glowing Street Lanterns framing the Expanded Plaza
     val lanterns = listOf(
-        Offset(910f + ox, 575f + oy), Offset(1105f + ox, 575f + oy), Offset(1395f + ox, 575f + oy),
-        Offset(895f + ox, 975f + oy), Offset(1395f + ox, 995f + oy)
+        Offset(620f + ox, 540f + oy), Offset(905f + ox, 540f + oy), Offset(1280f + ox, 540f + oy),
+        Offset(620f + ox, 1110f + oy), Offset(1250f + ox, 1110f + oy)
     )
     val glowPulse = 0.22f + 0.10f * sin(t * 3.4f)
     for (p in lanterns) {
@@ -1456,9 +1657,9 @@ private fun addWorldDecorProps(
 private fun DrawScope.drawSovereignMonument(t: Float, labelPaint: Paint, atlas: GameSpriteAtlas) {
     val rx = WorldBounds.RANK_MONUMENT_X
     val ry = WorldBounds.RANK_MONUMENT_Y
-    val bottomY = ry + 32f
-    drawBuildingFoundation(rx, bottomY - 14f, width = 80f, height = 28f)
-    drawSprite(atlas.structMonument, cx = rx, bottomY = bottomY, targetHeight = 112f)
+    val bottomY = ry + 36f
+    drawBuildingFoundation(rx, bottomY - 14f, width = 94f, height = 34f)
+    drawSprite(atlas.structMonument, cx = rx, bottomY = bottomY, targetHeight = 128f)
     val pulse = 0.25f + 0.2f * sin(t * 3f)
     drawCircle(Color(0xFFF2C14E).copy(alpha = pulse), 26f, Offset(rx, ry - 32f))
     drawContext.canvas.nativeCanvas.drawText("Tugu Penguasa", rx, bottomY + 24f, labelPaint)
