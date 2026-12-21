@@ -40,10 +40,11 @@ service cloud.firestore {
              data.keys().hasOnly([
                'userId', 'displayName', 'gold', 'xp', 'level', 'energy',
                'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel', 'swordLevel',
-               'inventory', 'structures', 'estateUnlocked', 'pasturePens', 'farmPlots', 'animals',
+               'inventory', 'structures', 'placedStructures', 'estateUnlocked', 'pasturePens', 'farmPlots', 'animals',
                'questProgress', 'claimedQuests', 'npcAffinity',
                'appearance', 'ownedCosmetics',
-               'statPoints', 'statStr', 'statInt', 'statVit', 'statAgi', 'statLuk',
+               'statPoints', 'statStr', 'statInt', 'statVit', 'statAgi', 'statLuk', 'statSta',
+               'dailyRaidCount', 'dailyRaidDate',
                'createdAt', 'updatedAt'
              ]) &&
              data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
@@ -61,6 +62,7 @@ service cloud.firestore {
              data.inventory is map && data.inventory.size() <= 300 &&
              data.structures is list && data.structures.size() <= 10 &&
              (data.structures.size() == 0 || data.structures[0] is string) &&
+             (!('placedStructures' in data) || (data.placedStructures is list && data.placedStructures.size() <= 10 && (data.placedStructures.size() == 0 || data.placedStructures[0] is map))) &&
              (!('estateUnlocked' in data) || data.estateUnlocked is bool) &&
              (!('pasturePens' in data) || (data.pasturePens is list && data.pasturePens.size() <= 12 && (data.pasturePens.size() == 0 || data.pasturePens[0] is map))) &&
              data.farmPlots is list && data.farmPlots.size() <= 32 &&
@@ -73,6 +75,15 @@ service cloud.firestore {
              data.npcAffinity is map && data.npcAffinity.size() <= 20 &&
              (!('appearance' in data) || (data.appearance is map && data.appearance.size() <= 10)) &&
              (!('ownedCosmetics' in data) || (data.ownedCosmetics is list && data.ownedCosmetics.size() <= 40 && (data.ownedCosmetics.size() == 0 || data.ownedCosmetics[0] is string))) &&
+             (!('statPoints' in data) || (data.statPoints is int && data.statPoints >= 0 && data.statPoints <= 9999)) &&
+             (!('statStr' in data) || (data.statStr is int && data.statStr >= 0 && data.statStr <= 9999)) &&
+             (!('statInt' in data) || (data.statInt is int && data.statInt >= 0 && data.statInt <= 9999)) &&
+             (!('statVit' in data) || (data.statVit is int && data.statVit >= 0 && data.statVit <= 9999)) &&
+             (!('statAgi' in data) || (data.statAgi is int && data.statAgi >= 0 && data.statAgi <= 9999)) &&
+             (!('statLuk' in data) || (data.statLuk is int && data.statLuk >= 0 && data.statLuk <= 9999)) &&
+             (!('statSta' in data) || (data.statSta is int && data.statSta >= 0 && data.statSta <= 9999)) &&
+             (!('dailyRaidCount' in data) || (data.dailyRaidCount is int && data.dailyRaidCount >= 0 && data.dailyRaidCount <= 50)) &&
+             (!('dailyRaidDate' in data) || (data.dailyRaidDate is string && data.dailyRaidDate.size() <= 16)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -171,7 +182,7 @@ service cloud.firestore {
              data.tier is int && data.tier >= 1 && data.tier <= 3 &&
              data.maxHp is int && data.maxHp >= 500 && data.maxHp <= 50000 &&
              data.currentHp is int && data.currentHp >= 0 && data.currentHp <= data.maxHp &&
-             data.status in ['ACTIVE', 'DEFEATED'] &&
+             data.status in ['ACTIVE', 'DEFEATED', 'SURRENDERED'] &&
              data.visibility == 'public' &&
              data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
              data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 30 &&
@@ -203,10 +214,11 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'displayName', 'gold', 'xp', 'level', 'energy',
                          'houseLevel', 'powerScore', 'axeLevel', 'pickaxeLevel', 'rodLevel', 'swordLevel',
-                         'inventory', 'structures', 'estateUnlocked', 'pasturePens', 'farmPlots', 'animals',
+                         'inventory', 'structures', 'placedStructures', 'estateUnlocked', 'pasturePens', 'farmPlots', 'animals',
                          'questProgress', 'claimedQuests', 'npcAffinity',
                          'appearance', 'ownedCosmetics',
-                         'statPoints', 'statStr', 'statInt', 'statVit', 'statAgi', 'statLuk',
+                         'statPoints', 'statStr', 'statInt', 'statVit', 'statAgi', 'statLuk', 'statSta',
+                         'dailyRaidCount', 'dailyRaidDate',
                          'updatedAt'
                        ]);
 
@@ -421,6 +433,17 @@ service cloud.firestore {
                            request.auth.uid in incoming().claimedUids &&
                            incoming().claimedUids.size() == existing().claimedUids.size() + 1 &&
                            incoming().diff(existing()).affectedKeys().hasOnly(['claimedUids', 'updatedAt'])
+                         ) ||
+                         // Action 3: Creator or participant surrenders an ACTIVE raid
+                         (
+                           existing().status == 'ACTIVE' &&
+                           incoming().status == 'SURRENDERED' &&
+                           (existing().creatorId == request.auth.uid || request.auth.uid in existing().participantUids) &&
+                           incoming().currentHp == existing().currentHp &&
+                           incoming().participantUids == existing().participantUids &&
+                           incoming().contributions == existing().contributions &&
+                           incoming().claimedUids == existing().claimedUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
                          )
                        );
 
