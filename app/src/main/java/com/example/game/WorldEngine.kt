@@ -87,13 +87,90 @@ object WorldBounds {
     const val OASIS_RX = 285f
     const val OASIS_RY = 195f
 
-    // Grand Dragon Caldera Raid Boss Arena (Far South-East Volcanic Frontier)
+    // Grand Dragon Caldera Raid Boss Arena (Tier II — Raja Naga Ignis)
     const val RAID_ARENA_X = 9150f + OX
     const val RAID_ARENA_Y = 5950f + OY
     const val RAID_ARENA_RADIUS = 460f
     const val RAID_ALTAR_X = 8620f + OX
     const val RAID_ALTAR_Y = 5950f + OY
+
+    // Tier I — Dataran Tinggi Kristal (Titan Kristal Aether)
+    const val RAID_T1_ARENA_X = 9580f
+    const val RAID_T1_ARENA_Y = 4280f
+    const val RAID_T1_ARENA_RADIUS = 410f
+    const val RAID_T1_ALTAR_X = 9080f
+    const val RAID_T1_ALTAR_Y = 4280f
+
+    // Tier III — Ngarai Obsidian / Kuil Abyssal (Maharaja Abyssal Kronos)
+    const val RAID_T3_ARENA_X = 12880f
+    const val RAID_T3_ARENA_Y = 6280f
+    const val RAID_T3_ARENA_RADIUS = 460f
+    const val RAID_T3_ALTAR_X = 12360f
+    const val RAID_T3_ALTAR_Y = 6280f
+
+    val raidArenas: List<RaidArenaSpec> = listOf(
+        RaidArenaSpec(
+            bossId = "golem_titan",
+            tier = 1,
+            arenaName = "Dataran Tinggi Kristal",
+            altarLabel = "Altar Titan Kristal (T1)",
+            landmarkId = "raid_titan_sanctum",
+            arenaX = RAID_T1_ARENA_X,
+            arenaY = RAID_T1_ARENA_Y,
+            arenaRadius = RAID_T1_ARENA_RADIUS,
+            altarX = RAID_T1_ALTAR_X,
+            altarY = RAID_T1_ALTAR_Y,
+            primaryHex = 0xFF64E3FF,
+            glowHex = 0xFF8BE9FF
+        ),
+        RaidArenaSpec(
+            bossId = "ignis_dragon",
+            tier = 2,
+            arenaName = "Kawah Naga Agung",
+            altarLabel = "Altar Naga Ignis (T2)",
+            landmarkId = "dragon_crater",
+            arenaX = RAID_ARENA_X,
+            arenaY = RAID_ARENA_Y,
+            arenaRadius = RAID_ARENA_RADIUS,
+            altarX = RAID_ALTAR_X,
+            altarY = RAID_ALTAR_Y,
+            primaryHex = 0xFFFF6E40,
+            glowHex = 0xFFFFCA28
+        ),
+        RaidArenaSpec(
+            bossId = "abyssal_kronos",
+            tier = 3,
+            arenaName = "Ngarai Obsidian (Kuil Abyssal)",
+            altarLabel = "Altar Abyssal Kronos (T3)",
+            landmarkId = "raid_abyssal_shrine",
+            arenaX = RAID_T3_ARENA_X,
+            arenaY = RAID_T3_ARENA_Y,
+            arenaRadius = RAID_T3_ARENA_RADIUS,
+            altarX = RAID_T3_ALTAR_X,
+            altarY = RAID_T3_ALTAR_Y,
+            primaryHex = 0xFFD500F9,
+            glowHex = 0xFFFF5CA8
+        )
+    )
+
+    fun raidArenaFor(bossId: String?): RaidArenaSpec =
+        raidArenas.firstOrNull { it.bossId == bossId } ?: raidArenas[1]
 }
+
+data class RaidArenaSpec(
+    val bossId: String,
+    val tier: Int,
+    val arenaName: String,
+    val altarLabel: String,
+    val landmarkId: String,
+    val arenaX: Float,
+    val arenaY: Float,
+    val arenaRadius: Float,
+    val altarX: Float,
+    val altarY: Float,
+    val primaryHex: Long,
+    val glowHex: Long
+)
 
 object EstateBounds {
     const val WIDTH = 2200f
@@ -406,10 +483,12 @@ sealed interface NearbyTarget {
     }
 
     data class RaidAltar(
+        val altarName: String = "Altar Raid Bos",
+        val bossId: String? = null,
         override val worldX: Float = WorldBounds.RAID_ALTAR_X,
         override val worldY: Float = WorldBounds.RAID_ALTAR_Y
     ) : NearbyTarget {
-        override val label = "Altar Raid Bos"
+        override val label = altarName
         override val actionVerb = "Raid Bos"
     }
 
@@ -1408,10 +1487,12 @@ object WorldLayout {
         if (hitBox(x, y, 975f + ox, 1038f + oy, 54f, 1078f + oy)) return true // Caravan Wagon
         if (hitBox(x, y, 1375f + ox, 1054f + oy, 34f, 1086f + oy)) return true // Produce Crates
 
-        // 3. Crystal Quarry Mine Entrance & Crate + Raid Candi Altar
+        // 3. Crystal Quarry Mine Entrance & Crate + All 3 Raid Candi Altars
         if (hitBox(x, y, 1760f + ox, 122f + oy, 64f, 182f + oy)) return true
         if (hitBox(x, y, 1655f + ox, 200f + oy, 26f, 228f + oy)) return true
-        if (hitBox(x, y, WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y - 22f, 52f, WorldBounds.RAID_ALTAR_Y + 26f)) return true
+        for (arena in WorldBounds.raidArenas) {
+            if (hitBox(x, y, arena.altarX, arena.altarY - 22f, 52f, arena.altarY + 26f)) return true
+        }
 
         // 4b. World Animated Windmills & Watchtowers (solid, cannot walk through!)
         if (hitBox(x, y, 3620f, 1680f, 52f, 1744f)) return true

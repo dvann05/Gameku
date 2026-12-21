@@ -570,7 +570,9 @@ data class RaidBossDef(
     val rewardXp: Long,
     val rewardItems: Map<String, Int>,
     val primaryHex: Long,
-    val glowHex: Long
+    val glowHex: Long,
+    val arenaName: String,
+    val landmarkId: String
 )
 
 data class MapLandmarkDef(
@@ -598,7 +600,9 @@ object CombatCatalog {
             rewardXp = 650L,
             rewardItems = mapOf("golem_core" to 3, "crystal" to 2, "health_potion" to 3),
             primaryHex = 0xFF6B85A8,
-            glowHex = 0xFF64E3FF
+            glowHex = 0xFF64E3FF,
+            arenaName = "Dataran Tinggi Kristal",
+            landmarkId = "raid_titan_sanctum"
         ),
         RaidBossDef(
             id = "ignis_dragon",
@@ -612,7 +616,9 @@ object CombatCatalog {
             rewardXp = 1450L,
             rewardItems = mapOf("dragon_scale" to 4, "crystal" to 4, "boss_relic" to 1, "hero_elixir" to 2),
             primaryHex = 0xFFD83C2E,
-            glowHex = 0xFFFFB74D
+            glowHex = 0xFFFFB74D,
+            arenaName = "Kawah Naga Agung",
+            landmarkId = "dragon_crater"
         ),
         RaidBossDef(
             id = "abyssal_kronos",
@@ -626,7 +632,9 @@ object CombatCatalog {
             rewardXp = 3200L,
             rewardItems = mapOf("dragon_scale" to 6, "crystal" to 6, "boss_relic" to 2, "royal_feast" to 3),
             primaryHex = 0xFF5D2D96,
-            glowHex = 0xFFFF5CA8
+            glowHex = 0xFFFF5CA8,
+            arenaName = "Ngarai Obsidian (Kuil Abyssal)",
+            landmarkId = "raid_abyssal_shrine"
         )
     )
 
@@ -697,6 +705,8 @@ object CombatCatalog {
         MapLandmarkDef("emerald_coast", "Pantai Zamrud", "Pantai pasir emas, dermaga laut & jati", 5040f, 8680f, 0xFF4DD0E1, "RESOURCE"),
         MapLandmarkDef("aether_marsh", "Rawa Aether", "Kuil tenggelam, Kristal & monster (Lv.7-10)", 8820f, 8280f, 0xFFA77BFF, "HUNT"),
         MapLandmarkDef("obsidian_canyon", "Ngarai Obsidian", "Benteng basalt menuju Kawah Naga (Lv.8-10)", 12360f, 5980f, 0xFFFF7043, "HUNT"),
-        MapLandmarkDef("dragon_crater", "Kawah Naga (Raid Bos)", "Arena Bos Raid Agung & Wyvern Api (Lv.10+)", 11680f, 8350f, 0xFFE85D5D, "RAID")
+        MapLandmarkDef("raid_titan_sanctum", "Altar Titan Kristal (Raid I)", "Arena Bos Raid Tier I • Titan Kristal Aether (Lv.5+)", 9080f, 4280f, 0xFF64E3FF, "RAID"),
+        MapLandmarkDef("dragon_crater", "Kawah Naga (Raid II)", "Arena Bos Raid Tier II • Raja Naga Ignis (Lv.8+)", 11680f, 8350f, 0xFFE85D5D, "RAID"),
+        MapLandmarkDef("raid_abyssal_shrine", "Kuil Abyssal (Raid III)", "Arena Bos Raid Tier III • Maharaja Abyssal Kronos (Lv.12+)", 12360f, 6280f, 0xFFE040FB, "RAID")
     )
 }

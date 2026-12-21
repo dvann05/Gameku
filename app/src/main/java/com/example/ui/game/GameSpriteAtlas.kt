@@ -554,13 +554,41 @@ class GameSpriteAtlas(private val resources: Resources) {
 
     // 4-Directional 4-Frame Monster Sprite Sheets (Row 0=Down, 1=Up, 2=Left, 3=Right)
     private val directionalMonsterCache = HashMap<MonsterSpecies, DirectionalSpriteSheet>(24)
+    private val raidBossCache = HashMap<String, RaidBossSpriteSet>(3)
+    private val teleportFxCache = HashMap<Int, List<ImageBitmap>>(3)
 
-    private fun loadSpriteSheet4x4(id: Int): DirectionalSpriteSheet {
+    fun getTeleportFxFrames(tier: Int): List<ImageBitmap> {
+        val t = tier.coerceIn(1, 3)
+        teleportFxCache[t]?.let { return it }
+        val resId = when (t) {
+            1 -> R.drawable.spr_fx_teleport_dasar
+            2 -> R.drawable.spr_fx_teleport_elit
+            else -> R.drawable.spr_fx_teleport_master
+        }
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val raw = BitmapFactory.decodeResource(resources, resId, opts)
+        val cols = 6
+        val rows = 5
+        val cellW = (raw.width / cols).coerceAtLeast(1)
+        val cellH = (raw.height / rows).coerceAtLeast(1)
+        val frames = ArrayList<ImageBitmap>(28)
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                if (frames.size >= 28) break
+                frames.add(Bitmap.createBitmap(raw, c * cellW, r * cellH, cellW, cellH).asImageBitmap())
+            }
+        }
+        raw.recycle()
+        teleportFxCache[t] = frames
+        return frames
+    }
+
+    private fun loadSpriteSheetGrid(id: Int, cols: Int, rows: Int = 4): DirectionalSpriteSheet {
         val opts = BitmapFactory.Options().apply { inScaled = false }
         val raw = BitmapFactory.decodeResource(resources, id, opts)
-        val cellW = (raw.width / 4).coerceAtLeast(1)
-        val cellH = (raw.height / 4).coerceAtLeast(1)
-        fun sliceRow(row: Int): List<ImageBitmap> = List(4) { col ->
+        val cellW = (raw.width / cols).coerceAtLeast(1)
+        val cellH = (raw.height / rows).coerceAtLeast(1)
+        fun sliceRow(row: Int): List<ImageBitmap> = List(cols) { col ->
             Bitmap.createBitmap(raw, col * cellW, row * cellH, cellW, cellH).asImageBitmap()
         }
         val sheet = DirectionalSpriteSheet(
@@ -571,6 +599,33 @@ class GameSpriteAtlas(private val resources: Resources) {
         )
         raw.recycle()
         return sheet
+    }
+
+    private fun loadSpriteSheet4x4(id: Int): DirectionalSpriteSheet =
+        loadSpriteSheetGrid(id, cols = 4, rows = 4)
+
+    fun getRaidBossSheet(bossId: String): RaidBossSpriteSet {
+        val key = when (bossId) {
+            "golem_titan", "ignis_dragon", "abyssal_kronos" -> bossId
+            else -> "ignis_dragon"
+        }
+        raidBossCache[key]?.let { return it }
+        val set = when (key) {
+            "golem_titan" -> RaidBossSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_boss_t1_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_boss_t1_fight, cols = 6, rows = 4)
+            )
+            "abyssal_kronos" -> RaidBossSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_boss_t3_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_boss_t3_fight, cols = 6, rows = 4)
+            )
+            else -> RaidBossSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_boss_t2_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_boss_t2_fight, cols = 5, rows = 4)
+            )
+        }
+        raidBossCache[key] = set
+        return set
     }
 
     fun getDirectionalMonsterSheet(species: MonsterSpecies): DirectionalSpriteSheet? {
@@ -605,6 +660,11 @@ class GameSpriteAtlas(private val resources: Resources) {
         return sheet
     }
 }
+
+data class RaidBossSpriteSet(
+    val run: DirectionalSpriteSheet,
+    val fight: DirectionalSpriteSheet
+)
 
 enum class TierActionKind {
     FISH,

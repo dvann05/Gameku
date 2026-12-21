@@ -455,7 +455,7 @@ fun BossRaidPanel(
     bossRaidsState: UiState<List<BossRaidSession>>,
     onSummonBoss: (RaidBossDef) -> Unit,
     onClaimRaidReward: (BossRaidSession) -> Unit,
-    onTeleportToArena: () -> Unit,
+    onTeleportToArena: (String) -> Unit,
     onClose: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
@@ -466,7 +466,7 @@ fun BossRaidPanel(
 
     PanelModalFrame(
         title = "Arena Raid Bos Co-op",
-        subtitle = "Tumbangkan Bos Raksasa di Kawah Naga bersama Party untuk Relik & Emas melimpah",
+        subtitle = "Setiap Bos Raid muncul di lokasi Altar berbeda — tumbangkan bersama Party!",
         icon = Icons.Filled.LocalFireDepartment,
         gold = save.gold,
         onClose = onClose
@@ -525,6 +525,14 @@ fun BossRaidPanel(
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MutedSageText
                                                     )
+                                                    if (bossDef != null) {
+                                                        Text(
+                                                            text = "Lokasi Summon: ${bossDef.arenaName}",
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = Color(bossDef.glowHex),
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    }
                                                 }
                                                 if (myParty != null) {
                                                     Surface(
@@ -568,7 +576,7 @@ fun BossRaidPanel(
                                             }
 
                                             Button(
-                                                onClick = onTeleportToArena,
+                                                onClick = { onTeleportToArena(activeRaid.bossId) },
                                                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert, contentColor = ParchmentText),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -577,7 +585,7 @@ fun BossRaidPanel(
                                             ) {
                                                 Icon(Icons.Filled.FlightTakeoff, contentDescription = null)
                                                 Spacer(modifier = Modifier.width(8.dp))
-                                                Text("Teleport ke Kawah Naga & Serang!", fontWeight = FontWeight.Bold)
+                                                Text("Teleport ke ${bossDef?.arenaName ?: "Arena Raid"} & Serang!", fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -731,6 +739,12 @@ fun BossRaidPanel(
                                         text = "${boss.subtitle} • Saran Lv.${boss.recommendedLevel}+ • HP ${boss.maxHp}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MutedSageText
+                                    )
+                                    Text(
+                                        text = "Lokasi Summon: ${boss.arenaName}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(boss.glowHex),
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = "Hadiah: +${boss.rewardGold}G, +${boss.rewardXp} XP • $lootText",

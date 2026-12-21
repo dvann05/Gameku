@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -131,6 +132,12 @@ data class GameWorldUiState(
     val waypoint: WaypointTarget? = null,
     val bossTelegraphProgress: Float = 0f,
     val bossHitFlash: Float = 0f,
+    val bossX: Float = WorldBounds.RAID_ARENA_X,
+    val bossY: Float = WorldBounds.RAID_ARENA_Y,
+    val bossFacing: AnimalFacing = AnimalFacing.DOWN,
+    val bossIsMoving: Boolean = false,
+    val bossAttackAnimTimer: Float = 0f,
+    val bossAttackAnimDuration: Float = 0.72f,
     val selectedSeedId: String = "wheat_seed",
     val heldItemId: String? = null,
     val equippedWeaponId: String? = "sword_01",
@@ -144,6 +151,11 @@ data class GameWorldUiState(
     val particles: List<WorldParticle> = emptyList(),
     val screenShakeTimer: Float = 0f,
     val screenShakeIntensity: Float = 0f,
+    val teleportFxTimer: Float = 0f,
+    val teleportFxDuration: Float = 1.35f,
+    val teleportFxX: Float = 0f,
+    val teleportFxY: Float = 0f,
+    val teleportFxTier: Int = 1,
     val dayTimePhase: Float = 0.28f, // 0..1 (300s full cycle; 0.28 = bright morning)
     val isRaining: Boolean = false,
     val weatherTimerSec: Float = 135f,
@@ -312,6 +324,10 @@ class GameViewModel(
     private var lastSyncedX = 0f
     private var lastSyncedY = 0f
     private var bossPulseTimer = 0f
+    private var bossAiTrackedRaidId: String? = null
+    private var bossPatrolTargetX = WorldBounds.RAID_ARENA_X
+    private var bossPatrolTargetY = WorldBounds.RAID_ARENA_Y
+    private var bossPatrolPause = 0.8f
     private var lastRaidAttackMs = 0L
     private var autoGatherNodeId: String? = null
     private var autoGatherCooldown: Float = 0f
@@ -505,10 +521,20 @@ class GameViewModel(
                 if (active != null && active.id != lastAnnouncedRaidId) {
                     lastAnnouncedRaidId = active.id
                     val bossDef = CombatCatalog.raidBossById[active.bossId]
-                    showBanner("EVENT WORLD BOSS: ${bossDef?.name ?: active.bossName} muncul di Kawah Naga! Top 3 Damage dapat bonus peti!")
+                    val arena = WorldBounds.raidArenaFor(active.bossId)
+                    showBanner("EVENT WORLD BOSS: ${bossDef?.name ?: active.bossName} muncul di ${arena.arenaName}! Top 3 Damage dapat bonus peti!")
                     _uiState.update { state ->
                         if (state.trackedRaidId != active.id) {
-                            state.copy(trackedRaidId = active.id, raidDamageBoard = emptyMap())
+                            state.copy(
+                                trackedRaidId = active.id,
+                                raidDamageBoard = emptyMap(),
+                                bossX = arena.arenaX,
+                                bossY = arena.arenaY,
+                                bossFacing = AnimalFacing.DOWN,
+                                bossIsMoving = false,
+                                bossAttackAnimTimer = 0f,
+                                bossTelegraphProgress = 0f
+                            )
                         } else state
                     }
                 }
@@ -840,7 +866,9 @@ class GameViewModel(
                     WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
                 }
                 "w_bosses_raided" -> {
-                    val lm = landmarkOf("dragon_crater")
+                    val active = currentActiveRaid()
+                    val raidLandmarkId = active?.let { CombatCatalog.raidBossById[it.bossId]?.landmarkId } ?: "raid_titan_sanctum"
+                    val lm = landmarkOf(raidLandmarkId)
                     WaypointTarget("Misi: ${quest.title}", lm.worldX, lm.worldY, lm.colorHex)
                 }
                 else -> {
@@ -855,6 +883,12 @@ class GameViewModel(
         showBanner("Penunjuk arah aktif: ${quest.title}! Ikuti panah di sekitar karakter.")
     }
 
+    private fun resolveTeleportTier(save: PlayerSave): Int = when {
+        save.appearance.equippedTier >= 5 || save.level >= 40L -> 3 // Master (Golden Wings)
+        save.appearance.equippedTier >= 3 || save.level >= 15L -> 2 // Elit (Violet Arcane)
+        else -> 1 // Dasar (Cyan Aether)
+    }
+
     fun fastTravelTo(landmark: com.example.data.MapLandmarkDef) {
         var targetX = landmark.worldX.coerceIn(90f, WorldBounds.WIDTH - 90f)
         var targetY = landmark.worldY.coerceIn(100f, WorldBounds.HEIGHT - 90f)
@@ -863,6 +897,7 @@ class GameViewModel(
             targetY = WorldBounds.PIER_Y
         }
         lastPartySyncMs = 0L
+        emitSfx(SfxType.MAGIC, volume = 0.78f, pitchJitter = 0.04f)
         _uiState.update { state ->
             val activeRaid = currentActiveRaid()
             state.copy(
@@ -874,6 +909,11 @@ class GameViewModel(
                 currentZone = WorldLayout.zoneNameFor(targetX, targetY),
                 inCombatZone = WorldLayout.isCombatZone(targetX, targetY),
                 nearbyTarget = findNearestTarget(targetX, targetY, state.nodes, state.monsters, state.save, activeRaid),
+                teleportFxTimer = 1.35f,
+                teleportFxDuration = 1.35f,
+                teleportFxX = targetX,
+                teleportFxY = targetY,
+                teleportFxTier = resolveTeleportTier(state.save),
                 popups = state.popups + createPopup("Teleport: ${landmark.name}", targetX, targetY - 46f, landmark.colorHex)
             )
         }
@@ -930,7 +970,7 @@ class GameViewModel(
             openPanel(ActivePanel.ESTATE_GATE)
             return
         }
-        emitSfx(SfxType.UI_CLICK, volume = 0.72f)
+        emitSfx(SfxType.MAGIC, volume = 0.72f)
         _uiState.update { cur ->
             val spawnY = EstateBounds.spawnY(cur.save.houseLevel.toInt())
             val animalPos = buildAnimalWorldPositions(cur.save.animals, cur.save.pasturePens)
@@ -945,6 +985,11 @@ class GameViewModel(
                 animalPositions = animalPos,
                 currentZone = "Wilayahku (Rumah Lv.${cur.save.houseLevel})",
                 inCombatZone = false,
+                teleportFxTimer = 1.35f,
+                teleportFxDuration = 1.35f,
+                teleportFxX = EstateBounds.SPAWN_X,
+                teleportFxY = spawnY,
+                teleportFxTier = resolveTeleportTier(cur.save),
                 popups = cur.popups + createPopup("Masuk Wilayahku", EstateBounds.SPAWN_X, spawnY - 46f, 0xFFF2C14E)
             )
         }
@@ -952,7 +997,7 @@ class GameViewModel(
     }
 
     fun exitEstate() {
-        emitSfx(SfxType.UI_CLICK, volume = 0.70f)
+        emitSfx(SfxType.MAGIC, volume = 0.70f)
         val outX = WorldBounds.HOUSE_X
         val outY = WorldBounds.HOUSE_Y + 125f
         _uiState.update { cur ->
@@ -967,6 +1012,11 @@ class GameViewModel(
                 activePanel = ActivePanel.NONE,
                 currentZone = WorldLayout.zoneNameFor(outX, outY),
                 inCombatZone = false,
+                teleportFxTimer = 1.35f,
+                teleportFxDuration = 1.35f,
+                teleportFxX = outX,
+                teleportFxY = outY,
+                teleportFxTier = resolveTeleportTier(cur.save),
                 popups = cur.popups + createPopup("Kembali ke Lembah Agung", outX, outY - 46f, 0xFF3CCB7F)
             )
         }
@@ -1520,31 +1570,136 @@ class GameViewModel(
                         }
                     }
 
-                    // Active Raid Boss arena magma AoE pulse
+                    // Active Raid Boss AI: Patrol, 4-Directional Chase, & Elemental AoE Strike inside its own Arena
                     val activeRaid = currentActiveRaid()
                     var nextBossTelegraph = 0f
-                    if (!state.inEstate && activeRaid != null && state.activePanel == ActivePanel.NONE) {
-                        val distToBoss = WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y)
-                        if (distToBoss < 270f) {
-                            bossPulseTimer += dt
-                            if (bossPulseTimer >= 3.0f && bossPulseTimer < 4.4f) {
-                                nextBossTelegraph = ((bossPulseTimer - 3.0f) / 1.4f).coerceIn(0f, 1f)
-                            } else if (bossPulseTimer >= 4.4f) {
+                    var nextBossX = state.bossX
+                    var nextBossY = state.bossY
+                    var nextBossFacing = state.bossFacing
+                    var nextBossIsMoving = false
+                    var nextBossAttackAnimTimer = max(0f, state.bossAttackAnimTimer - dt)
+                    val bossAttackDuration = 0.72f
+
+                    if (activeRaid != null) {
+                        val arena = WorldBounds.raidArenaFor(activeRaid.bossId)
+                        if (bossAiTrackedRaidId != activeRaid.id) {
+                            bossAiTrackedRaidId = activeRaid.id
+                            nextBossX = arena.arenaX
+                            nextBossY = arena.arenaY
+                            nextBossFacing = AnimalFacing.DOWN
+                            nextBossAttackAnimTimer = 0f
+                            bossPulseTimer = 0f
+                            bossPatrolTargetX = arena.arenaX
+                            bossPatrolTargetY = arena.arenaY
+                            bossPatrolPause = 0.8f
+                        }
+
+                        if (!state.inEstate && state.activePanel == ActivePanel.NONE) {
+                            val bossSpeed = when (activeRaid.bossId) {
+                                "golem_titan" -> 96f
+                                "ignis_dragon" -> 118f
+                                else -> 132f
+                            }
+                            val maxMoveRadius = (arena.arenaRadius - 75f).coerceAtLeast(160f)
+                            val distToBoss = WorldLayout.distance(px, py, nextBossX, nextBossY)
+                            val distPlayerToArena = WorldLayout.distance(px, py, arena.arenaX, arena.arenaY)
+
+                            fun facingFromDelta(dx: Float, dy: Float, fallback: AnimalFacing): AnimalFacing =
+                                if (abs(dx) < 1f && abs(dy) < 1f) fallback
+                                else if (abs(dx) >= abs(dy)) {
+                                    if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
+                                } else {
+                                    if (dy >= 0f) AnimalFacing.DOWN else AnimalFacing.UP
+                                }
+
+                            if (nextBossAttackAnimTimer > 0f) {
+                                // Boss stays planted while performing its full directional fight animation
+                                nextBossIsMoving = false
+                            } else if (distPlayerToArena <= arena.arenaRadius + 190f) {
+                                // Player is engaging in/near the arena -> Chase & Attack!
+                                val dxP = px - nextBossX
+                                val dyP = py - nextBossY
+                                nextBossFacing = facingFromDelta(dxP, dyP, nextBossFacing)
+
+                                if (distToBoss < 340f) {
+                                    val pulseRate = if (distToBoss < 185f) 1.18f else 0.92f
+                                    bossPulseTimer += dt * pulseRate
+                                } else {
+                                    bossPulseTimer = max(0f, bossPulseTimer - dt * 0.6f)
+                                }
+
+                                if (bossPulseTimer >= 2.8f && bossPulseTimer < 4.1f) {
+                                    // Windup telegraph before heavy strike
+                                    nextBossTelegraph = ((bossPulseTimer - 2.8f) / 1.3f).coerceIn(0f, 1f)
+                                    nextBossIsMoving = false
+                                } else if (bossPulseTimer >= 4.1f) {
+                                    bossPulseTimer = 0f
+                                    nextBossAttackAnimTimer = bossAttackDuration
+                                    nextBossIsMoving = false
+                                    if (distToBoss < 235f) {
+                                        val bossDef = CombatCatalog.raidBossById[activeRaid.bossId]
+                                        val defMult = (1f - nextBuff.defBonusPercent / 100f).coerceIn(0.45f, 1f)
+                                        val bossDmg = ((bossDef?.attackDamage ?: 65) * defMult).toInt().coerceAtLeast(1)
+                                        curHp = (curHp - bossDmg).coerceAtLeast(0)
+                                        hitFlash = 0.45f
+                                        val strikeLabel = when (activeRaid.bossId) {
+                                            "golem_titan" -> "HANTAMAN KRISTAL"
+                                            "ignis_dragon" -> "SEMBURAN NAGA"
+                                            else -> "TEBASAN ABYSSAL"
+                                        }
+                                        newPopups += createPopup("$strikeLabel -$bossDmg!", px, py - 54f, 0xFFFF5252)
+                                    }
+                                } else if (distToBoss > 142f) {
+                                    // Smoothly stride toward player within arena leash
+                                    val step = bossSpeed * dt
+                                    val invD = 1f / distToBoss.coerceAtLeast(1f)
+                                    var candX = nextBossX + dxP * invD * step
+                                    var candY = nextBossY + dyP * invD * step
+                                    val offX = candX - arena.arenaX
+                                    val offY = candY - arena.arenaY
+                                    val offDist = kotlin.math.hypot(offX.toDouble(), offY.toDouble()).toFloat()
+                                    if (offDist > maxMoveRadius) {
+                                        val clampScale = maxMoveRadius / offDist
+                                        candX = arena.arenaX + offX * clampScale
+                                        candY = arena.arenaY + offY * clampScale
+                                    }
+                                    val movedDist = WorldLayout.distance(nextBossX, nextBossY, candX, candY)
+                                    if (movedDist > 0.25f) {
+                                        nextBossX = candX
+                                        nextBossY = candY
+                                        nextBossIsMoving = true
+                                    }
+                                }
+                            } else {
+                                // Calm Patrol inside its own Arena when no player is engaging
                                 bossPulseTimer = 0f
-                                if (distToBoss < 195f) {
-                                    val bossDef = CombatCatalog.raidBossById[activeRaid.bossId]
-                                    val defMult = (1f - nextBuff.defBonusPercent / 100f).coerceIn(0.45f, 1f)
-                                    val bossDmg = ((bossDef?.attackDamage ?: 28) * defMult).toInt().coerceAtLeast(1)
-                                    curHp = (curHp - bossDmg).coerceAtLeast(0)
-                                    hitFlash = 0.45f
-                                    newPopups += createPopup("API BOS -$bossDmg!", px, py - 54f, 0xFFFF5252)
+                                if (bossPatrolPause > 0f) {
+                                    bossPatrolPause -= dt
+                                    nextBossIsMoving = false
+                                } else {
+                                    val pdx = bossPatrolTargetX - nextBossX
+                                    val pdy = bossPatrolTargetY - nextBossY
+                                    val pdist = kotlin.math.hypot(pdx.toDouble(), pdy.toDouble()).toFloat()
+                                    if (pdist < 24f) {
+                                        val ang = Random.nextFloat() * (kotlin.math.PI.toFloat() * 2f)
+                                        val rad = Random.nextFloat() * (arena.arenaRadius * 0.56f)
+                                        bossPatrolTargetX = arena.arenaX + kotlin.math.cos(ang) * rad
+                                        bossPatrolTargetY = arena.arenaY + kotlin.math.sin(ang) * rad
+                                        bossPatrolPause = 1.0f + Random.nextFloat() * 1.4f
+                                        nextBossIsMoving = false
+                                    } else {
+                                        val step = (bossSpeed * 0.62f * dt).coerceAtMost(pdist)
+                                        nextBossX += (pdx / pdist) * step
+                                        nextBossY += (pdy / pdist) * step
+                                        nextBossFacing = facingFromDelta(pdx, pdy, nextBossFacing)
+                                        nextBossIsMoving = true
+                                    }
                                 }
                             }
-                        } else {
-                            bossPulseTimer = 0f
                         }
                     } else {
                         bossPulseTimer = 0f
+                        bossAiTrackedRaidId = null
                     }
 
                     // Safe rescue respawn at House if defeated
@@ -1888,7 +2043,7 @@ class GameViewModel(
                     val target = if (state.inEstate) {
                         findNearestTargetInEstate(px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals)
                     } else {
-                        findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, activeRaid)
+                        findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, activeRaid, nextBossX, nextBossY)
                     }
 
                     val zoneLabel = if (state.inEstate) {
@@ -1915,6 +2070,12 @@ class GameViewModel(
                         playerHitFlash = hitFlash,
                         bossTelegraphProgress = nextBossTelegraph,
                         bossHitFlash = max(0f, state.bossHitFlash - dt),
+                        bossX = nextBossX,
+                        bossY = nextBossY,
+                        bossFacing = nextBossFacing,
+                        bossIsMoving = nextBossIsMoving,
+                        bossAttackAnimTimer = nextBossAttackAnimTimer,
+                        bossAttackAnimDuration = bossAttackDuration,
                         worldTime = state.worldTime + dt,
                         nodes = updatedNodes,
                         monsters = updatedMonsters,
@@ -1929,6 +2090,10 @@ class GameViewModel(
                         fishing = nextFishing,
                         particles = updatedParticles,
                         screenShakeTimer = max(0f, state.screenShakeTimer - dt),
+                        teleportFxTimer = if (wasDefeatedThisTick) 1.35f else max(0f, state.teleportFxTimer - dt),
+                        teleportFxX = if (wasDefeatedThisTick) px else state.teleportFxX,
+                        teleportFxY = if (wasDefeatedThisTick) py else state.teleportFxY,
+                        teleportFxTier = if (wasDefeatedThisTick) resolveTeleportTier(updatedSave) else state.teleportFxTier,
                         dayTimePhase = nextDayPhase,
                         isRaining = nextIsRaining,
                         weatherTimerSec = nextWeatherTimer,
@@ -2033,7 +2198,7 @@ class GameViewModel(
         val py = state.playerY
         val hitMonsters = state.monsters.filter { it.isAlive && WorldLayout.distance(px, py, it.x, it.y) <= 210f }
         val activeRaid = currentActiveRaid()
-        val nearRaid = activeRaid != null && WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y) <= 250f
+        val nearRaid = activeRaid != null && WorldLayout.distance(px, py, state.bossX, state.bossY) <= 275f
 
         emitSfx(SfxType.SKILL, volume = 0.88f, pitchJitter = 0.03f)
         _uiState.update {
@@ -2211,8 +2376,8 @@ class GameViewModel(
             return
         }
         val (dmg, isCrit, wFx) = computeCombatDamage(state.save, isSkill, isBoss = true)
-        val bx = WorldBounds.RAID_ARENA_X
-        val by = WorldBounds.RAID_ARENA_Y
+        val bx = state.bossX
+        val by = state.bossY
         if (!isSkill) {
             emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
         }
@@ -3892,7 +4057,8 @@ class GameViewModel(
         val state = _uiState.value
         val existingActive = currentActiveRaid()
         if (existingActive != null) {
-            showBanner("Bos Raid ${existingActive.bossName} sedang aktif di Kawah Naga! Ayo lawan bersama!")
+            val existingArena = WorldBounds.raidArenaFor(existingActive.bossId)
+            showBanner("Bos Raid ${existingActive.bossName} sedang aktif di ${existingArena.arenaName}! Ayo lawan bersama!")
             return
         }
         val today = todayDateKey()
@@ -3901,17 +4067,26 @@ class GameViewModel(
             return
         }
         if (!inFlightCloudActions.add("summon_raid")) return
+        val spawnArena = WorldBounds.raidArenaFor(bossDef.id)
         viewModelScope.launch {
             try {
                 val res = repository.summonBossRaid(bossDef, state.save.displayName, currentParty()?.id)
                 res.fold(
                     onSuccess = {
                         _uiState.update { cur ->
-                            cur.copy(save = cur.save.withDailyRaidIncrement(today))
+                            cur.copy(
+                                save = cur.save.withDailyRaidIncrement(today),
+                                bossX = spawnArena.arenaX,
+                                bossY = spawnArena.arenaY,
+                                bossFacing = AnimalFacing.DOWN,
+                                bossIsMoving = false,
+                                bossAttackAnimTimer = 0f,
+                                bossTelegraphProgress = 0f
+                            )
                         }
                         saveImmediately()
                         val used = _uiState.value.save.effectiveDailyRaidCount(today)
-                        showBanner("${bossDef.name} bangkit di Kawah Naga! (Raid hari ini: $used/5)")
+                        showBanner("${bossDef.name} bangkit di ${spawnArena.arenaName}! (Raid hari ini: $used/5)")
                     },
                     onFailure = { err -> showBanner(err.localizedMessage ?: "Gagal memanggil Bos Raid.") }
                 )
@@ -4114,20 +4289,24 @@ class GameViewModel(
         nodes: List<ResourceNode>,
         monsters: List<WorldMonster>,
         save: PlayerSave,
-        activeRaid: BossRaidSession?
+        activeRaid: BossRaidSession?,
+        bossX: Float = _uiState.value.bossX,
+        bossY: Float = _uiState.value.bossY
     ): NearbyTarget? {
         var bestDist = 115f
         var best: NearbyTarget? = null
 
-        // 0. Active Raid Boss in Kawah Naga Arena (large boss hitbox!)
+        // 0. Active Raid Boss at its live Arena position (large boss hitbox!)
         if (activeRaid != null && activeRaid.status == "ACTIVE" && activeRaid.currentHp > 0L) {
-            val bossDist = WorldLayout.distance(px, py, WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y)
-            if (bossDist < 195f) {
+            val bossDist = WorldLayout.distance(px, py, bossX, bossY)
+            if (bossDist < 235f) {
                 return NearbyTarget.RaidBoss(
                     raidId = activeRaid.id,
                     bossName = activeRaid.bossName,
                     currentHp = activeRaid.currentHp,
-                    maxHp = activeRaid.maxHp
+                    maxHp = activeRaid.maxHp,
+                    worldX = bossX,
+                    worldY = bossY
                 )
             }
         }
@@ -4147,10 +4326,17 @@ class GameViewModel(
             return NearbyTarget.Monster(bestMonster)
         }
 
-        // 0c. Raid Boss Summoning Altar in Kawah Naga
-        val altarDist = WorldLayout.distance(px, py, WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y)
-        if (altarDist < 120f) {
-            return NearbyTarget.RaidAltar()
+        // 0c. Raid Boss Summoning Altars (all 3 distinct arenas across the continent!)
+        for (arena in WorldBounds.raidArenas) {
+            val altarDist = WorldLayout.distance(px, py, arena.altarX, arena.altarY)
+            if (altarDist < 130f) {
+                return NearbyTarget.RaidAltar(
+                    altarName = arena.altarLabel,
+                    bossId = arena.bossId,
+                    worldX = arena.altarX,
+                    worldY = arena.altarY
+                )
+            }
         }
 
         // 1. Resource nodes (Trees & Mines)

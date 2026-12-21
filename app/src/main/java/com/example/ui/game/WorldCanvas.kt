@@ -312,6 +312,18 @@ fun WorldCanvas(
 
                 // Player Character
                 depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
+                if (state.teleportFxTimer > 0f) {
+                    depthQueue.add((state.teleportFxY + 34f) to {
+                        drawTeleportVfx(
+                            x = state.teleportFxX,
+                            y = state.teleportFxY,
+                            timer = state.teleportFxTimer,
+                            duration = state.teleportFxDuration,
+                            tier = state.teleportFxTier,
+                            atlas = atlas
+                        )
+                    })
+                }
 
                 depthQueue.sortBy { it.first }
                 for ((_, drawEntity) in depthQueue) {
@@ -437,10 +449,23 @@ fun WorldCanvas(
                 }
             }
 
-            // Active Multiplayer Raid Boss inside Kawah Naga
-            if (activeRaid != null) {
-                depthQueue.add((WorldBounds.RAID_ARENA_Y + 76f) to {
-                    drawRaidBossEntity(activeRaid, state.bossHitFlash, state.bossTelegraphProgress, t, labelPaint, atlas)
+            // Active Multiplayer Raid Boss at its live Arena position
+            if (activeRaid != null && inView(state.bossX, state.bossY)) {
+                depthQueue.add((state.bossY + 76f) to {
+                    drawRaidBossEntity(
+                        raid = activeRaid,
+                        bossX = state.bossX,
+                        bossY = state.bossY,
+                        bossFacing = state.bossFacing,
+                        bossIsMoving = state.bossIsMoving,
+                        bossAttackAnimTimer = state.bossAttackAnimTimer,
+                        bossAttackAnimDuration = state.bossAttackAnimDuration,
+                        bossHitFlash = state.bossHitFlash,
+                        telegraphProgress = state.bossTelegraphProgress,
+                        t = t,
+                        labelPaint = labelPaint,
+                        atlas = atlas
+                    )
                 })
             }
 
@@ -491,6 +516,18 @@ fun WorldCanvas(
 
             // Player Character + Walk Dust + Chop/Sword Swing Arc + Title + Emote Bubble
             depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
+            if (state.teleportFxTimer > 0f) {
+                depthQueue.add((state.teleportFxY + 34f) to {
+                    drawTeleportVfx(
+                        x = state.teleportFxX,
+                        y = state.teleportFxY,
+                        timer = state.teleportFxTimer,
+                        duration = state.teleportFxDuration,
+                        tier = state.teleportFxTier,
+                        atlas = atlas
+                    )
+                })
+            }
 
             // Sort back-to-front by footY so player naturally walks behind/in front of buildings & trees!
             depthQueue.sortBy { it.first }
@@ -1742,7 +1779,7 @@ private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, 
 private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
     val pulse = 1f + 0.14f * sin(t * 6f)
     val isHostile = target is NearbyTarget.Monster || target is NearbyTarget.RaidBoss
-    val ringRadius = if (target is NearbyTarget.RaidBoss) 96f else 42f
+    val ringRadius = if (target is NearbyTarget.RaidBoss) 118f else 42f
     val outerColor = if (isHostile) Color(0xFFFF5252) else Color(0xFFF2C14E)
     val fillColor = if (isHostile) Color(0xFFFF5252) else Color(0xFF3CCB7F)
     drawCircle(
@@ -1755,6 +1792,47 @@ private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
         color = fillColor.copy(alpha = 0.22f),
         radius = (ringRadius - 6f) * pulse,
         center = Offset(target.worldX, target.worldY + 6f)
+    )
+}
+
+private fun DrawScope.drawTeleportVfx(
+    x: Float,
+    y: Float,
+    timer: Float,
+    duration: Float,
+    tier: Int,
+    atlas: GameSpriteAtlas
+) {
+    val frames = atlas.getTeleportFxFrames(tier)
+    if (frames.isEmpty()) return
+    val dur = duration.coerceAtLeast(0.1f)
+    val progress = (1f - (timer / dur)).coerceIn(0f, 0.999f)
+    val frameIdx = (progress * frames.size).toInt().coerceIn(0, frames.lastIndex)
+
+    // Soft elemental ground aura peaking at the teleport flash
+    val glowColor = when (tier) {
+        3 -> Color(0xFFFFD54F)
+        2 -> Color(0xFFCE7BFF)
+        else -> Color(0xFF64E3FF)
+    }
+    val peakAlpha = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(glowColor.copy(alpha = 0.34f * peakAlpha), Color.Transparent),
+            center = Offset(x, y + 18f),
+            radius = 92f
+        ),
+        radius = 92f,
+        center = Offset(x, y + 18f)
+    )
+
+    // Calibrated specifically to player character proportions (player height = 118f, feet at y + 24f)
+    drawSprite(
+        bitmap = frames[frameIdx],
+        cx = x,
+        bottomY = y + 48f,
+        targetHeight = 196f,
+        alpha = 0.96f
     )
 }
 

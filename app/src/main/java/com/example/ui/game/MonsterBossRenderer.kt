@@ -379,6 +379,12 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
 
 fun DrawScope.drawRaidBossEntity(
     raid: BossRaidSession,
+    bossX: Float,
+    bossY: Float,
+    bossFacing: AnimalFacing,
+    bossIsMoving: Boolean,
+    bossAttackAnimTimer: Float,
+    bossAttackAnimDuration: Float,
     bossHitFlash: Float,
     telegraphProgress: Float,
     t: Float,
@@ -386,63 +392,114 @@ fun DrawScope.drawRaidBossEntity(
     atlas: GameSpriteAtlas
 ) {
     if (raid.status != "ACTIVE" || raid.currentHp <= 0L) return
-    val bx = WorldBounds.RAID_ARENA_X
-    val hover = sin(t * 2.8f) * 8f
-    val by = WorldBounds.RAID_ARENA_Y + hover
+    val bx = bossX
+    val by = bossY
     val def = CombatCatalog.raidBossById[raid.bossId]
     val glow = Color(def?.glowHex ?: 0xFFFFB74D)
 
-    // AoE Boss Telegraph Danger Circle
+    // Colossal Boss Size scaled by Tier (2.5x - 3.0x player height!)
+    val targetHeight = when (raid.bossId) {
+        "golem_titan" -> 290f
+        "ignis_dragon" -> 325f
+        "abyssal_kronos" -> 345f
+        else -> 310f
+    }
+    val footY = by + 76f
+
+    // AoE Boss Telegraph Danger Circle centered on Boss's LIVE position
     if (telegraphProgress > 0f) {
         drawCircle(
-            color = Color(0xFFFF3D3D).copy(alpha = 0.16f + telegraphProgress * 0.28f),
-            radius = 195f * telegraphProgress,
-            center = Offset(WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y)
+            color = Color(0xFFFF3D3D).copy(alpha = 0.18f + telegraphProgress * 0.30f),
+            radius = 235f * telegraphProgress,
+            center = Offset(bx, by + 16f)
         )
         drawCircle(
-            color = Color(0xFFFF8A65).copy(alpha = 0.85f),
-            radius = 195f,
-            center = Offset(WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y),
-            style = Stroke(width = 5f)
+            color = glow.copy(alpha = 0.88f),
+            radius = 235f,
+            center = Offset(bx, by + 16f),
+            style = Stroke(width = 5.5f)
         )
     }
 
-    // Colossal Grounded Shadow & Aura
-    drawGroundedShadow(bx, WorldBounds.RAID_ARENA_Y + 66f, 190f, 52f, alpha = 0.62f)
-    drawCircle(glow.copy(alpha = 0.22f + 0.14f * sin(t * 4f)), 112f, Offset(bx, by - 16f))
+    // Colossal Grounded Shadow & Elemental Aura
+    drawGroundedShadow(bx, footY - 8f, targetHeight * 0.78f, targetHeight * 0.22f, alpha = 0.62f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(glow.copy(alpha = 0.30f + 0.14f * sin(t * 3.8f)), Color.Transparent),
+            center = Offset(bx, by - 12f),
+            radius = targetHeight * 0.56f
+        ),
+        radius = targetHeight * 0.56f,
+        center = Offset(bx, by - 12f)
+    )
 
-    val bossFrameIdx = when {
-        bossHitFlash > 0.10f -> 3
-        telegraphProgress > 0.45f -> 2
-        telegraphProgress > 0.05f -> 1
-        ((t * 1.8f).toInt() % 2) == 1 -> 1
-        else -> 0
+    // 4-Directional Run & Fight Sprite Sheet Animation
+    val bossSheets = atlas.getRaidBossSheet(raid.bossId)
+    val runFrames = when (bossFacing) {
+        AnimalFacing.DOWN -> bossSheets.run.down
+        AnimalFacing.UP -> bossSheets.run.up
+        AnimalFacing.LEFT -> bossSheets.run.left
+        AnimalFacing.RIGHT -> bossSheets.run.right
     }
-    val (bossSprite, bossTint) = when (raid.bossId) {
-        "golem_titan" -> atlas.bossTitanFrames[bossFrameIdx] to null
-        "abyssal_kronos" -> atlas.bossTitanFrames[bossFrameIdx] to Color(0xFF7B3FF2).copy(alpha = 0.24f)
-        else -> atlas.bossDragon to null
+    val fightFrames = when (bossFacing) {
+        AnimalFacing.DOWN -> bossSheets.fight.down
+        AnimalFacing.UP -> bossSheets.fight.up
+        AnimalFacing.LEFT -> bossSheets.fight.left
+        AnimalFacing.RIGHT -> bossSheets.fight.right
     }
-    val bossBreathe = 1f + sin(t * 2.6f) * 0.03f
+
+    val bossSprite = when {
+        bossAttackAnimTimer > 0f -> {
+            val dur = bossAttackAnimDuration.coerceAtLeast(0.1f)
+            val progress = (1f - (bossAttackAnimTimer / dur)).coerceIn(0f, 0.999f)
+            val idx = (progress * fightFrames.size).toInt().coerceIn(0, fightFrames.lastIndex)
+            fightFrames[idx]
+        }
+        telegraphProgress > 0.05f -> {
+            val windupIdx = if (telegraphProgress > 0.55f) 1.coerceAtMost(fightFrames.lastIndex) else 0
+            fightFrames[windupIdx]
+        }
+        bossIsMoving -> {
+            val idx = ((t * 8.5f).toInt() % runFrames.size).coerceIn(0, runFrames.lastIndex)
+            runFrames[idx]
+        }
+        else -> runFrames[0]
+    }
+
+    val bossBreathe = if (bossIsMoving || bossAttackAnimTimer > 0f) 1f else 1f + sin(t * 2.6f) * 0.022f
     drawSprite(
         bitmap = bossSprite,
         cx = bx,
-        bottomY = by + 76f,
-        targetHeight = 215f,
+        bottomY = footY,
+        targetHeight = targetHeight,
         hitFlash = bossHitFlash > 0f,
-        tintOverlay = bossTint,
         scaleX = 2f - bossBreathe,
         scaleY = bossBreathe
     )
 
-    // World Boss Nameplate & HP Bar
-    val hpBarY = by - 148f
-    drawRoundRect(Color(0xFF140D10), Offset(bx - 82f, hpBarY), Size(164f, 14f), CornerRadius(7f, 7f))
+    // Impact burst sparks when struck
+    if (bossHitFlash > 0f) {
+        val p = 1f - (bossHitFlash / 0.26f).coerceIn(0f, 1f)
+        for (i in 0..7) {
+            val ang = i * (PI.toFloat() / 4f) + 0.3f
+            val r = 28f + p * 64f
+            drawCircle(
+                color = glow.copy(alpha = (1f - p) * 0.9f),
+                radius = 7f * (1f - p) + 2f,
+                center = Offset(bx + cos(ang) * r, by - 40f + sin(ang) * r)
+            )
+        }
+    }
+
+    // World Boss Nameplate & Colossal HP Bar
+    val hpBarW = 210f
+    val hpBarY = footY - targetHeight - 16f
+    drawRoundRect(Color(0xFF140D10), Offset(bx - hpBarW / 2f, hpBarY), Size(hpBarW, 16f), CornerRadius(8f, 8f))
     drawRoundRect(
-        brush = Brush.horizontalGradient(listOf(Color(0xFFFF5252), Color(0xFFFFB74D))),
-        topLeft = Offset(bx - 80f, hpBarY + 2f),
-        size = Size(160f * raid.hpFraction, 10f),
-        cornerRadius = CornerRadius(5f, 5f)
+        brush = Brush.horizontalGradient(listOf(Color(0xFFFF5252), glow)),
+        topLeft = Offset(bx - hpBarW / 2f + 2f, hpBarY + 2f),
+        size = Size((hpBarW - 4f) * raid.hpFraction, 12f),
+        cornerRadius = CornerRadius(6f, 6f)
     )
     drawContext.canvas.nativeCanvas.drawText("★ BOS RAID: ${raid.bossName}", bx, hpBarY - 10f, labelPaint)
 }

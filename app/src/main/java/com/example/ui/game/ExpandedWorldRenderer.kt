@@ -413,33 +413,41 @@ fun DrawScope.drawExpandedContinentTerrain(
             drawLine(Color(0xFFFF3D00).copy(alpha = lavaPulse * 0.45f), start, end, strokeWidth = 18f, cap = StrokeCap.Round)
             drawLine(Color(0xFFFFAB40).copy(alpha = lavaPulse), start, end, strokeWidth = 6f, cap = StrokeCap.Round)
         }
-        // Grand Raid Boss Arena (Kawah Naga Agung)
-        if (pointVisible(WorldBounds.RAID_ARENA_X, WorldBounds.RAID_ARENA_Y, WorldBounds.RAID_ARENA_RADIUS + 140f)) {
-            val ax = WorldBounds.RAID_ARENA_X
-            val ay = WorldBounds.RAID_ARENA_Y
-            val ar = WorldBounds.RAID_ARENA_RADIUS
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFF5722).copy(alpha = 0.24f), Color(0xFF2B1214).copy(alpha = 0.72f), Color.Transparent),
-                    center = Offset(ax, ay),
-                    radius = ar + 60f
-                ),
-                radius = ar + 60f,
-                center = Offset(ax, ay)
+    }
+
+    // L. ALL 3 DISTINCT RAID BOSS ARENAS (Tier I Crystal, Tier II Volcanic, Tier III Abyssal)
+    for (arena in WorldBounds.raidArenas) {
+        if (!pointVisible(arena.arenaX, arena.arenaY, arena.arenaRadius + 140f)) continue
+        val ax = arena.arenaX
+        val ay = arena.arenaY
+        val ar = arena.arenaRadius
+        val primary = Color(arena.primaryHex)
+        val glow = Color(arena.glowHex)
+        val darkCenter = when (arena.tier) {
+            1 -> Color(0xFF0E2438).copy(alpha = 0.72f)
+            3 -> Color(0xFF220B2E).copy(alpha = 0.76f)
+            else -> Color(0xFF2B1214).copy(alpha = 0.72f)
+        }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(primary.copy(alpha = 0.24f), darkCenter, Color.Transparent),
+                center = Offset(ax, ay),
+                radius = ar + 60f
+            ),
+            radius = ar + 60f,
+            center = Offset(ax, ay)
+        )
+        drawCircle(primary.copy(alpha = 0.58f + 0.25f * sin(t * 2.5f + arena.tier)), radius = ar, center = Offset(ax, ay), style = Stroke(width = 8f))
+        drawCircle(glow.copy(alpha = 0.45f), radius = ar * 0.68f, center = Offset(ax, ay), style = Stroke(width = 4f))
+        drawCircle(primary.copy(alpha = 0.35f), radius = ar * 0.34f, center = Offset(ax, ay), style = Stroke(width = 3f))
+        for (i in 0 until 8) {
+            val ang = i * (PI.toFloat() / 4f)
+            drawLine(
+                color = glow.copy(alpha = 0.38f),
+                start = Offset(ax + cos(ang) * ar * 0.36f, ay + sin(ang) * ar * 0.36f),
+                end = Offset(ax + cos(ang) * ar * 0.96f, ay + sin(ang) * ar * 0.96f),
+                strokeWidth = 3f
             )
-            drawCircle(Color(0xFFFF6E40).copy(alpha = 0.55f + 0.25f * sin(t * 2.5f)), radius = ar, center = Offset(ax, ay), style = Stroke(width = 8f))
-            drawCircle(Color(0xFFFFCA28).copy(alpha = 0.45f), radius = ar * 0.68f, center = Offset(ax, ay), style = Stroke(width = 4f))
-            drawCircle(Color(0xFFFF5252).copy(alpha = 0.35f), radius = ar * 0.34f, center = Offset(ax, ay), style = Stroke(width = 3f))
-            // 8 Ritual Runic Spokes
-            for (i in 0 until 8) {
-                val ang = i * (PI.toFloat() / 4f)
-                drawLine(
-                    color = Color(0xFFFFAB40).copy(alpha = 0.38f),
-                    start = Offset(ax + cos(ang) * ar * 0.36f, ay + sin(ang) * ar * 0.36f),
-                    end = Offset(ax + cos(ang) * ar * 0.96f, ay + sin(ang) * ar * 0.96f),
-                    strokeWidth = 3f
-                )
-            }
         }
     }
 
@@ -654,14 +662,16 @@ fun DrawScope.drawExpandedContinentTerrain(
         }
     }
 
-    // Subtle regional ground title banner near Raid Altar
-    if (pointVisible(WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y, 260f)) {
-        drawContext.canvas.nativeCanvas.drawText(
-            "KAWAH NAGA AGUNG",
-            WorldBounds.RAID_ARENA_X,
-            WorldBounds.RAID_ARENA_Y - WorldBounds.RAID_ARENA_RADIUS - 24f,
-            labelPaint
-        )
+    // Subtle regional ground title banners near each Raid Arena
+    for (arena in WorldBounds.raidArenas) {
+        if (pointVisible(arena.arenaX, arena.arenaY, arena.arenaRadius + 260f)) {
+            drawContext.canvas.nativeCanvas.drawText(
+                arena.arenaName.uppercase(),
+                arena.arenaX,
+                arena.arenaY - arena.arenaRadius - 24f,
+                labelPaint
+            )
+        }
     }
 }
 
@@ -894,15 +904,17 @@ fun addExpandedContinentProps(
 ) {
     fun vis(x: Float, y: Float) = x in cullMinX..cullMaxX && y in cullMinY..cullMaxY
 
-    // 1. RAID CANDI ALTAR (Kawah Naga Agung)
-    if (vis(WorldBounds.RAID_ALTAR_X, WorldBounds.RAID_ALTAR_Y)) {
-        val ax = WorldBounds.RAID_ALTAR_X
-        val ay = WorldBounds.RAID_ALTAR_Y + 34f
+    // 1. ALL 3 DISTINCT RAID CANDI ALTARS (Tier I Crystal, Tier II Kawah Naga, Tier III Abyssal)
+    for (arena in WorldBounds.raidArenas) {
+        if (!vis(arena.altarX, arena.altarY)) continue
+        val ax = arena.altarX
+        val ay = arena.altarY + 34f
+        val glowCol = Color(arena.primaryHex)
         depthQueue.add(ay to {
             drawBuildingFoundation(ax, ay - 16f, width = 148f, height = 46f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFF6E40).copy(alpha = 0.35f + 0.20f * sin(t * 3.5f)), Color.Transparent),
+                    colors = listOf(glowCol.copy(alpha = 0.35f + 0.20f * sin(t * 3.5f + arena.tier)), Color.Transparent),
                     center = Offset(ax, ay - 52f),
                     radius = 96f
                 ),
@@ -910,7 +922,7 @@ fun addExpandedContinentProps(
                 center = Offset(ax, ay - 52f)
             )
             drawSprite(atlas.candiAltar, cx = ax, bottomY = ay, targetHeight = 148f)
-            drawContext.canvas.nativeCanvas.drawText("Altar Raid Bos", ax, ay + 24f, labelPaint)
+            drawContext.canvas.nativeCanvas.drawText(arena.altarLabel, ax, ay + 24f, labelPaint)
         })
     }
 

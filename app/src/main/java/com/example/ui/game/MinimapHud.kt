@@ -209,14 +209,24 @@ fun MinimapHud(
                 drawOval(Color(0xFF9DE3FA), Offset((WorldBounds.FROST_LAKE_X - WorldBounds.FROST_LAKE_RX) * sx, (WorldBounds.FROST_LAKE_Y - WorldBounds.FROST_LAKE_RY) * sy), Size(WorldBounds.FROST_LAKE_RX * 2f * sx, WorldBounds.FROST_LAKE_RY * 2f * sy))
                 drawOval(Color(0xFF28A4C4), Offset((WorldBounds.OASIS_X - WorldBounds.OASIS_RX) * sx, (WorldBounds.OASIS_Y - WorldBounds.OASIS_RY) * sy), Size(WorldBounds.OASIS_RX * 2f * sx, WorldBounds.OASIS_RY * 2f * sy))
 
-                // Raid Arena Ring
-                val arenaCenter = Offset(WorldBounds.RAID_ARENA_X * sx, WorldBounds.RAID_ARENA_Y * sy)
-                drawCircle(
-                    color = Color(0xFFFF6E40).copy(alpha = 0.65f),
-                    radius = WorldBounds.RAID_ARENA_RADIUS * sx,
-                    center = arenaCenter,
-                    style = Stroke(width = 1.6f)
-                )
+                // All 3 Distinct Raid Arena Rings
+                for (arena in WorldBounds.raidArenas) {
+                    val arenaCenter = Offset(arena.arenaX * sx, arena.arenaY * sy)
+                    drawCircle(
+                        color = Color(arena.primaryHex).copy(alpha = 0.72f),
+                        radius = arena.arenaRadius * sx,
+                        center = arenaCenter,
+                        style = Stroke(width = 1.6f)
+                    )
+                }
+                // Live Active Raid Boss marker
+                if (state.trackedRaidId != null) {
+                    drawCircle(
+                        color = Color(0xFFFF5252),
+                        radius = 3.2f,
+                        center = Offset(state.bossX * sx, state.bossY * sy)
+                    )
+                }
 
                 // House marker (Gold square)
                 drawRect(

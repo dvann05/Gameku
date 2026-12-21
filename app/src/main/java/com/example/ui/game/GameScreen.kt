@@ -967,10 +967,11 @@ fun GameScreen(
                 bossRaidsState = bossRaidsState,
                 onSummonBoss = viewModel::summonRaidBoss,
                 onClaimRaidReward = viewModel::claimRaidReward,
-                onTeleportToArena = {
-                    val crater = CombatCatalog.landmarks.firstOrNull { it.id == "dragon_crater" }
+                onTeleportToArena = { bossId ->
+                    val landmarkId = CombatCatalog.raidBossById[bossId]?.landmarkId ?: "dragon_crater"
+                    val arenaLandmark = CombatCatalog.landmarks.firstOrNull { it.id == landmarkId }
                         ?: CombatCatalog.landmarks.last()
-                    viewModel.fastTravelTo(crater)
+                    viewModel.fastTravelTo(arenaLandmark)
                 },
                 onClose = viewModel::closePanel
             )

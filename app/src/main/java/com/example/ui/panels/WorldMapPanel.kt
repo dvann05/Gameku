@@ -296,14 +296,16 @@ fun WorldMapPanel(
                                 drawLine(roadColor, Offset(12000f * sx, 3190f * sy), Offset(12000f * sx, 8350f * sy), strokeWidth = rw)
                                 drawLine(roadColor, Offset(5040f * sx, 8350f * sy), Offset(11820f * sx, 8350f * sy), strokeWidth = rw)
 
-                                // Raid Arena circle
-                                val arenaCenter = Offset(WorldBounds.RAID_ARENA_X * sx, WorldBounds.RAID_ARENA_Y * sy)
-                                drawCircle(
-                                    color = Color(0xFFFF6E40).copy(alpha = 0.72f),
-                                    radius = WorldBounds.RAID_ARENA_RADIUS * sx,
-                                    center = arenaCenter,
-                                    style = Stroke(width = 2.4f / mapZoom)
-                                )
+                                // All 3 Distinct Raid Arena circles
+                                for (arena in WorldBounds.raidArenas) {
+                                    val arenaCenter = Offset(arena.arenaX * sx, arena.arenaY * sy)
+                                    drawCircle(
+                                        color = Color(arena.primaryHex).copy(alpha = 0.78f),
+                                        radius = arena.arenaRadius * sx,
+                                        center = arenaCenter,
+                                        style = Stroke(width = 2.4f / mapZoom)
+                                    )
+                                }
 
                                 // Active Waypoint Route
                                 state.waypoint?.let { wp ->
