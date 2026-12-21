@@ -219,14 +219,6 @@ fun MinimapHud(
                         style = Stroke(width = 1.6f)
                     )
                 }
-                // Live Active Raid Boss marker
-                if (state.trackedRaidId != null) {
-                    drawCircle(
-                        color = Color(0xFFFF5252),
-                        radius = 3.2f,
-                        center = Offset(state.bossX * sx, state.bossY * sy)
-                    )
-                }
 
                 // House marker (Gold square)
                 drawRect(
@@ -268,18 +260,19 @@ fun MinimapHud(
                     )
                 }
 
-                // Active Raid Boss (Pulsing bright crimson/gold beacon)
+                // Active Raid Boss (Pulsing bright crimson/gold beacon at live Boss position)
                 if (activeRaid != null && activeRaid.status == "ACTIVE" && activeRaid.currentHp > 0L) {
+                    val bossCenter = Offset(state.bossX * sx, state.bossY * sy)
                     val pulse = 0.5f + 0.5f * sin(state.worldTime * 6f)
                     drawCircle(
                         color = Color(0xFFFF453A).copy(alpha = 0.35f + pulse * 0.35f),
                         radius = 5.5f + pulse * 3f,
-                        center = arenaCenter
+                        center = bossCenter
                     )
                     drawCircle(
                         color = SovereignGold,
                         radius = 3.6f,
-                        center = arenaCenter
+                        center = bossCenter
                     )
                 }
 

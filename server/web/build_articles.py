@@ -8,9 +8,29 @@ os.makedirs(UPDATES_DIR, exist_ok=True)
 
 ARTICLES = [
     {
+        "slug": "v1-30-0-bos-raid-raksasa-efek-teleportasi",
+        "version": "v1.30.0",
+        "badge": "v1.30.0 · Terbaru",
+        "date": "2026-12-22",
+        "date_label": "22 Desember 2026",
+        "cat": "dunia",
+        "cat_label": "Bos Raid & Efek Visual",
+        "img": "/assets/spr_boss_dragon.webp",
+        "title": "Bos Raid Raksasa 4-Arah, 3 Lokasi Arena Summon Berbeda & Efek Teleportasi Karakter 3 Tingkat",
+        "lead": "Ketiga Bos Raid kini bergerak aktif dalam 4 arah dengan ukuran raksasa dan arena summon terpisah di Dataran Kristal, Kawah Naga, serta Ngarai Obsidian — ditambah efek teleportasi sihir Dasar, Elit, hingga Master untuk karakter pemain.",
+        "intro": "Pembaruan v1.30.0 merombak total pertarungan Bos Raid dan pengalaman berpindah wilayah di Lembah Agung. Setiap Bos Raid kini memiliki spritesheet lari dan serangan 4-arah baru, AI patroli & kejar yang hidup, ukuran kolosal 2,5x–3x karakter, lokasi altar summon berbeda, serta efek teleportasi bercahaya khusus karakter pemain.",
+        "points": [
+            ("Bos Raid Raksasa 4-Arah & AI Gerak Aktif", "Titan Kristal Aether (Tier I), Raja Naga Ignis (Tier II), dan Maharaja Abyssal Kronos (Tier III) kini menggunakan spritesheet lari 6-frame dan serangan 5–6 frame 4-arah baru, berpatroli di arena, mengejar pemain saat bertarung, dan melepaskan serangan AoE elemen dari posisi aktifnya."),
+            ("Ukuran Kolosal 2,5x–3x Karakter Pemain", "Skala visual Bos Raid diperbesar drastis (Tier I 290px, Tier II 325px, Tier III 345px) lengkap dengan bayangan lebar, aura elemen, telegraph bahaya real-time, dan bar HP raksasa di atas kepala."),
+            ("3 Lokasi Summon & Arena Berbeda", "Setiap bos kini memiliki Altar Candi & arena runic terpisah: Titan Kristal di Dataran Tinggi Kristal, Raja Naga Ignis di Kawah Naga Agung, dan Maharaja Abyssal Kronos di Ngarai Obsidian (Kuil Abyssal) — lengkap dengan penanda Peta Dunia, Minimap, dan tombol Teleport otomatis ke arena bos aktif."),
+            ("Efek Teleportasi Karakter 3 Tingkat (Dasar, Elit, Master)", "Setiap kali karakter pemain berteleportasi via Peta Dunia, Raid, Party, masuk/keluar Wilayahku, atau pulih di Rumah, muncul animasi lingkaran sihir bercahaya 28-frame yang otomatis meningkat sesuai kostum/level: Dasar (Biru Aether), Elit (Ungu Arcane), hingga Master (Sayap Emas Maharaja).")
+        ],
+        "featured": True
+    },
+    {
         "slug": "v1-29-6-p2p-trade-party-peternakan-baru",
         "version": "v1.29.6",
-        "badge": "v1.29.6 · Terbaru",
+        "badge": "v1.29.6",
         "date": "2026-12-21",
         "date_label": "21 Desember 2026",
         "cat": "karakter",
@@ -25,7 +45,7 @@ ARTICLES = [
             ("5 Kandang Peternakan Baru & Rantai Baju Zirah", "Tambahan Kandang Domba Putih/Hitam, Kelinci, Sapi, dan Merpati terbang bebas di Wilayahku, panen sekaligus dari atas atap kandang, pindah kandang grid 80×80, ekspansi luas Wilayahku Lv.1–12, serta rantai crafting Kain hingga Baju Zirah Agung Aether."),
             ("Paket Starter Baru & Optimasi Build APK Sideload", "Karakter baru langsung mendapat 1.000 koin, 20 Potion HP, 20 Roti Hangat, dan Pedang Kayu Latihan terpasang. Build APK kini menggunakan -dontobfuscate untuk membantu mengurangi false-positive Google Play Protect sambil tetap tersegel sertifikat rilis resmi.")
         ],
-        "featured": True
+        "featured": False
     },
     {
         "slug": "v1-27-0-12-kayu-bioma-resep-misi-baru",
@@ -446,7 +466,7 @@ for idx, a in enumerate(ARTICLES):
         <a href="/updates" class="active">Apa yang Baru?</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
-        <a href="/download/LembahAgung-v1.29.6.apk" download class="nav-cta">Unduh v1.29.6</a>
+        <a href="/download/LembahAgung-v1.30.0.apk" download class="nav-cta">Unduh v1.30.0</a>
       </nav>
     </div>
   </header>
@@ -480,10 +500,10 @@ for idx, a in enumerate(ARTICLES):
 
         <div class="cta-box">
           <div>
-            <strong>Mainkan Versi Terbaru Lembah Agung (v1.29.6)</strong>
+            <strong>Mainkan Versi Terbaru Lembah Agung (v1.30.0)</strong>
             <span>Unduh langsung APK resmi Android (33,8 MB) — gratis &amp; aman via HTTPS.</span>
           </div>
-          <a href="/download/LembahAgung-v1.29.6.apk" download class="btn-dl">Unduh APK v1.29.6</a>
+          <a href="/download/LembahAgung-v1.30.0.apk" download class="btn-dl">Unduh APK v1.30.0</a>
         </div>
       </div>
     </article>
@@ -499,7 +519,7 @@ for idx, a in enumerate(ARTICLES):
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Semua Artikel</a>
-        <a href="/download/LembahAgung-v1.29.6.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.30.0.apk" download>Unduh APK</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
       </div>
@@ -536,7 +556,7 @@ for a in ARTICLES:
           </ul>
           <div class="article-footer">
             <a href="/updates/{a['slug']}" class="read-link">Baca Artikel Lengkap &rarr;</a>
-            <a href="/download/LembahAgung-v1.29.6.apk" download class="dl-mini">Unduh v1.29.6</a>
+            <a href="/download/LembahAgung-v1.30.0.apk" download class="dl-mini">Unduh v1.30.0</a>
           </div>
         </div>
       </article>""")
@@ -646,7 +666,7 @@ updates_index_html = f"""<!DOCTYPE html>
         <a href="/updates" class="active">Apa yang Baru?</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Privasi</a>
-        <a href="/download/LembahAgung-v1.29.6.apk" download class="nav-cta">Unduh v1.29.6</a>
+        <a href="/download/LembahAgung-v1.30.0.apk" download class="nav-cta">Unduh v1.30.0</a>
       </nav>
     </div>
   </header>
@@ -676,7 +696,7 @@ updates_index_html = f"""<!DOCTYPE html>
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Apa yang Baru?</a>
-        <a href="/download/LembahAgung-v1.29.6.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.30.0.apk" download>Unduh APK</a>
         <a href="/status">Status Server</a>
         <a href="/privacy">Kebijakan Privasi</a>
       </div>

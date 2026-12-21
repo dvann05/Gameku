@@ -368,10 +368,11 @@ fun WorldMapPanel(
                                     }
                                 }
 
-                                // Active Raid Boss Marker
+                                // Active Raid Boss Marker (live Boss position)
                                 if (activeRaid != null && activeRaid.status == "ACTIVE" && activeRaid.currentHp > 0L) {
-                                    drawCircle(color = CrimsonAlert, radius = 8.5f / mapZoom, center = arenaCenter)
-                                    drawCircle(color = SovereignGold, radius = 4.4f / mapZoom, center = arenaCenter)
+                                    val bossCenter = Offset(state.bossX * sx, state.bossY * sy)
+                                    drawCircle(color = CrimsonAlert, radius = 8.5f / mapZoom, center = bossCenter)
+                                    drawCircle(color = SovereignGold, radius = 4.4f / mapZoom, center = bossCenter)
                                 }
 
                                 // Party Teammates
