@@ -609,7 +609,7 @@ class GameSpriteAtlas(private val resources: Resources) {
                 5 -> R.drawable.spr_vfx_skill2_t5
                 else -> R.drawable.spr_vfx_skill2_t1
             }
-            loadGridFrames(resId, cols = 5, rows = 1)
+            loadGridFrames(resId, cols = 6, rows = 2)
         }
     }
 

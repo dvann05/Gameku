@@ -763,11 +763,16 @@ fun WorldCanvas(
 
             // Player Character + Walk Dust + Chop/Sword Swing Arc + Title + Emote Bubble
             depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
-            // Skill 2 Sky Lightning Strike VFX (begins at 0.55s before 1.0s cast ends, crashes down from sky onto target!)
-            if (state.skill2.active && state.skill2.elapsed >= 0.55f) {
+            // Skill 2 Sky Lightning Strike VFX (12-frame 6x2: top L->R then bottom L->R; starts at 0.40s before 1.0s cast ends!)
+            if (state.skill2.active && state.skill2.elapsed >= 0.40f) {
                 val s2 = state.skill2
-                depthQueue.add((s2.targetY + 48f) to {
-                    drawSkill2SkyStrikeVfx(s2, t, atlas)
+                val isBossTarget = s2.targetRaidId != null
+                val feetY = s2.targetY + if (isBossTarget) 76f else 26f
+                // Frames 0..2 (0.40..0.76s): render UNDER monster/boss soles so target stands ON the rune circle!
+                // Frames 3..11 (0.76..1.66s): render OVER target as sky lightning crashes down!
+                val vfxDepthY = if (s2.elapsed < 0.76f) feetY - 14f else feetY + 32f
+                depthQueue.add(vfxDepthY to {
+                    drawSkill2SkyStrikeVfx(s2, feetY, isBossTarget, atlas)
                 })
             }
             if (state.teleportFxTimer > 0f) {
@@ -2622,39 +2627,27 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
 
 private fun DrawScope.drawSkill2SkyStrikeVfx(
     s2: com.example.game.ActiveSkill2State,
-    t: Float,
+    feetY: Float,
+    isBossTarget: Boolean,
     atlas: GameSpriteAtlas
 ) {
     val frames = atlas.getTierSkill2VfxFrames(s2.tier)
-    if (frames.size < 5) return
+    if (frames.size < 12) return
     val e = s2.elapsed
     val tx = s2.targetX
-    val ty = s2.targetY
 
-    val (frameIdx, yDropOffset, scaleMult, alpha) = when {
-        // 0.55s..0.88s: Electric target circle appears on ground BEFORE 1.0s cast finishes!
-        e < 0.88f -> {
-            val p = ((e - 0.55f) / 0.33f).coerceIn(0f, 1f)
-            QuadrupleVfx(0, 0f, 0.72f + 0.28f * p, (0.45f + 0.55f * p).coerceIn(0f, 1f))
-        }
-        // 0.88s..1.00s: Sky lightning bolt plunges straight down from ABOVE onto target!
+    // Exact 12-frame sequence (Row 0 left->right = 0..5, Row 1 left->right = 6..11):
+    // 0.40..1.00s (before 1.0s cast ends): Frames 0..4 (rune circle under soles -> portal -> sky bolt descending)
+    // 1.00s (cast finishes -> IMPACT!): Frame 5 (massive peak strike)
+    // 1.00..1.66s: Frames 5..11 (impact blast -> vortex -> residual arcs -> shattering runes -> fade)
+    val frameIdx = when {
         e < 1.00f -> {
-            val p = ((e - 0.88f) / 0.12f).coerceIn(0f, 1f)
-            QuadrupleVfx(1, -105f * (1f - p), 1.0f, 1f)
+            val preP = ((e - 0.40f) / 0.60f).coerceIn(0f, 0.999f)
+            (preP * 5f).toInt().coerceIn(0, 4)
         }
-        // 1.00s..1.18s: Massive impact explosion directly on monster/boss!
-        e < 1.18f -> {
-            val p = ((e - 1.00f) / 0.18f).coerceIn(0f, 1f)
-            QuadrupleVfx(2, 0f, 1.04f + 0.10f * sin(p * PI.toFloat()), 1f)
-        }
-        // 1.18s..1.33s: Crackling electric shockwave spreading out
-        e < 1.33f -> {
-            QuadrupleVfx(3, 0f, 1.08f, 0.94f)
-        }
-        // 1.33s..1.48s: Residual sparks fading out
         else -> {
-            val p = ((e - 1.33f) / 0.15f).coerceIn(0f, 1f)
-            QuadrupleVfx(4, 0f, 1.10f, (1f - p).coerceIn(0f, 1f))
+            val postP = ((e - 1.00f) / 0.66f).coerceIn(0f, 0.999f)
+            5 + (postP * 7f).toInt().coerceIn(0, 6)
         }
     }
 
@@ -2666,35 +2659,34 @@ private fun DrawScope.drawSkill2SkyStrikeVfx(
         else -> Color(0xFF5CE1FF)
     }
 
-    // Subtle electric ground flash under target during impact
-    if (frameIdx in 1..3) {
-        val flashA = if (frameIdx == 2) 0.42f else 0.22f
+    val vfxHeight = if (isBossTarget) 390f else 310f
+    // Rune circle center sits at 80.6% from top (19.4% above sprite bottom) -> anchor exact center at feetY!
+    val spriteBottomY = feetY + vfxHeight * 0.194f
+
+    // Subtle electric ground flash centered right at target's soles during peak strike frames (4..7)
+    if (frameIdx in 4..7) {
+        val flashA = if (frameIdx == 5 || frameIdx == 6) 0.40f else 0.22f
+        val flashRx = if (isBossTarget) 158f else 124f
+        val flashRy = if (isBossTarget) 74f else 58f
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(glowCol.copy(alpha = flashA * alpha), Color.Transparent),
-                center = Offset(tx, ty + 14f),
-                radius = 115f
+                colors = listOf(glowCol.copy(alpha = flashA), Color.Transparent),
+                center = Offset(tx, feetY),
+                radius = flashRx
             ),
-            topLeft = Offset(tx - 115f, ty - 42f),
-            size = Size(230f, 112f)
+            topLeft = Offset(tx - flashRx, feetY - flashRy),
+            size = Size(flashRx * 2f, flashRy * 2f)
         )
     }
 
     drawSprite(
         bitmap = frames[frameIdx],
         cx = tx,
-        bottomY = ty + 38f + yDropOffset,
-        targetHeight = 256f * scaleMult,
-        alpha = alpha
+        bottomY = spriteBottomY,
+        targetHeight = vfxHeight,
+        alpha = 1f
     )
 }
-
-private data class QuadrupleVfx(
-    val frameIdx: Int,
-    val yOffset: Float,
-    val scale: Float,
-    val alpha: Float
-)
 
 private fun DrawScope.drawAmbientAtmosphere(t: Float) {
     // Gentle warm fireflies / sunlit pollen drifting across valley
