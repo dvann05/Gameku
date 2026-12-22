@@ -1439,7 +1439,7 @@ private fun DrawScope.drawMainWorldEstateGate(
     val height = (150f + (lv - 1) * 12f).coerceAtMost(282f)
     val bottomY = cy + 62f
 
-    drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.94f, height = height * 0.34f)
+    drawBuildingFoundation(cx, bottomY - height * 0.22f, width = height * 0.86f, height = 30f)
     drawSprite(sprite, cx = cx, bottomY = bottomY, targetHeight = height, alpha = if (unlocked) 1f else 0.85f)
 
     if (unlocked) {
@@ -1459,7 +1459,7 @@ private fun DrawScope.drawEstateHouse(level: Int, t: Float, labelPaint: Paint, a
     val height = (155f + (lv - 1) * 19f).coerceAtMost(365f)
     val bottomY = cy + 66f
 
-    drawBuildingFoundation(cx, bottomY - height * 0.16f, width = height * 0.96f, height = height * 0.34f)
+    drawBuildingFoundation(cx, bottomY - height * 0.22f, width = height * 0.88f, height = 30f)
     drawSprite(sprite, cx = cx, bottomY = bottomY, targetHeight = height)
 
     if (lv >= 8) {
@@ -1490,16 +1490,16 @@ private fun DrawScope.drawEstateStructureSingle(
     }
     drawBuildingFoundation(
         x,
-        bottomY - if (isWorkshop) 10f else 12f,
+        bottomY - if (isWorkshop) 12f else 18f,
         width = when {
-            isWorkshop -> 264f
-            isForge -> 132f
-            else -> 104f
+            isWorkshop -> 236f
+            isForge -> 116f
+            else -> 92f
         },
         height = when {
-            isWorkshop -> 48f
-            isForge -> 38f
-            else -> 32f
+            isWorkshop -> 22f
+            isForge -> 26f
+            else -> 24f
         }
     )
     val sprite = when (id) {
@@ -1544,7 +1544,7 @@ private fun DrawScope.drawTradeStall(labelPaint: Paint, atlas: GameSpriteAtlas) 
     val tx = WorldBounds.TRADE_BOARD_X
     val ty = WorldBounds.TRADE_BOARD_Y
     val bottomY = ty + 42f
-    drawBuildingFoundation(tx, bottomY - 10f, width = 172f, height = 44f)
+    drawBuildingFoundation(tx, bottomY - 28f, width = 136f, height = 30f)
     drawSprite(atlas.structMarket, cx = tx, bottomY = bottomY, targetHeight = 162f)
     drawContext.canvas.nativeCanvas.drawText("Pasar Trade", tx, bottomY + 24f, labelPaint)
 }
@@ -1588,7 +1588,7 @@ private fun addWorldDecorProps(
         val wx = WorldBounds.WEAPON_STALL_X
         val wy = WorldBounds.WEAPON_STALL_Y + 38f
         depthQueue.add(wy to {
-            drawBuildingFoundation(wx, wy - 10f, width = 172f, height = 44f)
+            drawBuildingFoundation(wx, wy - 28f, width = 136f, height = 30f)
             drawSprite(atlas.stallWeapon, cx = wx, bottomY = wy, targetHeight = 160f)
             drawContext.canvas.nativeCanvas.drawText("Bengkel Senjata", wx, wy + 24f, labelPaint)
         })
@@ -1597,7 +1597,7 @@ private fun addWorldDecorProps(
         val sx = WorldBounds.SEED_STALL_X
         val sy = WorldBounds.SEED_STALL_Y + 38f
         depthQueue.add(sy to {
-            drawBuildingFoundation(sx, sy - 10f, width = 172f, height = 44f)
+            drawBuildingFoundation(sx, sy - 28f, width = 136f, height = 30f)
             drawSprite(atlas.stallProduce, cx = sx, bottomY = sy, targetHeight = 158f)
             drawContext.canvas.nativeCanvas.drawText("Kios Benih ∞", sx, sy + 24f, labelPaint)
         })
@@ -1606,19 +1606,19 @@ private fun addWorldDecorProps(
         val mx = WorldBounds.MAGIC_STALL_X
         val my = WorldBounds.MAGIC_STALL_Y + 38f
         depthQueue.add(my to {
-            drawBuildingFoundation(mx, my - 10f, width = 172f, height = 44f)
+            drawBuildingFoundation(mx, my - 28f, width = 136f, height = 30f)
             drawSprite(atlas.stallMagic, cx = mx, bottomY = my, targetHeight = 160f)
             drawContext.canvas.nativeCanvas.drawText("Kios Ramuan ∞", mx, my + 24f, labelPaint)
         })
     }
-    // Craftsman Workshops on lush green grass South of Alun-Alun (large, solid, firmly grounded!)
+    // Craftsman Workshops on lush green grass South of Alun-Alun (large, solid, flush on grass!)
     if (vis(WorldBounds.WOOD_WORKSHOP_X, WorldBounds.WOOD_WORKSHOP_Y)) {
         val wx = WorldBounds.WOOD_WORKSHOP_X
         val wy = WorldBounds.WOOD_WORKSHOP_Y + 42f
         depthQueue.add(wy to {
             val frames = atlas.woodWorkshopFrames
             val frame = frames[((t * 4.5f).toInt() % frames.size + frames.size) % frames.size]
-            drawBuildingFoundation(wx, wy - 10f, width = 264f, height = 48f)
+            drawBuildingFoundation(wx, wy - 12f, width = 236f, height = 22f)
             drawSprite(frame, cx = wx, bottomY = wy, targetHeight = 208f)
             drawContext.canvas.nativeCanvas.drawText("Pondok Tukang Kayu", wx, wy + 24f, labelPaint)
         })
@@ -1629,7 +1629,7 @@ private fun addWorldDecorProps(
         depthQueue.add(sy to {
             val frames = atlas.stoneWorkshopFrames
             val frame = frames[((t * 4.5f).toInt() % frames.size + frames.size) % frames.size]
-            drawBuildingFoundation(sx, sy - 10f, width = 264f, height = 48f)
+            drawBuildingFoundation(sx, sy - 12f, width = 236f, height = 22f)
             drawSprite(frame, cx = sx, bottomY = sy, targetHeight = 208f)
             drawContext.canvas.nativeCanvas.drawText("Pondok Tukang Batu", sx, sy + 24f, labelPaint)
         })

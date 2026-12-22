@@ -818,24 +818,11 @@ fun DrawScope.drawBuildingFoundation(
     width: Float,
     height: Float
 ) {
-    // 1. Soft ground-contact earth blend so building sits naturally in grass/stone
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0xFF4A3A26).copy(alpha = 0.54f),
-                Color(0xFF5A4831).copy(alpha = 0.24f),
-                Color.Transparent
-            ),
-            center = Offset(cx, footY + height * 0.08f),
-            radius = (width * 0.56f).coerceAtLeast(16f)
-        ),
-        topLeft = Offset(cx - width * 0.56f, footY - height * 0.48f),
-        size = Size(width * 1.12f, height * 1.12f)
-    )
-    // 2. Main grounded shadow directly beneath building footprint
-    drawGroundedShadow(cx, footY + height * 0.06f, width * 0.92f, height * 0.78f, alpha = 0.52f)
-    // 3. Tight dark ambient-occlusion contact seam at base edge (prevents any floating illusion!)
-    drawGroundedShadow(cx, footY + height * 0.16f, width * 0.84f, height * 0.36f, alpha = 0.58f)
+    // Subtle, tightly tucked ambient shadow strictly under/behind the building footprint
+    // (never extends far below the sprite's bottom edge, preventing any "floating" illusion!)
+    val clampedH = height.coerceAtMost(34f)
+    drawGroundedShadow(cx, footY - clampedH * 0.18f, width * 0.90f, clampedH * 0.85f, alpha = 0.28f)
+    drawGroundedShadow(cx, footY - clampedH * 0.06f, width * 0.78f, clampedH * 0.44f, alpha = 0.22f)
 }
 
 fun DrawScope.drawSprite(
