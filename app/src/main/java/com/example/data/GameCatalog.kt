@@ -356,10 +356,15 @@ object GameCatalog {
         GameItemDef("spark_eel", "Belut Kilat", ItemCategory.FISH, 95, null, 45, 9, 0xFF69D4F5, "Ikan eksotis pemulih energi besar."),
         GameItemDef("aether_carp", "Karper Aether", ItemCategory.FISH, 180, null, 60, 20, 0xFFB888FF, "Ikan legendaris yang sangat dicari."),
 
-        // Consumables / Crafted (Makanan isi STA/Tenaga, Potion HP khusus isi HP!)
+        // Consumables / Crafted (Makanan isi STA/Tenaga, Potion HP isi HP, Potion MP isi MP!)
+        GameItemDef("health_potion", "Potion HP Dasar", ItemCategory.CONSUMABLE, 50, 75, 1, 3, 0xFFE85D5D, "Stok ∞ • Ramuan merah dasar pemulih +120 HP."),
+        GameItemDef("health_potion_mid", "Potion HP Menengah", ItemCategory.CONSUMABLE, 120, 180, 1, 5, 0xFFE53935, "Stok ∞ • Ramuan merah menengah pemulih +300 HP."),
+        GameItemDef("health_potion_high", "Potion HP Tinggi", ItemCategory.CONSUMABLE, 280, 420, 1, 10, 0xFFFF2E63, "Stok ∞ • Ramuan merah agung pemulih +750 HP."),
+        GameItemDef("mana_potion", "Potion MP Dasar", ItemCategory.CONSUMABLE, 45, 70, 1, 3, 0xFF4FC3F7, "Stok ∞ • Ramuan biru dasar pemulih +35 MP."),
+        GameItemDef("mana_potion_mid", "Potion MP Menengah", ItemCategory.CONSUMABLE, 110, 165, 1, 5, 0xFF29B6F6, "Stok ∞ • Ramuan biru menengah pemulih +80 MP."),
+        GameItemDef("mana_potion_high", "Potion MP Tinggi", ItemCategory.CONSUMABLE, 250, 380, 1, 10, 0xFF3D5AFE, "Stok ∞ • Ramuan biru agung pemulih +180 MP."),
         GameItemDef("bread", "Roti Hangat", ItemCategory.CONSUMABLE, 45, 55, 55, 1, 0xFFD99448, "Stok ∞ • Memulihkan +55 STA (Tenaga)."),
         GameItemDef("royal_feast", "Jamuan Raja", ItemCategory.CONSUMABLE, 160, 220, 100, 10, 0xFFE86C52, "Stok ∞ • Memulihkan 100% STA & +40 MP."),
-        GameItemDef("health_potion", "Potion HP", ItemCategory.CONSUMABLE, 55, 75, 1, 3, 0xFFE85D5D, "Stok ∞ • Ramuan merah khusus pemulih +120 HP."),
         GameItemDef("hero_elixir", "Eliksir Pahlawan", ItemCategory.CONSUMABLE, 140, 195, 60, 12, 0xFFA77BFF, "Stok ∞ • Memulihkan 100% HP, 100% MP & +60 STA."),
 
         // Royal Kitchen Buff Dishes (Isi STA + Buff Tempur!)

@@ -943,13 +943,34 @@ fun GameScreen(
                         .padding(start = 6.dp, bottom = 4.dp)
                 )
 
+                val hpPotTotal = state.save.countOf("health_potion") +
+                    state.save.countOf("health_potion_mid") +
+                    state.save.countOf("health_potion_high") +
+                    state.save.countOf("hero_elixir")
+                val hpPotIcon = when {
+                    state.save.countOf("health_potion_high") > 0 -> R.drawable.ico_health_potion_high
+                    state.save.countOf("health_potion_mid") > 0 -> R.drawable.ico_health_potion_mid
+                    else -> R.drawable.ico_health_potion
+                }
+                val mpPotTotal = state.save.countOf("mana_potion") +
+                    state.save.countOf("mana_potion_mid") +
+                    state.save.countOf("mana_potion_high")
+                val mpPotIcon = when {
+                    state.save.countOf("mana_potion_high") > 0 -> R.drawable.ico_mana_potion_high
+                    state.save.countOf("mana_potion_mid") > 0 -> R.drawable.ico_mana_potion_mid
+                    else -> R.drawable.ico_mana_potion
+                }
+
                 ActionButtonsCluster(
                     nearbyTarget = state.nearbyTarget,
                     fishing = state.fishing,
                     selectedSeedId = state.selectedSeedId,
                     seedCount = state.save.countOf(state.selectedSeedId),
                     heldItemId = state.heldItemId,
-                    hpPotionCount = state.save.countOf("health_potion") + state.save.countOf("hero_elixir"),
+                    hpPotionCount = hpPotTotal,
+                    hpPotionIconRes = hpPotIcon,
+                    mpPotionCount = mpPotTotal,
+                    mpPotionIconRes = mpPotIcon,
                     sprinting = state.sprinting,
                     inCombatZone = state.inCombatZone,
                     inPeacefulEstate = state.inEstate || state.inHouseInterior,
@@ -963,6 +984,7 @@ fun GameScreen(
                     onCycleSeed = viewModel::cycleSelectedSeed,
                     onQuickEat = viewModel::quickEatBestFood,
                     onQuickHpPotion = viewModel::quickUseHpPotion,
+                    onQuickMpPotion = viewModel::quickUseMpPotion,
                     onClearHeldItem = viewModel::clearHeldItem,
                     onRemoveFarmPlot = {
                         if (state.inHouseInterior) viewModel.removeNearbyHouseFurniture()

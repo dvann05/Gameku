@@ -2394,7 +2394,7 @@ private fun DrawScope.drawPlayerCharacter(
     } else null
     val eqWeaponId = state.equippedWeaponId
     val eqWeaponBmp = if (
-        heldBmp == null && eqWeaponId != null && !isMage && !state.fishing.active && !isToolAction &&
+        heldBmp == null && eqWeaponId != null && !isMage && !state.fishing.active && !isToolAction && !skill2Casting &&
         state.save.countOf(eqWeaponId) > 0
     ) atlas.getItemBitmap(eqWeaponId) else null
 
@@ -2782,13 +2782,40 @@ private fun DrawScope.drawEquippedWeapon(
     // Mirror for left side; down-facing hero holds sword in screen-left hand
     val mirrored = facingLeft || facingDown
     val side = if (mirrored) -1f else 1f
+    val isFemale = state.save.appearance.isFemaleSword
     val slashAngle = if (isCombatSwing) {
-        side * (115f - swingProgress * 165f)
+        side * (112f - swingProgress * 162f)
+    } else if (isFemale) {
+        side * when {
+            facingUp -> 18f
+            facingDown -> 14f
+            else -> 10f
+        }
     } else {
-        side * if (facingUp) 24f else 20f
+        side * if (facingUp) 18f else 14f
     }
-    val weapX = cx + side * 22f
-    val weapY = cy + if (facingUp) 2f else 6f
+    val swingReach = if (isCombatSwing) side * 4f else 0f
+    val weapX = cx + swingReach + if (isFemale) {
+        side * when {
+            facingUp -> 18f
+            facingDown -> 22f
+            else -> 22f
+        }
+    } else {
+        side * when {
+            facingUp -> 17f
+            else -> 19f
+        }
+    }
+    val weapY = cy + if (isFemale) {
+        when {
+            facingUp -> -8f
+            facingDown -> -8f
+            else -> -11f
+        }
+    } else {
+        if (facingUp) -6f else -4f
+    }
 
     val weaponFx = GameCatalog.weaponEffectById[weaponId]
     if (isCombatSwing && weaponFx != null) {
@@ -2828,11 +2855,16 @@ private fun DrawScope.drawEquippedWeapon(
             drawCircle(fxColor.copy(alpha = sparkAlpha), sparkR, Offset(cx + cos(a) * dist, cy + sin(a) * dist))
         }
     }
+    val swordHeight = if (isFemale) {
+        if (isCombatSwing) 52f else 44f
+    } else {
+        if (isCombatSwing) 56f else 48f
+    }
     drawSprite(
         bitmap = bmp,
         cx = weapX,
         bottomY = weapY,
-        targetHeight = if (isCombatSwing) 64f else 54f,
+        targetHeight = swordHeight,
         flipX = mirrored,
         rotationDegrees = slashAngle,
         hitFlash = state.playerHitFlash > 0f

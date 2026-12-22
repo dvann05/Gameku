@@ -141,7 +141,8 @@ data class PlayerSave(
         "wheat_seed" to 5L,
         "carrot_seed" to 2L,
         "bread" to 20L,
-        "health_potion" to 20L
+        "health_potion" to 20L,
+        "mana_potion" to 10L
     ),
     val structures: List<String> = emptyList(),
     val placedStructures: List<PlacedStructure> = emptyList(),

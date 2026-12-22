@@ -57,6 +57,11 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "bread" -> R.drawable.ico_bread
     "royal_feast" -> R.drawable.ico_royal_feast
     "health_potion" -> R.drawable.ico_health_potion
+    "health_potion_mid" -> R.drawable.ico_health_potion_mid
+    "health_potion_high" -> R.drawable.ico_health_potion_high
+    "mana_potion" -> R.drawable.ico_mana_potion
+    "mana_potion_mid" -> R.drawable.ico_mana_potion_mid
+    "mana_potion_high" -> R.drawable.ico_mana_potion_high
     "hero_elixir" -> R.drawable.ico_hero_elixir
     "pumpkin_soup" -> R.drawable.ico_crop_pumpkin
     "chili_skewer" -> R.drawable.ico_crop_chili

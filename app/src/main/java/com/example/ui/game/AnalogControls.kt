@@ -172,6 +172,9 @@ fun ActionButtonsCluster(
     seedCount: Int,
     heldItemId: String?,
     hpPotionCount: Int,
+    hpPotionIconRes: Int = R.drawable.ico_health_potion,
+    mpPotionCount: Int = 0,
+    mpPotionIconRes: Int = R.drawable.ico_mana_potion,
     sprinting: Boolean,
     inCombatZone: Boolean,
     inPeacefulEstate: Boolean = false,
@@ -185,6 +188,7 @@ fun ActionButtonsCluster(
     onCycleSeed: () -> Unit,
     onQuickEat: () -> Unit,
     onQuickHpPotion: () -> Unit,
+    onQuickMpPotion: () -> Unit = {},
     onClearHeldItem: () -> Unit,
     onRemoveFarmPlot: () -> Unit,
     onRotateFurniture: () -> Unit = {},
@@ -526,43 +530,78 @@ fun ActionButtonsCluster(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Row of Quick HP Potion (shows potion icon if in bag, empty circle if 0) + Quick Eat (STA only)
+                // Row of Quick MP Potion + Quick HP Potion + Quick Eat (STA only)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // HP Potion Button
+                    // MP Potion Button (Blue)
+                    Surface(
+                        onClick = onQuickMpPotion,
+                        shape = CircleShape,
+                        color = if (mpPotionCount > 0) ForestPanelSurface.copy(alpha = 0.92f) else ForestPanelSurface.copy(alpha = 0.52f),
+                        border = BorderStroke(
+                            width = 1.8.dp,
+                            color = if (mpPotionCount > 0) Color(0xFF4FC3F7).copy(alpha = 0.95f) else Color(0xFF4FC3F7).copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("action_mp_potion_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(id = mpPotionIconRes),
+                                contentDescription = "Minum Potion MP",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .alpha(if (mpPotionCount > 0) 1f else 0.38f)
+                            )
+                            Text(
+                                text = if (mpPotionCount > 0) "×$mpPotionCount" else "MP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .background(Color(0xFF1976D2).copy(alpha = if (mpPotionCount > 0) 0.92f else 0.72f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+
+                    // HP Potion Button (Red)
                     Surface(
                         onClick = onQuickHpPotion,
                         shape = CircleShape,
-                        color = if (hpPotionCount > 0) ForestPanelSurface.copy(alpha = 0.92f) else ForestPanelSurface.copy(alpha = 0.38f),
+                        color = if (hpPotionCount > 0) ForestPanelSurface.copy(alpha = 0.92f) else ForestPanelSurface.copy(alpha = 0.52f),
                         border = BorderStroke(
                             width = 1.8.dp,
-                            color = if (hpPotionCount > 0) CrimsonAlert.copy(alpha = 0.90f) else CrimsonAlert.copy(alpha = 0.45f)
+                            color = if (hpPotionCount > 0) CrimsonAlert.copy(alpha = 0.92f) else CrimsonAlert.copy(alpha = 0.55f)
                         ),
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(52.dp)
                             .testTag("action_hp_potion_button")
                     ) {
-                        if (hpPotionCount > 0) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ico_health_potion),
-                                    contentDescription = "Minum Potion HP",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(34.dp)
-                                )
-                                Text(
-                                    text = "×$hpPotionCount",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .background(CrimsonAlert.copy(alpha = 0.88f), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 4.dp)
-                                )
-                            }
+                        Box(contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(id = hpPotionIconRes),
+                                contentDescription = "Minum Potion HP",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .alpha(if (hpPotionCount > 0) 1f else 0.38f)
+                            )
+                            Text(
+                                text = if (hpPotionCount > 0) "×$hpPotionCount" else "HP",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .background(CrimsonAlert.copy(alpha = if (hpPotionCount > 0) 0.90f else 0.72f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 4.dp)
+                            )
                         }
                     }
 

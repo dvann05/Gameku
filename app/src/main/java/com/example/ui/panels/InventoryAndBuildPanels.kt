@@ -489,15 +489,23 @@ fun InventoryPanel(
                                                 ) {
                                                     Text(if (selected.category == ItemCategory.WEAPON) "Pakai" else "Pilih", style = MaterialTheme.typography.labelMedium)
                                                 }
-                                                if (selected.energyRestore > 0 || selected.id == "health_potion") {
-                                                    val isPotion = selected.id == "health_potion" || selected.id == "hero_elixir"
+                                                val isHpPot = selected.id == "health_potion" || selected.id == "health_potion_mid" || selected.id == "health_potion_high"
+                                                val isMpPot = selected.id == "mana_potion" || selected.id == "mana_potion_mid" || selected.id == "mana_potion_high"
+                                                if (selected.energyRestore > 0 || isHpPot || isMpPot) {
+                                                    val isPotion = isHpPot || isMpPot || selected.id == "hero_elixir"
+                                                    val btnCol = when {
+                                                        isHpPot -> CrimsonAlert
+                                                        isMpPot -> Color(0xFF4FC3F7)
+                                                        selected.id == "hero_elixir" -> SovereignGold
+                                                        else -> LakeTurquoise
+                                                    }
                                                     OutlinedButton(
                                                         onClick = { onEatItem(selected.id) },
-                                                        border = BorderStroke(1.dp, if (isPotion) CrimsonAlert else LakeTurquoise),
+                                                        border = BorderStroke(1.dp, btnCol),
                                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                                         modifier = Modifier.height(38.dp)
                                                     ) {
-                                                        Text(if (isPotion) "Minum" else "Makan", color = if (isPotion) CrimsonAlert else LakeTurquoise, style = MaterialTheme.typography.labelMedium)
+                                                        Text(if (isPotion) "Minum" else "Makan", color = btnCol, style = MaterialTheme.typography.labelMedium)
                                                     }
                                                 }
                                                 Button(

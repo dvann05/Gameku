@@ -865,9 +865,35 @@ class GameViewModel(
             showBanner("HP sudah penuh!")
             return
         }
-        val potionId = listOf("health_potion", "hero_elixir").firstOrNull { state.save.countOf(it) > 0 }
+        val missingHp = state.maxPlayerHp - state.playerHp
+        val priority = when {
+            missingHp >= 450 -> listOf("health_potion_high", "health_potion_mid", "health_potion", "hero_elixir")
+            missingHp >= 200 -> listOf("health_potion_mid", "health_potion", "health_potion_high", "hero_elixir")
+            else -> listOf("health_potion", "health_potion_mid", "health_potion_high", "hero_elixir")
+        }
+        val potionId = priority.firstOrNull { state.save.countOf(it) > 0 }
         if (potionId == null) {
             showBanner("Potion HP habis! Beli Potion HP di Kios Ramuan.")
+            return
+        }
+        eatItem(potionId)
+    }
+
+    fun quickUseMpPotion() {
+        val state = _uiState.value
+        if (state.playerMp >= state.maxPlayerMp) {
+            showBanner("MP sudah penuh!")
+            return
+        }
+        val missingMp = state.maxPlayerMp - state.playerMp
+        val priority = when {
+            missingMp >= 110 -> listOf("mana_potion_high", "mana_potion_mid", "mana_potion", "hero_elixir")
+            missingMp >= 55 -> listOf("mana_potion_mid", "mana_potion", "mana_potion_high", "hero_elixir")
+            else -> listOf("mana_potion", "mana_potion_mid", "mana_potion_high", "hero_elixir")
+        }
+        val potionId = priority.firstOrNull { state.save.countOf(it) > 0 }
+        if (potionId == null) {
+            showBanner("Potion MP habis! Beli Potion MP di Kios Ramuan.")
             return
         }
         eatItem(potionId)
@@ -4032,21 +4058,28 @@ class GameViewModel(
 
     fun eatItem(itemId: String) {
         val def = GameCatalog.itemById[itemId] ?: return
-        if (def.energyRestore <= 0 && itemId != "health_potion") return
+        val isHpPotion = itemId == "health_potion" || itemId == "health_potion_mid" || itemId == "health_potion_high"
+        val isMpPotion = itemId == "mana_potion" || itemId == "mana_potion_mid" || itemId == "mana_potion_high"
+        if (def.energyRestore <= 0 && !isHpPotion && !isMpPotion) return
         val state = _uiState.value
         val save = state.save
         if (save.countOf(itemId) <= 0) return
 
-        // HP hanya dipulihkan oleh Potion HP & Eliksir Pahlawan! Makanan biasa memulihkan STA (Tenaga)!
-        val isHpPotion = itemId == "health_potion"
+        // HP hanya dipulihkan oleh Potion HP (Dasar/Menengah/Tinggi) & Eliksir Pahlawan!
+        // MP dipulihkan oleh Potion MP (Dasar/Menengah/Tinggi) & Eliksir/makanan tertentu!
         val isHeroElixir = itemId == "hero_elixir"
-        val staRestore = if (isHpPotion) 0 else def.energyRestore
-        val hpRestore = when {
-            isHpPotion -> 120
-            isHeroElixir -> state.maxPlayerHp
+        val staRestore = if (isHpPotion || isMpPotion) 0 else def.energyRestore
+        val hpRestore = when (itemId) {
+            "health_potion" -> 120
+            "health_potion_mid" -> 300
+            "health_potion_high" -> 750
+            "hero_elixir" -> state.maxPlayerHp
             else -> 0
         }
         val mpRestore = when (itemId) {
+            "mana_potion" -> 35
+            "mana_potion_mid" -> 80
+            "mana_potion_high" -> 180
             "hero_elixir", "starfruit_elixir" -> state.maxPlayerMp
             "grape_wine" -> 50
             "royal_feast" -> 40
@@ -4090,7 +4123,9 @@ class GameViewModel(
             extraPopups += createPopup("BUFF: ${buffDef.label}!", state.playerX, state.playerY - 68f, 0xFFF2C14E)
             showBanner("Buff Aktif (${buffDef.durationSec / 60} mnt): ${buffDef.label}!")
         } else if (isHpPotion) {
-            showBanner("Potion HP diminum! +$hpRestore HP.")
+            showBanner("${def.name} diminum! +$hpRestore HP.")
+        } else if (isMpPotion) {
+            showBanner("${def.name} diminum! +$mpRestore MP.")
         }
         _uiState.update {
             it.copy(

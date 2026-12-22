@@ -830,12 +830,34 @@ fun DrawScope.drawPartyTeammate(
         val mirrored = facingLeft || facingDown
         val side = if (mirrored) -1f else 1f
         val slashAngle = if (isCombatSwing && swingActive) {
-            side * (115f - swingProgress * 165f)
+            side * (112f - swingProgress * 162f)
+        } else if (isFemaleSword) {
+            side * when {
+                facingUp -> 18f
+                facingDown -> 14f
+                else -> 10f
+            }
         } else {
-            side * if (facingUp) 24f else 20f
+            side * if (facingUp) 18f else 14f
         }
-        val weapX = cx + side * 22f
-        val weapY = cy + if (facingUp) 2f else 6f
+        val swingReach = if (isCombatSwing && swingActive) side * 4f else 0f
+        val weapX = cx + swingReach + if (isFemaleSword) {
+            side * when {
+                facingUp -> 18f
+                else -> 22f
+            }
+        } else {
+            side * if (facingUp) 17f else 19f
+        }
+        val weapY = cy + if (isFemaleSword) {
+            when {
+                facingUp -> -8f
+                facingDown -> -8f
+                else -> -11f
+            }
+        } else {
+            if (facingUp) -6f else -4f
+        }
         if (isSkill) {
             // Aether spin shockwave ring
             drawCircle(
@@ -865,11 +887,16 @@ fun DrawScope.drawPartyTeammate(
                 style = Stroke(width = 6.5f, cap = StrokeCap.Round)
             )
         }
+        val swordHeight = if (isFemaleSword) {
+            if (isCombatSwing && swingActive) 52f else 44f
+        } else {
+            if (isCombatSwing && swingActive) 56f else 48f
+        }
         drawSprite(
             bitmap = bmp,
             cx = weapX,
             bottomY = weapY,
-            targetHeight = if (isCombatSwing && swingActive) 62f else 54f,
+            targetHeight = swordHeight,
             flipX = mirrored,
             rotationDegrees = slashAngle
         )
