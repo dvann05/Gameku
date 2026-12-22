@@ -172,6 +172,8 @@ object GameCatalog {
         GameItemDef("pen_pigeon_item", "Kandang Merpati", ItemCategory.ESTATE, 300, 780, 0, 16, 0xFF9FB4C7, "Menara kandang TANPA PAGAR! Maks 10 Merpati bebas terbang di seluruh Wilayahku."),
         GameItemDef("struct_windmill", "Kincir Angin", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE8C85A, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Kincir Angin (+25% panen & +260 Kekuasaan)!"),
         GameItemDef("struct_forge", "Tungku Pandai Besi", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFE07A52, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tungku Pandai Besi (+1 tambang & +420 Kekuasaan)!"),
+        GameItemDef("struct_wood_workshop", "Pondok Tukang Kayu", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFC48A47, "Bawa & tekan A di Wilayahku untuk menaruh Pondok Tukang Kayu (Olah berbagai kayu bioma & +350 Kekuasaan)!"),
+        GameItemDef("struct_stone_workshop", "Pondok Tukang Batu", ItemCategory.ESTATE, 0, null, 0, 1, 0xFF8C9BA5, "Bawa & tekan A di Wilayahku untuk menaruh Pondok Tukang Batu (Olah Batu Granit, Besi, Emas & Bijih Kristal +480 Kekuasaan)!"),
         GameItemDef("struct_watchtower", "Menara Pengawas", ItemCategory.ESTATE, 0, null, 0, 1, 0xFF7FA6C9, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Menara Pengawas (+680 Kekuasaan)!"),
         GameItemDef("struct_monument", "Tugu Penguasa", ItemCategory.ESTATE, 0, null, 0, 1, 0xFFA77BFF, "Bawa & tekan A di mana saja di Wilayahku untuk menaruh Tugu Penguasa (+1400 Kekuasaan)!"),
 
@@ -201,15 +203,32 @@ object GameCatalog {
         GameItemDef("wood_maple", "Kayu Maple", ItemCategory.RESOURCE, 15, null, 0, 3, 0xFFD96B27, "Kayu musim gugur harum manis. Bahan memasak Jamuan Raja."),
         GameItemDef("hardwood", "Kayu Lumut Rawa", ItemCategory.RESOURCE, 18, null, 0, 3, 0xFF6B7F46, "Kayu kuat berlumut untuk rumah tingkat tinggi, menara, & upgrade alat."),
         GameItemDef("wood_snow", "Kayu Pinus Salju", ItemCategory.RESOURCE, 20, null, 0, 4, 0xFF9CC2D9, "Kayu beku dataran tinggi. Dapat diolah cepat menjadi 2x Kayu Lumut Rawa."),
-        GameItemDef("wood_ice", "Kayu Kristal Es", ItemCategory.RESOURCE, 34, null, 0, 6, 0xFF5EC2F0, "Kayu sebening es abadi. Dapat dimurnikan menjadi Kristal Aether!"),
+        GameItemDef("wood_ice", "Kayu Kristal Es", ItemCategory.RESOURCE, 34, null, 0, 6, 0xFF5EC2F0, "Kayu sebening es abadi. Dapat dimurnikan menjadi Bijih Kristal!"),
         GameItemDef("wood_palm", "Kayu Palem", ItemCategory.RESOURCE, 14, null, 0, 2, 0xFFC49A5A, "Kayu tropis pesisir selatan. Bahan meracik Smoothie Tropis Emas."),
         GameItemDef("wood_dead", "Kayu Kering", ItemCategory.RESOURCE, 10, null, 0, 2, 0xFF8C735B, "Ranting kering gurun & reruntuhan. Bahan bakar peleburan Bijih Emas."),
         GameItemDef("wood_mushroom", "Jamur Raksasa Ungu", ItemCategory.RESOURCE, 26, null, 0, 5, 0xFF9B59B6, "Jamur raksasa bercahaya. Bahan utama memasak 2x Semur Jamur Rimba (+25% DEF)."),
-        GameItemDef("wood_ember", "Kayu Bara Vulkanik", ItemCategory.RESOURCE, 42, null, 0, 8, 0xFFE85D2A, "Kayu membara dari kawah vulkanik. Dimurnikan menjadi 2x Kristal Aether!"),
-        GameItemDef("stone", "Batu Granit", ItemCategory.RESOURCE, 8, null, 0, 1, 0xFF8E9AA3, "Pondasi kuat untuk rumah batu & upgrade alat."),
-        GameItemDef("iron_ore", "Bijih Besi", ItemCategory.RESOURCE, 22, null, 0, 4, 0xFF7FA6C9, "Untuk upgrade alat, rumah, & peleburan Bijih Emas."),
-        GameItemDef("gold_ore", "Bijih Emas", ItemCategory.RESOURCE, 48, null, 0, 8, 0xFFF2C14E, "Logam mulia dari tebing tambang untuk Istana & pemurnian Kristal."),
-        GameItemDef("crystal", "Kristal Aether", ItemCategory.RESOURCE, 95, null, 0, 16, 0xFFA77BFF, "Permata magis untuk Istana Agung & Eliksir Buah Bintang."),
+        GameItemDef("wood_ember", "Kayu Bara Vulkanik", ItemCategory.RESOURCE, 42, null, 0, 8, 0xFFE85D2A, "Kayu membara dari kawah vulkanik. Dimurnikan menjadi 2x Bijih Kristal!"),
+        GameItemDef("stone", "Batu Granit", ItemCategory.RESOURCE, 8, null, 0, 1, 0xFF8E9AA3, "Batu mentah dari tambang. Olah 5 Batu Granit di Pondok Tukang Batu menjadi Balok Batu Halus."),
+        GameItemDef("iron_ore", "Bijih Besi", ItemCategory.RESOURCE, 22, null, 0, 4, 0xFF7FA6C9, "Bijih besi mentah. Olah 6 Bijih Besi di Pondok Tukang Batu menjadi Besi Batangan."),
+        GameItemDef("gold_ore", "Bijih Emas", ItemCategory.RESOURCE, 48, null, 0, 8, 0xFFF2C14E, "Bijih emas mentah. Olah 7 Bijih Emas di Pondok Tukang Batu menjadi Emas Batangan."),
+        GameItemDef("crystal", "Bijih Kristal", ItemCategory.RESOURCE, 95, null, 0, 16, 0xFFA77BFF, "Bijih kristal mentah. Olah 8 Bijih Kristal di Pondok Tukang Batu menjadi Permata Kristal!"),
+        GameItemDef("stone_block", "Balok Batu Halus", ItemCategory.RESOURCE, 60, null, 0, 6, 0xFFA6B0B8, "Batu granit pahatan halus hasil olahan 5 Batu Granit di Pondok Tukang Batu."),
+        GameItemDef("iron_ingot", "Besi Batangan", ItemCategory.RESOURCE, 165, null, 0, 18, 0xFFB0C4D4, "Batangan besi murni hasil peleburan 6 Bijih Besi di Pondok Tukang Batu."),
+        GameItemDef("gold_ingot", "Emas Batangan", ItemCategory.RESOURCE, 480, null, 0, 42, 0xFFFFD54F, "Batangan emas berkilau hasil peleburan 7 Bijih Emas di Pondok Tukang Batu."),
+        GameItemDef("refined_crystal", "Permata Kristal", ItemCategory.RESOURCE, 1150, null, 0, 90, 0xFF80E8FF, "Permata kristal murni bernilai tinggi hasil pemurnian 8 Bijih Kristal di Pondok Tukang Batu."),
+        // 12 Processed Biome Woods (Pondok Tukang Kayu -> Bahan Tempa 29 Pedang!)
+        GameItemDef("plank_pine", "Balok Kayu Pinus", ItemCategory.RESOURCE, 45, null, 0, 5, 0xFFB57C47, "Balok olahan 5 Kayu Pinus dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_oak", "Papan Kayu Ek", ItemCategory.RESOURCE, 58, null, 0, 6, 0xFFA3703D, "Papan olahan 5 Kayu Ek dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_apple", "Papan Kayu Apel", ItemCategory.RESOURCE, 85, null, 0, 9, 0xFFC85A3A, "Papan olahan 5 Kayu Apel harum dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_sakura", "Papan Kayu Sakura", ItemCategory.RESOURCE, 118, null, 0, 12, 0xFFE88FB0, "Papan olahan 5 Kayu Sakura merah muda dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_maple", "Papan Kayu Maple", ItemCategory.RESOURCE, 110, null, 0, 12, 0xFFD96B27, "Papan olahan 5 Kayu Maple emas dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_swamp", "Papan Kayu Lumut", ItemCategory.RESOURCE, 132, null, 0, 14, 0xFF6B7F46, "Papan kokoh olahan 5 Kayu Lumut Rawa dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_snow", "Papan Pinus Salju", ItemCategory.RESOURCE, 148, null, 0, 16, 0xFF9CC2D9, "Papan beku olahan 5 Kayu Pinus Salju dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_ice", "Balok Kristal Es", ItemCategory.RESOURCE, 300, null, 0, 32, 0xFF5EC2F0, "Balok es abadi olahan 6 Kayu Kristal Es dari Pondok Tukang Kayu untuk pedang tingkat tinggi."),
+        GameItemDef("plank_palm", "Anyaman Kayu Palem", ItemCategory.RESOURCE, 100, null, 0, 11, 0xFFC49A5A, "Gulungan anyaman olahan 5 Kayu Palem dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_dead", "Pasak Kayu Kering", ItemCategory.RESOURCE, 72, null, 0, 8, 0xFF8C735B, "Pasak keras olahan 5 Kayu Kering dari Pondok Tukang Kayu untuk tempa senjata."),
+        GameItemDef("plank_mushroom", "Lembar Jamur Ungu", ItemCategory.RESOURCE, 230, null, 0, 24, 0xFF9B59B6, "Lembar serat magis olahan 6 Jamur Raksasa Ungu dari Pondok Tukang Kayu untuk pedang legendaris."),
+        GameItemDef("plank_ember", "Balok Bara Vulkanik", ItemCategory.RESOURCE, 370, null, 0, 40, 0xFFE85D2A, "Balok bara menyala olahan 6 Kayu Bara Vulkanik dari Pondok Tukang Kayu untuk pedang mitologi."),
 
         // Seeds (32 Unlimited Varieties — Gandum 1 mnt tercepat, x2.5 per tingkat kualitas!)
         GameItemDef("wheat_seed", "Benih Gandum", ItemCategory.SEED, 4, 10, 0, 0, 0xFFE5C463, "Stok ∞ • Biasa • Tumbuh 1 mnt."),
@@ -501,9 +520,36 @@ object GameCatalog {
     val structures: List<StructureDef> = listOf(
         StructureDef("windmill", "Kincir Angin", "Mempercepat tumbuh panen +25% & +260 Kekuasaan", 220, mapOf("wood" to 16, "stone" to 10), 260, 560f, 360f, 0xFFE8C85A),
         StructureDef("forge", "Tungku Pandai Besi", "Bonus hasil tambang +1 & +420 Kekuasaan", 380, mapOf("stone" to 22, "iron_ore" to 10), 420, 1640f, 360f, 0xFFE07A52),
+        StructureDef("wood_workshop", "Pondok Tukang Kayu", "Bengkel olah kayu bioma dengan tukang aktif & +350 Kekuasaan", 450, mapOf("wood" to 20, "stone" to 12), 350, 740f, 520f, 0xFFC48A47),
+        StructureDef("stone_workshop", "Pondok Tukang Batu", "Bengkel olah Batu Granit, Bijih Besi, Emas & Kristal +480 Kekuasaan", 650, mapOf("stone" to 24, "iron_ore" to 12), 480, 1460f, 520f, 0xFF8C9BA5),
         StructureDef("watchtower", "Menara Pengawas", "Simbol wibawa wilayah & +680 Kekuasaan", 620, mapOf("hardwood" to 14, "stone" to 24, "iron_ore" to 10), 680, 360f, 680f, 0xFF7FA6C9),
         StructureDef("monument", "Tugu Penguasa", "Monumen kristal abadi +1400 Kekuasaan", 1200, mapOf("stone" to 30, "gold_ore" to 12, "crystal" to 6), 1400, 1840f, 680f, 0xFFA77BFF)
     )
+
+    val stoneWorkshopRecipes: List<CraftRecipe> = listOf(
+        CraftRecipe("ws_stone_block", "stone_block", 1, mapOf("stone" to 5), 18, cookSeconds = 30),
+        CraftRecipe("ws_iron_ingot", "iron_ingot", 1, mapOf("iron_ore" to 6), 34, cookSeconds = 45),
+        CraftRecipe("ws_gold_ingot", "gold_ingot", 1, mapOf("gold_ore" to 7), 62, cookSeconds = 60),
+        CraftRecipe("ws_refined_crystal", "refined_crystal", 1, mapOf("crystal" to 8), 115, cookSeconds = 90)
+    )
+
+    val woodWorkshopRecipes: List<CraftRecipe> = listOf(
+        CraftRecipe("ws_plank_pine", "plank_pine", 1, mapOf("wood" to 5), 16, cookSeconds = 30),
+        CraftRecipe("ws_plank_oak", "plank_oak", 1, mapOf("wood_oak" to 5), 18, cookSeconds = 30),
+        CraftRecipe("ws_plank_apple", "plank_apple", 1, mapOf("wood_apple" to 5), 22, cookSeconds = 35),
+        CraftRecipe("ws_plank_dead", "plank_dead", 1, mapOf("wood_dead" to 5), 22, cookSeconds = 35),
+        CraftRecipe("ws_plank_palm", "plank_palm", 1, mapOf("wood_palm" to 5), 26, cookSeconds = 40),
+        CraftRecipe("ws_plank_maple", "plank_maple", 1, mapOf("wood_maple" to 5), 30, cookSeconds = 45),
+        CraftRecipe("ws_plank_sakura", "plank_sakura", 1, mapOf("wood_sakura" to 5), 32, cookSeconds = 45),
+        CraftRecipe("ws_plank_swamp", "plank_swamp", 1, mapOf("hardwood" to 5), 36, cookSeconds = 50),
+        CraftRecipe("ws_plank_snow", "plank_snow", 1, mapOf("wood_snow" to 5), 42, cookSeconds = 55),
+        CraftRecipe("ws_plank_mushroom", "plank_mushroom", 1, mapOf("wood_mushroom" to 6), 54, cookSeconds = 60),
+        CraftRecipe("ws_plank_ice", "plank_ice", 1, mapOf("wood_ice" to 6), 70, cookSeconds = 75),
+        CraftRecipe("ws_plank_ember", "plank_ember", 1, mapOf("wood_ember" to 6), 90, cookSeconds = 90)
+    )
+
+    fun isWorkshopStructure(structureId: String): Boolean =
+        structureId == "wood_workshop" || structureId == "stone_workshop"
 
     fun structureItemId(structureId: String): String = "struct_$structureId"
 
@@ -609,44 +655,44 @@ object GameCatalog {
     )
 
     val weaponForgeRecipes: List<WeaponForgeRecipe> = listOf(
-        // Tier BIASA (10.000 Emas + bahan awal bertingkat; sword_01 gratis untuk player baru!)
-        WeaponForgeRecipe("sword_02", 10_000L, mapOf("wood" to 8, "stone" to 6, "iron_ore" to 3, "slime_gel" to 3), 80L),
-        WeaponForgeRecipe("sword_03", 10_000L, mapOf("wood_oak" to 8, "iron_ore" to 5, "slime_gel" to 4, "goblin_fang" to 3), 110L),
-        WeaponForgeRecipe("sword_04", 10_000L, mapOf("wood_oak" to 10, "stone" to 10, "iron_ore" to 7, "goblin_fang" to 5), 140L),
-        WeaponForgeRecipe("sword_05", 10_000L, mapOf("hardwood" to 6, "iron_ore" to 10, "goblin_fang" to 6, "shadow_pelt" to 4), 180L),
+        // Tier BIASA (10.000 Emas + bahan olahan Pondok Kayu & Pondok Batu; sword_01 gratis untuk player baru!)
+        WeaponForgeRecipe("sword_02", 10_000L, mapOf("plank_pine" to 2, "stone_block" to 2, "iron_ingot" to 1, "slime_gel" to 3), 80L),
+        WeaponForgeRecipe("sword_03", 10_000L, mapOf("plank_oak" to 2, "iron_ingot" to 1, "slime_gel" to 4, "goblin_fang" to 3), 110L),
+        WeaponForgeRecipe("sword_04", 10_000L, mapOf("plank_apple" to 2, "stone_block" to 2, "iron_ingot" to 2, "goblin_fang" to 5), 140L),
+        WeaponForgeRecipe("sword_05", 10_000L, mapOf("plank_swamp" to 2, "iron_ingot" to 2, "goblin_fang" to 6, "shadow_pelt" to 4), 180L),
 
         // Tier LANGKA (20.000 Emas — kelipatan 2!)
-        WeaponForgeRecipe("sword_06", 20_000L, mapOf("hardwood" to 8, "iron_ore" to 12, "gold_ore" to 3, "shadow_pelt" to 5), 240L),
-        WeaponForgeRecipe("sword_07", 20_000L, mapOf("wood_sakura" to 8, "iron_ore" to 12, "gold_ore" to 4, "shadow_pelt" to 6), 280L),
-        WeaponForgeRecipe("sword_08", 20_000L, mapOf("wood_maple" to 8, "gold_ore" to 5, "crystal" to 2, "ancient_bone" to 5), 320L),
-        WeaponForgeRecipe("sword_09", 20_000L, mapOf("hardwood" to 10, "wood_sakura" to 8, "gold_ore" to 6, "ancient_bone" to 6), 360L),
-        WeaponForgeRecipe("sword_10", 20_000L, mapOf("hardwood" to 12, "gold_ore" to 8, "crystal" to 3, "ancient_bone" to 8), 420L),
+        WeaponForgeRecipe("sword_06", 20_000L, mapOf("plank_swamp" to 2, "iron_ingot" to 2, "gold_ingot" to 1, "shadow_pelt" to 5), 240L),
+        WeaponForgeRecipe("sword_07", 20_000L, mapOf("plank_sakura" to 2, "iron_ingot" to 2, "gold_ingot" to 1, "shadow_pelt" to 6), 280L),
+        WeaponForgeRecipe("sword_08", 20_000L, mapOf("plank_maple" to 2, "gold_ingot" to 1, "refined_crystal" to 1, "ancient_bone" to 5), 320L),
+        WeaponForgeRecipe("sword_09", 20_000L, mapOf("plank_swamp" to 2, "plank_sakura" to 2, "gold_ingot" to 2, "ancient_bone" to 6), 360L),
+        WeaponForgeRecipe("sword_10", 20_000L, mapOf("plank_swamp" to 3, "gold_ingot" to 2, "refined_crystal" to 1, "ancient_bone" to 8), 420L),
 
         // Tier EPIK (40.000 Emas — kelipatan 2!)
-        WeaponForgeRecipe("sword_11", 40_000L, mapOf("wood_maple" to 10, "gold_ore" to 10, "crystal" to 4, "golem_core" to 2), 520L),
-        WeaponForgeRecipe("sword_12", 40_000L, mapOf("wood_snow" to 10, "gold_ore" to 10, "crystal" to 6, "golem_core" to 3), 580L),
-        WeaponForgeRecipe("sword_13", 40_000L, mapOf("wood_dead" to 10, "gold_ore" to 12, "crystal" to 6, "golem_core" to 4), 640L),
-        WeaponForgeRecipe("sword_14", 40_000L, mapOf("wood_ice" to 10, "wood_snow" to 8, "crystal" to 8, "golem_core" to 4), 700L),
-        WeaponForgeRecipe("sword_15", 40_000L, mapOf("wood_palm" to 12, "gold_ore" to 14, "crystal" to 9, "golem_core" to 5), 760L),
-        WeaponForgeRecipe("sword_16", 40_000L, mapOf("stone" to 25, "gold_ore" to 14, "crystal" to 10, "golem_core" to 7), 840L),
-        WeaponForgeRecipe("sword_17", 40_000L, mapOf("wood_dead" to 14, "ancient_bone" to 14, "crystal" to 11, "golem_core" to 7), 920L),
+        WeaponForgeRecipe("sword_11", 40_000L, mapOf("plank_maple" to 2, "gold_ingot" to 2, "refined_crystal" to 1, "golem_core" to 2), 520L),
+        WeaponForgeRecipe("sword_12", 40_000L, mapOf("plank_snow" to 2, "gold_ingot" to 2, "refined_crystal" to 1, "golem_core" to 3), 580L),
+        WeaponForgeRecipe("sword_13", 40_000L, mapOf("plank_dead" to 2, "gold_ingot" to 2, "refined_crystal" to 2, "golem_core" to 4), 640L),
+        WeaponForgeRecipe("sword_14", 40_000L, mapOf("plank_ice" to 2, "plank_snow" to 2, "refined_crystal" to 2, "golem_core" to 4), 700L),
+        WeaponForgeRecipe("sword_15", 40_000L, mapOf("plank_palm" to 3, "gold_ingot" to 3, "refined_crystal" to 2, "golem_core" to 5), 760L),
+        WeaponForgeRecipe("sword_16", 40_000L, mapOf("stone_block" to 5, "gold_ingot" to 3, "refined_crystal" to 2, "golem_core" to 7), 840L),
+        WeaponForgeRecipe("sword_17", 40_000L, mapOf("plank_dead" to 3, "ancient_bone" to 14, "refined_crystal" to 2, "golem_core" to 7), 920L),
 
         // Tier LEGENDARIS (80.000 Emas — kelipatan 2!)
-        WeaponForgeRecipe("sword_18", 80_000L, mapOf("wood_mushroom" to 12, "crystal" to 12, "golem_core" to 8, "dragon_scale" to 3), 1150L),
-        WeaponForgeRecipe("sword_19", 80_000L, mapOf("wood_ice" to 14, "crystal" to 14, "golem_core" to 8, "dragon_scale" to 4), 1280L),
-        WeaponForgeRecipe("sword_20", 80_000L, mapOf("wood_ember" to 10, "gold_ore" to 18, "crystal" to 14, "dragon_scale" to 5), 1400L),
-        WeaponForgeRecipe("sword_21", 80_000L, mapOf("hardwood" to 20, "gold_ore" to 22, "crystal" to 16, "dragon_scale" to 6, "boss_relic" to 1), 1550L),
-        WeaponForgeRecipe("sword_22", 80_000L, mapOf("wood_ember" to 14, "crystal" to 16, "golem_core" to 10, "dragon_scale" to 8, "boss_relic" to 1), 1700L),
-        WeaponForgeRecipe("sword_23", 80_000L, mapOf("wood_sakura" to 18, "crystal" to 18, "golem_core" to 10, "dragon_scale" to 9, "boss_relic" to 2), 1850L),
-        WeaponForgeRecipe("sword_24", 80_000L, mapOf("wood_ice" to 18, "wood_mushroom" to 14, "crystal" to 20, "dragon_scale" to 10, "boss_relic" to 2), 2050L),
+        WeaponForgeRecipe("sword_18", 80_000L, mapOf("plank_mushroom" to 2, "refined_crystal" to 2, "golem_core" to 8, "dragon_scale" to 3), 1150L),
+        WeaponForgeRecipe("sword_19", 80_000L, mapOf("plank_ice" to 3, "refined_crystal" to 3, "golem_core" to 8, "dragon_scale" to 4), 1280L),
+        WeaponForgeRecipe("sword_20", 80_000L, mapOf("plank_ember" to 2, "gold_ingot" to 3, "refined_crystal" to 3, "dragon_scale" to 5), 1400L),
+        WeaponForgeRecipe("sword_21", 80_000L, mapOf("plank_swamp" to 4, "gold_ingot" to 4, "refined_crystal" to 3, "dragon_scale" to 6, "boss_relic" to 1), 1550L),
+        WeaponForgeRecipe("sword_22", 80_000L, mapOf("plank_ember" to 3, "refined_crystal" to 3, "golem_core" to 10, "dragon_scale" to 8, "boss_relic" to 1), 1700L),
+        WeaponForgeRecipe("sword_23", 80_000L, mapOf("plank_sakura" to 4, "refined_crystal" to 4, "golem_core" to 10, "dragon_scale" to 9, "boss_relic" to 2), 1850L),
+        WeaponForgeRecipe("sword_24", 80_000L, mapOf("plank_ice" to 3, "plank_mushroom" to 3, "refined_crystal" to 4, "dragon_scale" to 10, "boss_relic" to 2), 2050L),
 
         // Tier MITOLOGI (160.000 Emas — kelipatan 2! Bahan paling langka & Relik Raid)
-        WeaponForgeRecipe("sword_25", 160_000L, mapOf("wood_ice" to 20, "crystal" to 22, "golem_core" to 12, "dragon_scale" to 12, "boss_relic" to 3), 2500L),
-        WeaponForgeRecipe("sword_26", 160_000L, mapOf("wood_ember" to 20, "gold_ore" to 28, "crystal" to 24, "dragon_scale" to 14, "boss_relic" to 3), 2800L),
-        WeaponForgeRecipe("sword_27", 160_000L, mapOf("wood_mushroom" to 20, "crystal" to 26, "golem_core" to 14, "dragon_scale" to 15, "boss_relic" to 4), 3100L),
-        WeaponForgeRecipe("sword_28", 160_000L, mapOf("wood_ember" to 24, "crystal" to 28, "golem_core" to 16, "dragon_scale" to 16, "boss_relic" to 4), 3500L),
-        WeaponForgeRecipe("sword_29", 160_000L, mapOf("wood_dead" to 24, "wood_ember" to 24, "crystal" to 30, "dragon_scale" to 18, "boss_relic" to 5), 4000L),
-        WeaponForgeRecipe("sword_30", 160_000L, mapOf("wood_ember" to 30, "wood_ice" to 25, "crystal" to 35, "golem_core" to 20, "dragon_scale" to 22, "boss_relic" to 6), 5000L)
+        WeaponForgeRecipe("sword_25", 160_000L, mapOf("plank_ice" to 4, "refined_crystal" to 4, "golem_core" to 12, "dragon_scale" to 12, "boss_relic" to 3), 2500L),
+        WeaponForgeRecipe("sword_26", 160_000L, mapOf("plank_ember" to 4, "gold_ingot" to 5, "refined_crystal" to 4, "dragon_scale" to 14, "boss_relic" to 3), 2800L),
+        WeaponForgeRecipe("sword_27", 160_000L, mapOf("plank_mushroom" to 4, "refined_crystal" to 5, "golem_core" to 14, "dragon_scale" to 15, "boss_relic" to 4), 3100L),
+        WeaponForgeRecipe("sword_28", 160_000L, mapOf("plank_ember" to 5, "refined_crystal" to 5, "golem_core" to 16, "dragon_scale" to 16, "boss_relic" to 4), 3500L),
+        WeaponForgeRecipe("sword_29", 160_000L, mapOf("plank_dead" to 5, "plank_ember" to 5, "refined_crystal" to 6, "dragon_scale" to 18, "boss_relic" to 5), 4000L),
+        WeaponForgeRecipe("sword_30", 160_000L, mapOf("plank_ember" to 6, "plank_ice" to 5, "refined_crystal" to 7, "golem_core" to 20, "dragon_scale" to 22, "boss_relic" to 6), 5000L)
     )
 
     val weaponForgeById: Map<String, WeaponForgeRecipe> = weaponForgeRecipes.associateBy { it.weaponId }

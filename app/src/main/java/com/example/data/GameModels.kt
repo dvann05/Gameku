@@ -167,11 +167,11 @@ data class PlayerSave(
     val updatedAt: Timestamp? = null
 ) {
     val maxEnergy: Long
-        get() = 100L + statSta * 5L
+        get() = 100L + statSta * 8L
 
     fun staminaCost(baseCost: Long): Long {
         if (baseCost <= 0L) return 0L
-        val reduction = (statSta * 0.02).coerceAtMost(0.50)
+        val reduction = (statSta * 0.03).coerceAtMost(0.65)
         return kotlin.math.round(baseCost * (1.0 - reduction)).toLong().coerceAtLeast(1L)
     }
 

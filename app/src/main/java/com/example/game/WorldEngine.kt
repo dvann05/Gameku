@@ -39,6 +39,13 @@ object WorldBounds {
     const val MAGIC_STALL_X = 1420f + OX
     const val MAGIC_STALL_Y = 1215f + OY
 
+    // Craftsman Workshops on lush green grass just South of Alun-Alun (spacious & non-crowded!)
+    const val WOOD_WORKSHOP_X = 940f + OX
+    const val WOOD_WORKSHOP_Y = 1515f + OY
+
+    const val STONE_WORKSHOP_X = 1380f + OX
+    const val STONE_WORKSHOP_Y = 1515f + OY
+
     // Fishing Pier Tip
     const val PIER_X = 1715f + OX
     const val PIER_Y = 985f + OY
@@ -390,7 +397,7 @@ data class ResourceNode(
             ResourceNodeKind.STONE_ROCK -> "Batu Granit"
             ResourceNodeKind.IRON_VEIN -> "Urat Bijih Besi"
             ResourceNodeKind.GOLD_VEIN -> "Urat Bijih Emas"
-            ResourceNodeKind.CRYSTAL_VEIN -> "Kristal Aether"
+            ResourceNodeKind.CRYSTAL_VEIN -> "Bijih Kristal"
         }
 }
 
@@ -682,8 +689,8 @@ sealed interface NearbyTarget {
         override val worldX: Float,
         override val worldY: Float
     ) : NearbyTarget {
-        override val label = "$name (Pindah)"
-        override val actionVerb = "Pindahkan"
+        override val label = if (GameCatalog.isWorkshopStructure(structureId)) name else "$name (Pindah)"
+        override val actionVerb = if (GameCatalog.isWorkshopStructure(structureId)) "Olah" else "Pindahkan"
     }
 
     data class Villager(val npc: NpcDef) : NearbyTarget {
@@ -711,6 +718,16 @@ sealed interface NearbyTarget {
     data class MagicStall(override val worldX: Float = WorldBounds.MAGIC_STALL_X, override val worldY: Float = WorldBounds.MAGIC_STALL_Y) : NearbyTarget {
         override val label = "Kios Ramuan ∞"
         override val actionVerb = "Ramuan"
+    }
+
+    data class WoodWorkshop(override val worldX: Float = WorldBounds.WOOD_WORKSHOP_X, override val worldY: Float = WorldBounds.WOOD_WORKSHOP_Y) : NearbyTarget {
+        override val label = "Pondok Tukang Kayu"
+        override val actionVerb = "Olah Kayu"
+    }
+
+    data class StoneWorkshop(override val worldX: Float = WorldBounds.STONE_WORKSHOP_X, override val worldY: Float = WorldBounds.STONE_WORKSHOP_Y) : NearbyTarget {
+        override val label = "Pondok Tukang Batu"
+        override val actionVerb = "Olah Batu"
     }
 
     data class QuestBoard(override val worldX: Float = WorldBounds.QUEST_BOARD_X, override val worldY: Float = WorldBounds.QUEST_BOARD_Y) : NearbyTarget {
@@ -762,9 +779,9 @@ object WorldLayout {
             sNode("t12", ResourceNodeKind.PINE_TREE, 145f, 1080f, 8),
             sNode("t13", ResourceNodeKind.OAK_TREE, 180f, 1345f, 12),
             sNode("t14", ResourceNodeKind.PINE_TREE, 465f, 1365f, 8),
-            sNode("t15", ResourceNodeKind.OAK_TREE, 865f, 1465f, 12),
-            sNode("t16", ResourceNodeKind.PINE_TREE, 1185f, 1460f, 8),
-            sNode("t17", ResourceNodeKind.OAK_TREE, 1445f, 1475f, 12),
+            sNode("t15", ResourceNodeKind.OAK_TREE, 710f, 1520f, 12),
+            sNode("t16", ResourceNodeKind.PINE_TREE, 1160f, 1665f, 8),
+            sNode("t17", ResourceNodeKind.OAK_TREE, 1620f, 1525f, 12),
             // 3. Perbukitan Utara & Sekitar Danau Desa
             sNode("t18", ResourceNodeKind.PINE_TREE, 865f, 150f, 8),
             sNode("t19", ResourceNodeKind.OAK_TREE, 1245f, 155f, 12),
@@ -926,7 +943,7 @@ object WorldLayout {
             sNode("m11", ResourceNodeKind.IRON_VEIN, 515f, 385f, 12),
             sNode("m12", ResourceNodeKind.STONE_ROCK, 140f, 1220f, 8),
             sNode("m13", ResourceNodeKind.IRON_VEIN, 690f, 1470f, 12),
-            sNode("m14", ResourceNodeKind.STONE_ROCK, 1320f, 1455f, 8),
+            sNode("m14", ResourceNodeKind.STONE_ROCK, 1345f, 1690f, 8),
             sNode("m15", ResourceNodeKind.IRON_VEIN, 1640f, 1365f, 12),
             // 3. Rimba Goblin & Padang Bunga Selatan
             sNode("fm1", ResourceNodeKind.STONE_ROCK, 2280f, 415f, 8),
@@ -1564,6 +1581,9 @@ object WorldLayout {
         if (hitBox(x, y, WorldBounds.SEED_STALL_X, WorldBounds.SEED_STALL_Y - 26f, 66f, WorldBounds.SEED_STALL_Y + 36f)) return true
         if (hitBox(x, y, WorldBounds.MAGIC_STALL_X, WorldBounds.MAGIC_STALL_Y - 26f, 66f, WorldBounds.MAGIC_STALL_Y + 36f)) return true
         if (hitBox(x, y, WorldBounds.TRADE_BOARD_X, WorldBounds.TRADE_BOARD_Y - 26f, 66f, WorldBounds.TRADE_BOARD_Y + 36f)) return true
+        // Solid Craftsman Workshops on South Alun-Alun grass (large footprint, cannot walk through!)
+        if (hitBox(x, y, WorldBounds.WOOD_WORKSHOP_X, WorldBounds.WOOD_WORKSHOP_Y - 72f, 118f, WorldBounds.WOOD_WORKSHOP_Y + 42f)) return true
+        if (hitBox(x, y, WorldBounds.STONE_WORKSHOP_X, WorldBounds.STONE_WORKSHOP_Y - 72f, 118f, WorldBounds.STONE_WORKSHOP_Y + 42f)) return true
         if (hitBox(x, y, WorldBounds.QUEST_BOARD_X, WorldBounds.QUEST_BOARD_Y - 14f, 44f, WorldBounds.QUEST_BOARD_Y + 28f)) return true
         if (hitBox(x, y, WorldBounds.RANK_MONUMENT_X, WorldBounds.RANK_MONUMENT_Y - 18f, 44f, WorldBounds.RANK_MONUMENT_Y + 30f)) return true
         if (hitCircle(x, y, 1100f + ox, 896f + oy, 40f)) return true // Village Stone Well
@@ -1612,7 +1632,11 @@ object WorldLayout {
         // Built Estate Structures inside Wilayahku (solid at their placed coordinates)
         for (i in placedStructures.indices) {
             val st = placedStructures[i]
-            if (hitBox(x, y, st.x, st.y - 22f, 48f, st.y + 32f)) return true
+            val isWs = GameCatalog.isWorkshopStructure(st.structureId)
+            val halfW = if (isWs) 114f else 48f
+            val topOff = if (isWs) 70f else 22f
+            val botOff = if (isWs) 40f else 32f
+            if (hitBox(x, y, st.x, st.y - topOff, halfW, st.y + botOff)) return true
         }
 
         // Solid Coops & Wooden Fences for each placed Pasture Pen (Pigeon pen has NO fence!)

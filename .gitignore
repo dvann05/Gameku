@@ -30,6 +30,7 @@ server/node_modules/
 server/.env
 server/logs/
 server/web/assets/
+server/web/play/assets/
 *service-account*.json
 firebase-service-account.json
 

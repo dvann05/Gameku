@@ -21,6 +21,22 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "stone", "iron_ore" -> R.drawable.ico_iron_ore
     "gold_ore" -> R.drawable.ico_gold_ore
     "crystal" -> R.drawable.ico_crystal
+    "stone_block" -> R.drawable.ico_stone_block
+    "iron_ingot" -> R.drawable.ico_iron_ingot
+    "gold_ingot" -> R.drawable.ico_gold_ingot
+    "refined_crystal" -> R.drawable.ico_refined_crystal
+    "plank_pine" -> R.drawable.ico_plank_pine
+    "plank_oak" -> R.drawable.ico_plank_oak
+    "plank_apple" -> R.drawable.ico_plank_apple
+    "plank_sakura" -> R.drawable.ico_plank_sakura
+    "plank_maple" -> R.drawable.ico_plank_maple
+    "plank_swamp" -> R.drawable.ico_plank_swamp
+    "plank_snow" -> R.drawable.ico_plank_snow
+    "plank_ice" -> R.drawable.ico_plank_ice
+    "plank_palm" -> R.drawable.ico_plank_palm
+    "plank_dead" -> R.drawable.ico_plank_dead
+    "plank_mushroom" -> R.drawable.ico_plank_mushroom
+    "plank_ember" -> R.drawable.ico_plank_ember
     "egg" -> R.drawable.ico_milk_egg
     "milk" -> R.drawable.ico_milk_bottle
     "wool" -> R.drawable.ico_wool_white
@@ -60,6 +76,8 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "pen_pigeon_item" -> R.drawable.spr_pen_pigeon
     "struct_windmill" -> R.drawable.spr_bldg_windmill_f0
     "struct_forge" -> R.drawable.spr_bldg_forge_f0
+    "struct_wood_workshop" -> R.drawable.ico_wood_workshop
+    "struct_stone_workshop" -> R.drawable.ico_stone_workshop
     "struct_watchtower" -> R.drawable.spr_bldg_watchtower_f0
     "struct_monument" -> R.drawable.spr_struct_monument
 

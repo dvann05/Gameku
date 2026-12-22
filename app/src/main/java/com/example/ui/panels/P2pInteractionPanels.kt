@@ -1,8 +1,10 @@
 package com.example.ui.panels
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +33,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -41,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +56,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.data.CharacterTiers
 import com.example.data.DirectTradeSession
 import com.example.data.GameCatalog
@@ -80,47 +90,85 @@ fun RemotePlayerProfileCard(
     onInviteParty: () -> Unit,
     onClose: () -> Unit
 ) {
+    BackHandler(onBack = onClose)
     val tierDef = CharacterTiers.byTier(player.equippedTier)
     val weaponDef = player.weaponId.takeIf { it.isNotBlank() }?.let { GameCatalog.itemById[it] }
     val weaponIcon = weaponDef?.let { itemIconRes(it.id) }
     val accentColor = if (player.isPartyMember || isInSameLiveParty) LakeTurquoise else SovereignGold
+    val maxHpSafe = player.maxHp.coerceAtLeast(1)
+    val curHpSafe = player.hp.coerceIn(0, maxHpSafe)
+    val hpFraction = (curHpSafe.toFloat() / maxHpSafe.toFloat()).coerceIn(0f, 1f)
+    val hpColor = when {
+        hpFraction > 0.55f -> MeadowEmerald
+        hpFraction > 0.28f -> SovereignGold
+        else -> CrimsonAlert
+    }
+    val actionLabel = when (player.action) {
+        "sword", "skill" -> "⚔️ Berburu"
+        "mine" -> "⛏️ Menambang"
+        "chop" -> "🪵 Menebang"
+        "fish", "fish_catch" -> "🎣 Memancing"
+        "hoe", "water" -> "🌾 Bertani"
+        else -> "● Online"
+    }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = DeepForestBg.copy(alpha = 0.95f),
-        border = BorderStroke(1.8.dp, accentColor.copy(alpha = 0.9f)),
-        shadowElevation = 12.dp,
-        modifier = Modifier.width(316.dp)
+        shape = RoundedCornerShape(18.dp),
+        color = DeepForestBg.copy(alpha = 0.96f),
+        border = BorderStroke(2.dp, accentColor.copy(alpha = 0.92f)),
+        shadowElevation = 14.dp,
+        modifier = Modifier.width(332.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Header: Avatar Tier + Name + Level + Close
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            // Royal Gradient Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.26f),
+                                ForestPanelSurface.copy(alpha = 0.92f),
+                                accentColor.copy(alpha = 0.14f)
+                            )
+                        )
+                    )
+                    .padding(horizontal = 13.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(tierDef.accentHex).copy(alpha = 0.24f),
-                        border = BorderStroke(1.6.dp, Color(tierDef.accentHex)),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "T${tierDef.tier}",
-                                color = Color(tierDef.accentHex),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                    Box {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(tierDef.accentHex).copy(alpha = 0.28f),
+                            border = BorderStroke(1.8.dp, Color(tierDef.accentHex)),
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "T${tierDef.tier}",
+                                    color = Color(tierDef.accentHex),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
+                        // Live online indicator dot
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .align(Alignment.BottomEnd)
+                                .clip(CircleShape)
+                                .background(DeepForestBg)
+                                .padding(1.5.dp)
+                                .clip(CircleShape)
+                                .background(MeadowEmerald)
+                        )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
@@ -130,14 +178,16 @@ fun RemotePlayerProfileCard(
                             Text(
                                 text = player.displayName,
                                 color = ParchmentText,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = accentColor.copy(alpha = 0.22f)
+                                color = accentColor.copy(alpha = 0.24f),
+                                border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.6f))
                             ) {
                                 Text(
                                     text = "Lv.${player.level}",
@@ -150,9 +200,9 @@ fun RemotePlayerProfileCard(
                         }
                         val subLabel = buildString {
                             if (player.title.isNotBlank()) append("«${player.title}» • ")
-                            if (isInSameLiveParty || player.isPartyMember) append("★ Satu Party")
+                            if (isInSameLiveParty || player.isPartyMember) append("★ Party")
                             else if (isFriend) append("✓ Teman")
-                            else append("Online")
+                            else append(actionLabel)
                             append(" • ${player.zone}")
                         }
                         Text(
@@ -167,8 +217,9 @@ fun RemotePlayerProfileCard(
                 Surface(
                     onClick = onClose,
                     shape = CircleShape,
-                    color = ForestPanelSurface.copy(alpha = 0.9f),
-                    modifier = Modifier.size(26.dp)
+                    color = DeepForestBg.copy(alpha = 0.78f),
+                    border = BorderStroke(1.dp, ForestBorder),
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text("✕", color = ParchmentText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -176,90 +227,143 @@ fun RemotePlayerProfileCard(
                 }
             }
 
-            // Equipped weapon & tier summary
-            Surface(
-                shape = RoundedCornerShape(9.dp),
-                color = ForestPanelSurface.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, ForestBorder.copy(alpha = 0.7f)),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (weaponIcon != null) {
-                        Image(
-                            painter = painterResource(id = weaponIcon),
-                            contentDescription = weaponDef.name,
-                            modifier = Modifier.size(24.dp)
+                // Live HP Bar + Power Score
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "HP $curHpSafe / $maxHpSafe",
+                            color = hpColor,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Shield,
-                            contentDescription = null,
-                            tint = SovereignGold,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                color = LakeTurquoise,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "⚡ ${player.powerScore}",
+                                color = SovereignGold,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                    Text(
-                        text = weaponDef?.name ?: "Tanpa Senjata",
-                        color = ParchmentText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = tierDef.name.substringAfter("• ").trim(),
-                        color = Color(tierDef.accentHex),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                    LinearProgressIndicator(
+                        progress = { hpFraction },
+                        color = hpColor,
+                        trackColor = ForestBorder.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
                     )
                 }
-            }
 
-            // Row 1: Tambah Teman + Trade
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                ProfileActionChip(
-                    label = if (isFriend) "✓ Teman" else "➕ Tambah Teman",
-                    bgColor = if (isFriend) Color(0xFF1F3D2F) else Color(0xFF285943),
-                    borderColor = Color(0xFF4CC97E),
-                    onClick = onAddFriend,
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileActionChip(
-                    label = "🤝 Trade",
-                    bgColor = Color(0xFF4F3A19),
-                    borderColor = SovereignGold,
-                    onClick = onRequestTrade,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                // Equipped weapon & tier summary
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ForestPanelSurface.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, ForestBorder.copy(alpha = 0.75f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (weaponIcon != null) {
+                            Image(
+                                painter = painterResource(id = weaponIcon),
+                                contentDescription = weaponDef.name,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Shield,
+                                contentDescription = null,
+                                tint = SovereignGold,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Text(
+                            text = weaponDef?.name ?: "Tanpa Senjata",
+                            color = ParchmentText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(tierDef.accentHex).copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = tierDef.name.substringAfter("• ").trim(),
+                                color = Color(tierDef.accentHex),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
 
-            // Row 2: Chat Pribadi + Party
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                ProfileActionChip(
-                    label = if (hasUnreadDm) "💬 Chat Pribadi •" else "💬 Chat Pribadi",
-                    bgColor = Color(0xFF332752),
-                    borderColor = Color(0xFFB388FF),
-                    onClick = onOpenPrivateChat,
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileActionChip(
-                    label = if (isInSameLiveParty) "★ Satu Party" else "⚔️ Ajak Party",
-                    bgColor = Color(0xFF1A3E54),
-                    borderColor = Color(0xFF4CC9F0),
-                    onClick = onInviteParty,
-                    modifier = Modifier.weight(1f)
-                )
+                // Row 1: Tambah Teman + Trade
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    ProfileActionChip(
+                        label = if (isFriend) "✓ Sudah Teman" else "➕ Tambah Teman",
+                        bgColor = if (isFriend) Color(0xFF1F3D2F) else Color(0xFF285943),
+                        borderColor = Color(0xFF4CC97E),
+                        onClick = onAddFriend,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProfileActionChip(
+                        label = "🤝 Trade",
+                        bgColor = Color(0xFF4F3A19),
+                        borderColor = SovereignGold,
+                        onClick = onRequestTrade,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Row 2: Chat Pribadi + Party
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    ProfileActionChip(
+                        label = if (hasUnreadDm) "💬 Chat Pribadi ●" else "💬 Chat Pribadi",
+                        bgColor = Color(0xFF332752),
+                        borderColor = Color(0xFFB388FF),
+                        onClick = onOpenPrivateChat,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProfileActionChip(
+                        label = if (isInSameLiveParty) "★ Satu Party" else "⚔️ Ajak Party",
+                        bgColor = Color(0xFF1A3E54),
+                        borderColor = Color(0xFF4CC9F0),
+                        onClick = onInviteParty,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -302,6 +406,7 @@ fun IncomingP2pPromptPopup(
     onAccept: () -> Unit,
     onDecline: () -> Unit
 ) {
+    BackHandler(onBack = onDecline)
     val (title, body, accent) = when (prompt.kind) {
         P2pPromptKind.TRADE -> Triple(
             "🤝 Permintaan Trade",
@@ -396,6 +501,7 @@ fun DirectTradeDialog(
     onToggleReady: () -> Unit,
     onCancel: () -> Unit
 ) {
+    BackHandler(onBack = onCancel)
     var goldInput by remember(session.tradeId) { mutableStateOf(session.myOffer.gold.toString()) }
     LaunchedEffect(session.myOffer.gold) {
         if (goldInput.toLongOrNull() != session.myOffer.gold) {
@@ -803,8 +909,13 @@ fun PrivateChatDialog(
     onSend: (String) -> Unit,
     onClose: () -> Unit
 ) {
+    BackHandler(onBack = onClose)
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val quickReplies = remember {
+        listOf("Halo! 👋", "Ayo Party! ⚔️", "Trade yuk 🤝", "Makasih! 🙏", "Tunggu ya ⏳")
+    }
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
@@ -812,42 +923,58 @@ fun PrivateChatDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.48f))
+            .background(Color.Black.copy(alpha = 0.52f))
             .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = DeepForestBg.copy(alpha = 0.97f),
-            border = BorderStroke(1.8.dp, Color(0xFFB388FF)),
-            shadowElevation = 16.dp,
+            border = BorderStroke(2.dp, Color(0xFFB388FF)),
+            shadowElevation = 18.dp,
             modifier = Modifier
-                .width(420.dp)
-                .heightIn(min = 210.dp, max = 320.dp)
+                .fillMaxWidth(0.76f)
+                .widthIn(min = 340.dp, max = 500.dp)
+                .heightIn(min = 240.dp, max = 350.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Gradient header
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFF3A2463), Color(0xFF281A45), Color(0xFF3A2463))
+                            )
+                        )
+                        .padding(horizontal = 13.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "💬 Chat Pribadi • $partnerName",
-                        color = CrystalViolet,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(MeadowEmerald)
+                        )
+                        Text(
+                            text = "💬 Chat Pribadi • $partnerName",
+                            color = ParchmentText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                     Surface(
                         onClick = onClose,
                         shape = CircleShape,
-                        color = ForestPanelSurface,
-                        modifier = Modifier.size(26.dp)
+                        color = DeepForestBg.copy(alpha = 0.8f),
+                        border = BorderStroke(1.dp, ForestBorder),
+                        modifier = Modifier.size(28.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text("✕", color = ParchmentText, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -855,92 +982,147 @@ fun PrivateChatDialog(
                     }
                 }
 
-                if (messages.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Mulai obrolan pribadi dengan $partnerName...",
-                            color = MutedSageText,
-                            fontSize = 12.sp
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(messages) { msg ->
-                            val isMine = msg.fromUid == selfUid
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isMine) Color(0xFF285943) else ForestPanelSurface,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isMine) MeadowEmerald.copy(alpha = 0.6f) else ForestBorder
-                                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    if (messages.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Mulai obrolan pribadi dengan $partnerName atau pilih sapaan cepat di bawah!",
+                                color = MutedSageText,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(messages) { msg ->
+                                val isMine = msg.fromUid == selfUid
+                                val timeStr = remember(msg.ts) {
+                                    if (msg.ts > 0L) timeFmt.format(Date(msg.ts)) else ""
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
                                 ) {
-                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                        Text(
-                                            text = if (isMine) "Kamu" else msg.fromName,
-                                            color = if (isMine) Color(0xFFFFF3B0) else LakeTurquoise,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = msg.text,
-                                            color = if (isMine) Color.White else ParchmentText,
-                                            fontSize = 12.sp
-                                        )
+                                    Surface(
+                                        shape = RoundedCornerShape(
+                                            topStart = 13.dp,
+                                            topEnd = 13.dp,
+                                            bottomStart = if (isMine) 13.dp else 3.dp,
+                                            bottomEnd = if (isMine) 3.dp else 13.dp
+                                        ),
+                                        color = if (isMine) Color(0xFF245943) else ForestPanelSurface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isMine) MeadowEmerald.copy(alpha = 0.65f) else ForestBorder
+                                        ),
+                                        modifier = Modifier.widthIn(max = 290.dp)
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = if (isMine) "Kamu" else msg.fromName,
+                                                    color = if (isMine) Color(0xFFFFF3B0) else LakeTurquoise,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                if (timeStr.isNotEmpty()) {
+                                                    Text(
+                                                        text = timeStr,
+                                                        color = MutedSageText,
+                                                        fontSize = 9.sp
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = msg.text,
+                                                color = if (isMine) Color.White else ParchmentText,
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 16.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it.take(180) },
-                        singleLine = true,
-                        placeholder = { Text("Tulis pesan pribadi...", fontSize = 12.sp) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = ParchmentText,
-                            unfocusedTextColor = ParchmentText,
-                            focusedBorderColor = Color(0xFFB388FF),
-                            unfocusedBorderColor = ForestBorder
-                        ),
+                    // 1-Tap Quick Reply Chips for mobile landscape convenience
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                    )
-                    Button(
-                        onClick = {
-                            if (draft.isNotBlank()) {
-                                onSend(draft)
-                                draft = ""
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A45B5)),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("Kirim", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        quickReplies.forEach { reply ->
+                            Surface(
+                                onClick = { onSend(reply) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = ForestPanelSurface.copy(alpha = 0.9f),
+                                border = BorderStroke(1.dp, Color(0xFFB388FF).copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = reply,
+                                    color = ParchmentText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it.take(180) },
+                            singleLine = true,
+                            placeholder = { Text("Tulis pesan pribadi...", fontSize = 12.sp) },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = ParchmentText,
+                                unfocusedTextColor = ParchmentText,
+                                focusedBorderColor = Color(0xFFB388FF),
+                                unfocusedBorderColor = ForestBorder
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        )
+                        Button(
+                            onClick = {
+                                if (draft.isNotBlank()) {
+                                    onSend(draft)
+                                    draft = ""
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A45B5)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text("Kirim", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

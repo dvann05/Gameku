@@ -100,6 +100,7 @@ import com.example.ui.panels.QuestsPanel
 import com.example.ui.panels.SocialPanel
 import com.example.ui.panels.TradeMarketPanel
 import com.example.ui.panels.WardrobePanel
+import com.example.ui.panels.WorkshopPanel
 import com.example.ui.panels.WorldMapPanel
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.DeepForestBg
@@ -601,6 +602,7 @@ fun GameScreen(
 
                             val hasSideStatus = state.activeBuff.isActive ||
                                 state.activeCooking.isNotEmpty() ||
+                                state.activeWorkshopJobs.isNotEmpty() ||
                                 myParty != null ||
                                 (activeRaid != null && state.raidDamageBoard.isNotEmpty())
                             if (hasSideStatus) {
@@ -652,6 +654,34 @@ fun GameScreen(
                                                     text = "Masak (${state.activeCooking.size}) $cTime",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MeadowEmerald,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (state.activeWorkshopJobs.isNotEmpty()) {
+                                        val soonestWs = state.activeWorkshopJobs.minByOrNull { it.finishAtMs }
+                                        if (soonestWs != null) {
+                                            val remSec = ((soonestWs.finishAtMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                                            val m = remSec / 60L
+                                            val s = remSec % 60L
+                                            val wTime = "$m:${s.toString().padStart(2, '0')}"
+                                            Surface(
+                                                onClick = {
+                                                    val p = if (soonestWs.workshopId == "stone_workshop") ActivePanel.STONE_WORKSHOP else ActivePanel.WOOD_WORKSHOP
+                                                    viewModel.openPanel(p)
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = DeepForestBg.copy(alpha = 0.85f),
+                                                border = BorderStroke(1.dp, SovereignGold)
+                                            ) {
+                                                Text(
+                                                    text = "Olah (${state.activeWorkshopJobs.size}) $wTime",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = SovereignGold,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
                                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
@@ -1068,6 +1098,30 @@ fun GameScreen(
                 onUpgradeHouse = viewModel::upgradeHouse,
                 onBuildStructure = viewModel::buildStructure,
                 onUpgradeTool = viewModel::upgradeTool,
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.WOOD_WORKSHOP -> WorkshopPanel(
+                structureId = "wood_workshop",
+                save = state.save,
+                activeJobs = state.activeWorkshopJobs,
+                canPickup = state.inEstate,
+                onProcess = viewModel::processWorkshopRecipe,
+                onPickupStructure = {
+                    viewModel.closePanel()
+                    viewModel.pickupEstateStructure("wood_workshop")
+                },
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.STONE_WORKSHOP -> WorkshopPanel(
+                structureId = "stone_workshop",
+                save = state.save,
+                activeJobs = state.activeWorkshopJobs,
+                canPickup = state.inEstate,
+                onProcess = viewModel::processWorkshopRecipe,
+                onPickupStructure = {
+                    viewModel.closePanel()
+                    viewModel.pickupEstateStructure("stone_workshop")
+                },
                 onClose = viewModel::closePanel
             )
             ActivePanel.WARDROBE -> WardrobePanel(

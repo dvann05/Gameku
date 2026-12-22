@@ -274,6 +274,14 @@ class GameSpriteAtlas(private val resources: Resources) {
     val structForge: ImageBitmap = forgeFrames[0]
     val structWatchtower: ImageBitmap = watchtowerFrames[0]
     val structMonument: ImageBitmap = load(R.drawable.spr_struct_monument)
+    val structWoodWorkshop: ImageBitmap = load(R.drawable.ico_wood_workshop)
+    val structStoneWorkshop: ImageBitmap = load(R.drawable.ico_stone_workshop)
+    val woodWorkshopFrames: List<ImageBitmap> by lazy {
+        loadGridFrames(R.drawable.spr_bldg_wood_workshop, cols = 4, rows = 3)
+    }
+    val stoneWorkshopFrames: List<ImageBitmap> by lazy {
+        loadGridFrames(R.drawable.spr_bldg_stone_workshop, cols = 4, rows = 3)
+    }
     val structMarket: ImageBitmap = load(R.drawable.spr_struct_market)
     val stallWeapon: ImageBitmap = load(R.drawable.spr_stall_weapon)
     val stallMagic: ImageBitmap = load(R.drawable.spr_stall_magic)
@@ -649,6 +657,21 @@ class GameSpriteAtlas(private val resources: Resources) {
         return frames
     }
 
+    private fun loadGridFrames(id: Int, cols: Int, rows: Int): List<ImageBitmap> {
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        val raw = BitmapFactory.decodeResource(resources, id, opts)
+        val cellW = (raw.width / cols).coerceAtLeast(1)
+        val cellH = (raw.height / rows).coerceAtLeast(1)
+        val frames = ArrayList<ImageBitmap>(cols * rows)
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                frames.add(Bitmap.createBitmap(raw, c * cellW, r * cellH, cellW, cellH).asImageBitmap())
+            }
+        }
+        raw.recycle()
+        return frames
+    }
+
     private fun loadSpriteSheetGrid(id: Int, cols: Int, rows: Int = 4): DirectionalSpriteSheet {
         val opts = BitmapFactory.Options().apply { inScaled = false }
         val raw = BitmapFactory.decodeResource(resources, id, opts)
@@ -795,20 +818,24 @@ fun DrawScope.drawBuildingFoundation(
     width: Float,
     height: Float
 ) {
+    // 1. Soft ground-contact earth blend so building sits naturally in grass/stone
     drawOval(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF6E573B).copy(alpha = 0.50f),
-                Color(0xFF5A4831).copy(alpha = 0.25f),
+                Color(0xFF4A3A26).copy(alpha = 0.54f),
+                Color(0xFF5A4831).copy(alpha = 0.24f),
                 Color.Transparent
             ),
-            center = Offset(cx, footY),
+            center = Offset(cx, footY + height * 0.08f),
             radius = (width * 0.56f).coerceAtLeast(16f)
         ),
-        topLeft = Offset(cx - width * 0.56f, footY - height * 0.55f),
-        size = Size(width * 1.12f, height * 1.10f)
+        topLeft = Offset(cx - width * 0.56f, footY - height * 0.48f),
+        size = Size(width * 1.12f, height * 1.12f)
     )
-    drawGroundedShadow(cx, footY, width * 0.88f, height * 0.78f, alpha = 0.44f)
+    // 2. Main grounded shadow directly beneath building footprint
+    drawGroundedShadow(cx, footY + height * 0.06f, width * 0.92f, height * 0.78f, alpha = 0.52f)
+    // 3. Tight dark ambient-occlusion contact seam at base edge (prevents any floating illusion!)
+    drawGroundedShadow(cx, footY + height * 0.16f, width * 0.84f, height * 0.36f, alpha = 0.58f)
 }
 
 fun DrawScope.drawSprite(
