@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="R1WMmInJbHXovHk4WWuqLHeoXovT6KedeHGLSKvYLE0" />
   <title>Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android</title>
-  <meta name="description" content="Unduh Lembah Agung v1.31.1 untuk Android. Game RPG 2D Nusantara dengan Bengkel Tempa 29 senjata, Toko Efek Teleportasi, Bos Raid raksasa 4-arah, bar HP Party, Chat Pribadi, dan multiplayer real-time.">
+  <meta name="description" content="Unduh Lembah Agung v1.32.2 untuk Android atau mainkan langsung Versi Web WebGL! Kini hadir indikator pemain Online real-time di HUD Android, Cross-Play Web & Android, Dalam Rumah & 16 Furnitur Grid, serta NPC Luna.">
   <meta property="og:title" content="Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android">
   <meta property="og:description" content="Jelajahi dunia luas, bangun Wilayahku hingga Istana Lv.12, koleksi 30 pedang, tumbangkan Boss Raid, dan bermain live bersama pemain lain.">
   <meta property="og:image" content="https://lembahagung.my.id/assets/icon.png">
@@ -14,7 +14,7 @@
   <meta property="og:locale" content="id_ID">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android">
-  <meta name="twitter:description" content="Unduh Lembah Agung v1.31.1 untuk Android. Bengkel Tempa 29 senjata, Toko Efek Teleportasi, Bos Raid raksasa 4-arah, bar HP Party, dan multiplayer real-time.">
+  <meta name="twitter:description" content="Unduh Lembah Agung v1.32.2 untuk Android atau mainkan Versi Web WebGL! Indikator Online real-time di HUD, Cross-Play Android & Web, Dalam Rumah, NPC Luna & multiplayer real-time.">
   <meta name="twitter:image" content="https://lembahagung.my.id/assets/icon.png">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://lembahagung.my.id/">
@@ -29,8 +29,8 @@
     "image": "https://lembahagung.my.id/assets/icon.png",
     "applicationCategory": "Game",
     "operatingSystem": "Android 7.0+",
-    "softwareVersion": "1.31.1",
-    "fileSize": "37.4MB",
+    "softwareVersion": "1.32.2",
+    "fileSize": "39.0MB",
     "inLanguage": "id",
     "genre": ["RPG", "Adventure", "Multiplayer"],
     "playMode": ["SinglePlayer", "MultiPlayer"],
@@ -39,7 +39,7 @@
       "price": "0",
       "priceCurrency": "IDR",
       "availability": "https://schema.org/InStock",
-      "url": "https://lembahagung.my.id/download/LembahAgung-v1.31.1.apk"
+      "url": "https://lembahagung.my.id/download/LembahAgung-v1.32.2.apk"
     }
   }
   </script>
@@ -307,6 +307,34 @@
       font-size: 0.76rem;
       font-weight: 700;
       opacity: 0.84;
+      line-height: 1.15;
+    }
+
+    .btn-play-web {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 24px;
+      border-radius: 13px;
+      background: linear-gradient(180deg, #2ECC71 0%, #1D8F4E 100%);
+      color: #071A0F;
+      font-weight: 800;
+      font-size: 1.02rem;
+      border: 1.5px solid #8BF2B4;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), 0 0 18px rgba(46, 204, 113, 0.28);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-play-web:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
+    }
+
+    .btn-play-web small {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      opacity: 0.88;
       line-height: 1.15;
     }
 
@@ -871,11 +899,12 @@
         </span>
       </a>
       <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/play/" style="color: var(--gold-bright); font-weight: 800;">Main di Web</a>
         <a href="#ensiklopedia">Ensiklopedia</a>
         <a href="/updates">Apa yang Baru?</a>
         <a href="/status">Status</a>
         <a href="#unduh">Panduan</a>
-        <a href="/download/LembahAgung-v1.31.1.apk" download class="nav-cta">
+        <a href="/download/LembahAgung-v1.32.2.apk" download class="nav-cta">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Unduh APK
         </a>
@@ -897,11 +926,18 @@
             Game RPG 2D Android bernuansa kerajaan Nusantara. Miliki Wilayahku hingga Istana Lv.12, koleksi 30 pedang dan 5 Tier kostum karakter, panen 32 buah dan sayur, kalahkan Boss Raid, dan bermain live bersama pemain lain.
           </p>
           <div class="hero-actions">
-            <a href="/download/LembahAgung-v1.31.1.apk" download class="btn-download">
+            <a href="/play/" class="btn-play-web">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>
+                Mainkan Versi Web
+                <small>Langsung di Browser • Cross-Save Android</small>
+              </span>
+            </a>
+            <a href="/download/LembahAgung-v1.32.2.apk" download class="btn-download">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>
-                Unduh APK v1.31.1
-                <small>Android 7.0+ (37,4 MB) — Gratis</small>
+                Unduh APK v1.32.2
+                <small>Android 7.0+ (39,0 MB) — Gratis</small>
               </span>
             </a>
             <a href="#ensiklopedia" class="btn-outline-light">Lihat Semua Isi Game</a>
@@ -1009,10 +1045,11 @@
 
         <div class="cat-tabs" role="tablist" aria-label="Kategori Ensiklopedia Game">
           <button type="button" class="cat-tab" role="tab" aria-selected="true" data-cat="houses">Istana Wilayahku <span class="cat-count">12</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="interior">Dalam Rumah &amp; Furnitur <span class="cat-count">18</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="swords">Senjata Pedang <span class="cat-count">30</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="crops">Buah &amp; Sayur <span class="cat-count">32</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="monsters">Monster &amp; Boss <span class="cat-count">38</span></button>
-          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="world">Bangunan, NPC &amp; Ternak <span class="cat-count">18</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="world">Bangunan, NPC &amp; Ternak <span class="cat-count">19</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="items">Material, Ikan &amp; Dapur <span class="cat-count">25</span></button>
         </div>
 
@@ -1066,21 +1103,21 @@
 
         <div class="download-box">
           <div>
-            <h3 style="font-size: 1.45rem; color: var(--canopy); margin-bottom: 6px;">Lembah Agung v1.31.1</h3>
+            <h3 style="font-size: 1.45rem; color: var(--canopy); margin-bottom: 6px;">Lembah Agung v1.32.2</h3>
             <p style="color: var(--ink-muted); font-size: 0.94rem;">Paket pemasangan resmi Android (signed release APK).</p>
 
             <table class="spec-table">
-              <tr><td>Versi Terbaru</td><td>v1.31.1 (Build 46)</td></tr>
-              <tr><td>Ukuran File</td><td>37,4 MB</td></tr>
+              <tr><td>Versi Terbaru</td><td>v1.32.2 (Build 49)</td></tr>
+              <tr><td>Ukuran File</td><td>39,0 MB</td></tr>
               <tr><td>Sistem Operasi</td><td>Android 7.0 (Nougat) atau lebih baru</td></tr>
               <tr><td>Koneksi</td><td>Internet (Login Google &amp; Multiplayer)</td></tr>
               <tr><td>Server Resmi</td><td>lembahagung.my.id (HTTPS / WSS)</td></tr>
             </table>
 
-            <a href="/download/LembahAgung-v1.31.1.apk" download class="btn-download" style="width: 100%; justify-content: center;">
+            <a href="/download/LembahAgung-v1.32.2.apk" download class="btn-download" style="width: 100%; justify-content: center;">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>
-                Unduh LembahAgung-v1.31.1.apk
+                Unduh LembahAgung-v1.32.2.apk
                 <small>Unduhan langsung &amp; aman via HTTPS</small>
               </span>
             </a>
@@ -1092,7 +1129,7 @@
               <li>
                 <div>
                   <strong>Unduh &amp; Buka lewat File Manager</strong>
-                  <span>Ketuk tombol Unduh hingga file 37,4 MB selesai tersimpan di folder <em>Download</em>, lalu buka lewat aplikasi <strong>File Manager</strong> (hindari membuka langsung dari pop-up chat).</span>
+                  <span>Ketuk tombol Unduh hingga file 39,0 MB selesai tersimpan di folder <em>Download</em>, lalu buka lewat aplikasi <strong>File Manager</strong> (hindari membuka langsung dari pop-up chat).</span>
                 </div>
               </li>
               <li>
@@ -1117,13 +1154,13 @@
     <section class="band band-shaded">
       <div class="container bottom-grid">
         <div class="changelog-card">
-          <h3>Pembaruan Terbaru (v1.31.1)</h3>
+          <h3>Pembaruan Terbaru (v1.32.2)</h3>
           <div class="changelog-meta">Dirilis 22 Desember 2026</div>
           <ul>
-            <li><strong>Bengkel Tempa 29 Senjata (Khusus Kios Senjata)</strong>: Tab senjata kosong di Tas dihapus; pembuatan 29 pedang dilakukan eksklusif di Kios Senjata memakai bahan buruan &amp; kayu bioma + koin kelipatan 2 (10.000G &rarr; 160.000G).</li>
-            <li><strong>Toko Efek Teleportasi di Tas, Kostum &amp; Kios Sihir</strong>: Efek portal bercahaya <strong>Dasar</strong> (10.000G), <strong>Elit</strong> (20.000G), dan <strong>Master Sayap Emas</strong> (40.000G) kini juga tersedia langsung di tab <strong>Tas &rarr; Toko &amp; Ternak</strong>, dengan animasi pratinjau menyala mulus setelah panel ditutup.</li>
-            <li><strong>Chat Sosial Anti-Hilang &amp; Chat Pribadi di Sosial</strong>: Perbaikan chat umum real-time, tab <strong>Chat Pribadi</strong> langsung di dalam tombol Sosial, dan tombol Keluar Party dipindah ke HUD kiri atas.</li>
-            <li><strong>Minimap Player, Bar HP Party &amp; Aksi Real-Time</strong>: Semua player online terlihat di Minimap, teman Party menampilkan bar HP live di bawah nama &amp; gelar, serta aksi mancing, mining, tebang pohon, dan hunting terlihat persis seperti aslinya.</li>
+            <li><strong>Indikator Pemain Online Real-Time di HUD Android</strong>: Pill <strong>&bull; Online: X</strong> kini tampil langsung di pojok kiri atas layar Android (di bawah lokasi &amp; cuaca), tersinkron secara real-time dengan seluruh pemain aktif di Lembah Agung, Wilayahku, maupun Versi Web.</li>
+            <li><strong>Peluncuran Resmi Versi Web WebGL Cross-Play (<a href="/play/" style="color: var(--gold-deep); text-decoration: underline;">/play/</a>)</strong>: Mainkan Lembah Agung langsung dari browser HP atau PC dengan akselerasi GPU WebGL 60 FPS, login Google/Email tersinkron Cloud Save Android, loading screen sinematik, serta tombol Fullscreen &amp; Minimize.</li>
+            <li><strong>Masuk ke Dalam Rumah, 16 Furnitur Grid &amp; NPC Luna</strong>: Dekorasi ruangan pribadi mepet ke 4 pojok &amp; dinding ditemani NPC Luna dengan 5 kegiatan acak dan kotak dialog kayu hangat 6 ekspresi.</li>
+            <li><strong>Alun-Alun Desa Lebih Lega &amp; Chat ala WhatsApp</strong>: Kios lebih besar dan renggang, gelembung chat rapi kanan-kiri, serta pembersihan area Arena Bos Raid.</li>
           </ul>
           <p style="margin-top: 16px;">
             <a href="/updates" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px; background: var(--canopy); color: var(--gold-bright); font-weight: 700; font-size: 0.88rem;">Baca Semua Artikel Update (Apa yang Baru?) &rarr;</a>
@@ -1157,7 +1194,7 @@
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Apa yang Baru?</a>
-        <a href="/download/LembahAgung-v1.31.1.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.32.2.apk" download>Unduh APK</a>
         <a href="/privacy">Kebijakan Privasi</a>
         <a href="/status">Status Server</a>
       </div>
@@ -1219,9 +1256,33 @@
             { img: 'spr_house_lv12.webp', badge: 'Lv. 12 · Player Lv.340', cls: 'r-mitologi', title: 'Istana Maharaja Agung', sub: 'Takhta tertinggi dengan kubah kaca emas' }
           ]
         },
+        interior: {
+          wide: false,
+          meta: '<strong>Dalam Rumah, NPC Luna &amp; 16 Furnitur Grid 80&times;80</strong> — Beli di Pengurus Nara, putar 4-arah, dan susun rapat mepet ke 4 pojok &amp; dinding ruangan!',
+          items: [
+            { img: 'bg_house_interior.webp', badge: 'Ruang Pribadi', cls: 'r-legendaris', title: 'Ruangan Dalam Rumah', sub: 'Interior kayu hangat 1600×900 dengan grid 80×80 mepet pojok' },
+            { img: 'portrait_luna_happy.webp', badge: 'NPC Dalam Rumah', cls: 'r-mitologi', title: 'Luna — Penjaga Rumah', sub: '5 aksi acak min. 1 mnt (pel, masak, duduk, menari) + dialog 6 ekspresi' },
+            { img: 'ico_furn_chair.webp', badge: 'Furnitur · 350G', cls: 'r-biasa', title: 'Kursi Kayu', sub: 'Kursi ukir ruang tamu — bisa diduduki NPC Luna!' },
+            { img: 'ico_furn_nightstand.webp', badge: 'Furnitur · 420G', cls: 'r-biasa', title: 'Meja Lentera', sub: 'Meja samping kasur lengkap dengan lentera menyala hangat' },
+            { img: 'ico_furn_chest.webp', badge: 'Furnitur · 580G', cls: 'r-biasa', title: 'Peti Harta Kayu', sub: 'Peti kayu berlapis besi kokoh untuk kamar atau gudang' },
+            { img: 'ico_furn_dining_table.webp', badge: 'Furnitur · 720G', cls: 'r-langka', title: 'Meja Makan Kayu', sub: 'Meja makan kayu lebar untuk ruang makan keluarga' },
+            { img: 'ico_furn_kitchen_table.webp', badge: 'Furnitur · 880G', cls: 'r-langka', title: 'Meja Roti & Keju', sub: 'Meja dapur lengkap dengan roti panggang hangat & keju' },
+            { img: 'ico_furn_bookshelf.webp', badge: 'Furnitur · 960G', cls: 'r-langka', title: 'Rak Buku Kuno', sub: 'Rak penuh gulungan kuno, buku petualangan & botol ramuan' },
+            { img: 'ico_furn_wardrobe.webp', badge: 'Furnitur · 1.080G', cls: 'r-langka', title: 'Lemari Pakaian', sub: 'Lemari kayu dua pintu berengsel besi tempa' },
+            { img: 'ico_furn_rug.webp', badge: 'Lantai · 1.250G', cls: 'r-epik', title: 'Karpet Kerajaan', sub: 'Karpet merah emas — bisa diinjak & ditindih furnitur lain!' },
+            { img: 'ico_furn_sofa.webp', badge: 'Furnitur · 1.400G', cls: 'r-epik', title: 'Sofa Beludru Hijau', sub: 'Sofa empuk zamrud — bisa diduduki santai oleh NPC Luna!' },
+            { img: 'ico_furn_bed_single.webp', badge: 'Furnitur · 1.500G', cls: 'r-epik', title: 'Kasur Kayu Nyaman', sub: 'Tempat tidur kayu nyaman berselimut hangat' },
+            { img: 'ico_furn_stove.webp', badge: 'Interaktif · 1.700G', cls: 'r-epik', title: 'Kompor Tungku Besi', sub: 'Tungku besi cor — membuka aktivitas Memasak untuk NPC Luna!' },
+            { img: 'ico_furn_clock.webp', badge: 'Furnitur · 1.850G', cls: 'r-legendaris', title: 'Jam Pendulum Kuno', sub: 'Jam berdiri klasik berpendulum kuningan untuk sudut ruangan' },
+            { img: 'ico_furn_weapon_rack.webp', badge: 'Furnitur · 2.100G', cls: 'r-legendaris', title: 'Rak Pedang & Perisai', sub: 'Pajangan pedang baja & perisai kebanggaan ksatria' },
+            { img: 'ico_furn_alchemy.webp', badge: 'Furnitur · 2.400G', cls: 'r-legendaris', title: 'Meja Alkimia Ramuan', sub: 'Meja riset penuh botol ramuan, lumpang & gulungan sihir' },
+            { img: 'ico_furn_fireplace.webp', badge: 'Furnitur · 2.650G', cls: 'r-mitologi', title: 'Perapian Batu Hangat', sub: 'Perapian batu alam dengan api menyala hangat & lilin' },
+            { img: 'ico_furn_bed_royal.webp', badge: 'Furnitur · 2.950G', cls: 'r-mitologi', title: 'Ranjang Raja Agung', sub: 'Ranjang kerajaan ukiran mewah emas & beludru merah' }
+          ]
+        },
         swords: {
           wide: false,
-          meta: '<strong>30 Senjata Pedang</strong> — Semua bisa dibeli di Kios Senjata, langsung terlihat di tangan karakter, dan punya efek tebasan elemen.',
+          meta: '<strong>30 Senjata Pedang (Bengkel Tempa)</strong> — Pedang Kayu #01 gratis untuk pemula, 29 pedang berikutnya ditempa di Kios Senjata dengan bahan buruan + koin kelipatan 2 (10.000G–160.000G).',
           items: [
             ['01','Pedang Kayu Latihan','Biasa','r-biasa'], ['02','Belati Besi Tua','Biasa','r-biasa'], ['03','Pedang Tembaga','Biasa','r-biasa'],
             ['04','Pedang Perunggu','Biasa','r-biasa'], ['05','Pedang Baja Desa','Biasa','r-biasa'], ['06','Pedang Ksatria Perak','Biasa','r-biasa'],
@@ -1238,7 +1299,7 @@
             badge: rar + ' · #' + id,
             cls,
             title: name,
-            sub: 'Tersedia di Kios Senjata'
+            sub: id === '01' ? 'Gratis untuk Pemula' : 'Tempa di Kios Senjata (Bahan + Koin)'
           }))
         },
         crops: {
@@ -1273,9 +1334,9 @@
           wide: false,
           meta: '<strong>3 Boss Raid, 28 Monster Zona (Lv.1–Lv.30) &amp; 7 Drop Utama</strong> — Kalahkan monster di berbagai bioma dan tumbangkan Boss Raid bersama Party.',
           items: [
-            { img: 'spr_boss_titan.webp', badge: 'Boss Raid · Tier I', cls: 'r-mitologi', title: 'Titan Kristal Aether', sub: '9.500 HP · 65 ATK — Penjaga Gerbang Kuno (Rek. Lv.5)' },
-            { img: 'spr_boss_dragon.webp', badge: 'Boss Raid · Tier II', cls: 'r-mitologi', title: 'Raja Naga Ignis', sub: '22.000 HP · 110 ATK — Penguasa Kawah Magma (Rek. Lv.8)' },
-            { img: 'mon_demon.webp', badge: 'Boss Raid · Tier III', cls: 'r-mitologi', title: 'Maharaja Abyssal Kronos', sub: '48.000 HP · 165 ATK — Dewa Bayangan Legendaris (Rek. Lv.12)' },
+            { img: 'spr_boss_titan.webp', badge: 'Boss Raid · Tier I', cls: 'r-mitologi', title: 'Titan Kristal Aether', sub: 'Dataran Tinggi Kristal · 9.500 HP · Bos Raksasa 4-Arah (Rek. Lv.5)' },
+            { img: 'spr_boss_dragon.webp', badge: 'Boss Raid · Tier II', cls: 'r-mitologi', title: 'Raja Naga Ignis', sub: 'Kawah Naga Agung · 22.000 HP · Bos Raksasa 4-Arah (Rek. Lv.8)' },
+            { img: 'mon_demon.webp', badge: 'Boss Raid · Tier III', cls: 'r-mitologi', title: 'Maharaja Abyssal Kronos', sub: 'Ngarai Obsidian · 48.000 HP · Bos Raksasa 4-Arah (Rek. Lv.12)' },
             { img: 'spr_mon_slime.webp', badge: 'Lv. 1 · Rimba Goblin', cls: 'r-biasa', title: 'Slime Rimba', sub: '240 HP · 14 ATK — Drop: Gel Slime' },
             { img: 'mon_shroom.webp', badge: 'Lv. 1 · Hutan Purba', cls: 'r-biasa', title: 'Jamur Liar', sub: '260 HP · 15 ATK — Drop: Gel Slime & Kayu' },
             { img: 'mon_rat.webp', badge: 'Lv. 2 · Hutan Purba', cls: 'r-biasa', title: 'Tikus Bandit', sub: '370 HP · 20 ATK — Drop: Taring Goblin' },
@@ -1321,9 +1382,9 @@
             { img: 'spr_bldg_forge_f0.webp', badge: 'Bangunan Animasi', cls: 'r-epik', title: 'Pandai Besi Lembah', sub: 'Tungku menyala di dekat Alun-Alun' },
             { img: 'spr_bldg_watchtower_f0.webp', badge: 'Bangunan Animasi', cls: 'r-epik', title: 'Menara Penjaga', sub: 'Pos pengawas batas zona monster' },
             { img: 'spr_candi_altar.webp', badge: 'Landmark Raid', cls: 'r-mitologi', title: 'Altar Candi Nusantara', sub: 'Gerbang pemanggilan Boss Raid bersama' },
-            { img: 'spr_stall_weapon.webp', badge: 'Kios Pasar', cls: 'r-legendaris', title: 'Kios Senjata ∞', sub: 'Menjual seluruh 30 Pedang stok tak terbatas' },
+            { img: 'spr_stall_weapon.webp', badge: 'Bengkel Tempa', cls: 'r-legendaris', title: 'Kios Senjata (Tempa)', sub: 'Bengkel tempa 29 Pedang dengan bahan buruan + koin kelipatan 2' },
             { img: 'spr_stall_produce.webp', badge: 'Kios Pasar', cls: 'r-langka', title: 'Kios Benih ∞', sub: 'Menjual 32 Bibit buah & sayur unlimited' },
-            { img: 'spr_stall_magic.webp', badge: 'Kios Pasar', cls: 'r-epik', title: 'Kios Ramuan ∞', sub: 'Menjual Roti, Potion HP, & Eliksir Pahlawan' },
+            { img: 'spr_stall_magic.webp', badge: 'Kios Sihir', cls: 'r-epik', title: 'Kios Ramuan & Teleport', sub: 'Menjual Roti, Potion HP, Eliksir & 3 Efek Teleportasi (10K–40K G)' },
             { img: 'spr_mine_entrance.webp', badge: 'Zona Tambang', cls: 'r-epik', title: 'Pintu Tambang Kristal', sub: 'Area penambangan batu, besi, emas, & kristal' },
             { img: 'spr_farm_barn.webp', badge: 'Wilayahku', cls: 'r-langka', title: 'Lumbung & Kandang', sub: 'Tempat menampung ternak dan hasil panen' },
             { img: 'spr_struct_monument.webp', badge: 'Alun-Alun', cls: 'r-legendaris', title: 'Tugu Lembah Agung', sub: 'Monumen bersejarah di jantung desa' },
@@ -1331,7 +1392,8 @@
             { img: 'spr_lake_boat.webp', badge: 'Zona Perairan', cls: 'r-biasa', title: 'Perahu Kayu', sub: 'Menghiasi tepian danau dan pantai selatan' },
             { img: 'spr_npc_elder.webp', badge: 'NPC Desa', cls: 'r-legendaris', title: 'Tetua Lembah', sub: 'Pemandu petualangan dan kisah kerajaan' },
             { img: 'spr_npc_merchant.webp', badge: 'NPC Pasar', cls: 'r-langka', title: 'Pedagang & Pengurus', sub: 'Melayani jual-beli dan pengelolaan Wilayahku' },
-            { img: 'spr_npc_smith.webp', badge: 'NPC Senjata', cls: 'r-epik', title: 'Empu Pandai Besi', sub: 'Ahli tempa 30 senjata pedang Nusantara' },
+            { img: 'spr_npc_smith.webp', badge: 'NPC Senjata', cls: 'r-epik', title: 'Empu Pandai Besi', sub: 'Ahli tempa 29 senjata pedang Nusantara' },
+            { img: 'portrait_luna_happy.webp', badge: 'NPC Dalam Rumah', cls: 'r-mitologi', title: 'Luna (Dalam Rumah)', sub: 'Menyambut lewat dialog ekspresif & beraktivitas acak di dalam rumah' },
             { img: 'spr_animal_chicken.webp', badge: 'Ternak Wilayahku', cls: 'r-biasa', title: 'Ayam Kampung', sub: 'Bertelur setiap 3 menit di kandang Wilayahku' },
             { img: 'spr_animal_sheep.webp', badge: 'Ternak', cls: 'r-langka', title: 'Domba Padang', sub: 'Penghasil wol bernilai jual tinggi' },
             { img: 'spr_animal_stag.webp', badge: 'Ternak Langka', cls: 'r-mitologi', title: 'Rusa Emas', sub: 'Satwa mistis penjaga hutan Lembah Agung' }

@@ -32,3 +32,6 @@ server/logs/
 server/web/assets/
 *service-account*.json
 firebase-service-account.json
+
+# Runtime web Firebase config (deployed directly to VPS, excluded from git)
+server/web/play/firebase-config.json
