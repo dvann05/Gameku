@@ -227,7 +227,7 @@ fun WorldCanvas(
                         for (dr in -2..2) {
                             val cellCx = gx + dc * gs
                             val cellCy = gy + dr * gs
-                            if (cellCx < 100f || cellCx > 1500f || cellCy < 260f || cellCy > 820f) continue
+                            if (cellCx < 35f || cellCx > 1565f || cellCy < 225f || cellCy > 865f) continue
                             val isCenter = dc == 0 && dr == 0
                             drawRect(
                                 color = if (isCenter) {

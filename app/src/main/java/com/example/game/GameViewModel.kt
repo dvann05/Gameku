@@ -119,7 +119,6 @@ enum class HouseNpcExpression {
 
 data class HouseNpcDialogState(
     val speaker: String = "Luna",
-    val subtitle: String = "Penjaga Rumah",
     val text: String = "",
     val expression: HouseNpcExpression = HouseNpcExpression.SMILE,
     val remainingSec: Float = 0f
@@ -1154,14 +1153,13 @@ class GameViewModel(
         val (expr, msg) = pool[Random.nextInt(pool.size)]
         return HouseNpcDialogState(
             speaker = "Luna",
-            subtitle = "Penjaga Rumah",
             text = msg,
             expression = expr,
-            remainingSec = 6.8f
+            remainingSec = 7.5f
         )
     }
 
-    private fun buildFarewellHouseDialog(playerName: String, durationSec: Float = 5.5f): HouseNpcDialogState {
+    private fun buildFarewellHouseDialog(playerName: String, durationSec: Float = 6.0f): HouseNpcDialogState {
         val name = playerName.ifBlank { "Tuan" }
         val pool = listOf(
             HouseNpcExpression.SAD to "$name sudah mau keluar lagi ya...? Hati-hati di jalan, jangan lupa cepat pulang!",
@@ -1172,7 +1170,6 @@ class GameViewModel(
         val (expr, msg) = pool[Random.nextInt(pool.size)]
         return HouseNpcDialogState(
             speaker = "Luna",
-            subtitle = "Penjaga Rumah",
             text = msg,
             expression = expr,
             remainingSec = durationSec
@@ -1186,7 +1183,8 @@ class GameViewModel(
             return
         }
         emitSfx(SfxType.UI_CLICK, volume = 0.72f)
-        houseFarewellShownThisVisit = false
+        // Start armed as true so standing near the door at spawn does NOT overwrite the welcome dialog!
+        houseFarewellShownThisVisit = true
         _uiState.update { cur ->
             val nextHeld = if (GameCatalog.isPlaceableEstateItem(cur.heldItemId)) null else cur.heldItemId
             val freshNpc = pickNextHouseNpcActivity(
@@ -1211,7 +1209,6 @@ class GameViewModel(
                 popups = cur.popups + createPopup("Selamat Datang di Rumah!", HouseInteriorBounds.SPAWN_X, HouseInteriorBounds.SPAWN_Y - 46f, 0xFFF2C14E)
             )
         }
-        showBanner("Memasuki Dalam Rumah! Pilih furnitur di Tas, putar dengan ↻, lalu tekan A untuk menaruh di grid.")
     }
 
     fun exitHouseInterior() {
@@ -1221,8 +1218,7 @@ class GameViewModel(
         lastHouseFarewellMs = System.currentTimeMillis()
         _uiState.update { cur ->
             val nextHeld = if (GameCatalog.isFurnitureItem(cur.heldItemId)) null else cur.heldItemId
-            val farewellDlg = cur.houseNpcDialog?.takeIf { it.remainingSec > 1.8f }
-                ?: buildFarewellHouseDialog(cur.save.displayName, durationSec = 4.6f)
+            val farewellDlg = buildFarewellHouseDialog(cur.save.displayName, durationSec = 5.5f)
             cur.copy(
                 inEstate = true,
                 inHouseInterior = false,
@@ -1238,7 +1234,6 @@ class GameViewModel(
                 popups = cur.popups + createPopup("Keluar ke Wilayahku", outX, outY - 46f, 0xFF3CCB7F)
             )
         }
-        showBanner("Keluar ke halaman Wilayahku.")
     }
 
     fun rotateHeldFurniture() {
@@ -1283,17 +1278,15 @@ class GameViewModel(
         val furnReactionDlg = when (itemId) {
             "furn_stove" -> HouseNpcDialogState(
                 speaker = "Luna",
-                subtitle = "Penjaga Rumah",
                 text = "Wah, Kompor Tungku baru! Sekarang aku bisa memasak makanan hangat di rumah ini, ${state.save.displayName.ifBlank { "Tuan" }}!",
                 expression = HouseNpcExpression.HAPPY,
-                remainingSec = 5.4f
+                remainingSec = 6.0f
             )
             "furn_chair", "furn_sofa" -> HouseNpcDialogState(
                 speaker = "Luna",
-                subtitle = "Penjaga Rumah",
                 text = "Yeay, ada tempat duduk baru yang nyaman! Rumah kita jadi makin hangat, terima kasih ${state.save.displayName.ifBlank { "Tuan" }}!",
                 expression = HouseNpcExpression.HAPPY,
-                remainingSec = 5.4f
+                remainingSec = 6.0f
             )
             else -> null
         }
@@ -1393,8 +1386,8 @@ class GameViewModel(
         return when (nextAct) {
             HouseNpcActivity.COOKING -> {
                 val stove = stoves[Random.nextInt(stoves.size)]
-                val tx = stove.x.coerceIn(140f, 1460f)
-                val ty = (stove.y + 44f).coerceIn(310f, 805f)
+                val tx = stove.x.coerceIn(40f, 1560f)
+                val ty = (stove.y + 44f).coerceIn(270f, 860f)
                 npc.copy(
                     activity = HouseNpcActivity.COOKING,
                     targetX = tx,
@@ -1473,8 +1466,8 @@ class GameViewModel(
         if (dist > 4f) {
             val speed = 108f
             val step = min(dist, speed * dt)
-            val nx = (cur.x + (dx / dist) * step).coerceIn(130f, 1470f)
-            val ny = (cur.y + (dy / dist) * step).coerceIn(290f, 815f)
+            val nx = (cur.x + (dx / dist) * step).coerceIn(36f, 1564f)
+            val ny = (cur.y + (dy / dist) * step).coerceIn(228f, 868f)
             val face = if (abs(dx) > abs(dy)) {
                 if (dx >= 0f) AnimalFacing.RIGHT else AnimalFacing.LEFT
             } else {
@@ -2630,16 +2623,16 @@ class GameViewModel(
                         if (rem <= 0f) null else dlg.copy(remainingSec = rem)
                     }
                     if (state.inHouseInterior) {
-                        if (py > 430f) {
+                        if (py > 395f) {
                             houseFarewellShownThisVisit = false
                         } else if (
                             target is NearbyTarget.HouseExitDoor &&
                             !houseFarewellShownThisVisit &&
-                            nowMs - lastHouseFarewellMs >= 16_000L
+                            nowMs - lastHouseFarewellMs >= 14_000L
                         ) {
                             houseFarewellShownThisVisit = true
                             lastHouseFarewellMs = nowMs
-                            nextHouseDialog = buildFarewellHouseDialog(updatedSave.displayName, durationSec = 5.8f)
+                            nextHouseDialog = buildFarewellHouseDialog(updatedSave.displayName, durationSec = 6.2f)
                         }
                     }
 

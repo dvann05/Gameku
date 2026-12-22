@@ -254,25 +254,26 @@ object HouseInteriorBounds {
     const val WIDTH = 1600f
     const val HEIGHT = 900f
     const val GRID_SIZE = 80f
-    const val FLOOR_LEFT = 80f
-    const val FLOOR_RIGHT = 1520f
-    const val FLOOR_TOP = 248f
-    const val FLOOR_BOTTOM = 840f
+    const val FLOOR_LEFT = 36f
+    const val FLOOR_RIGHT = 1564f
+    const val FLOOR_TOP = 228f
+    const val FLOOR_BOTTOM = 868f
     const val EXIT_DOOR_X = 560f
     const val EXIT_DOOR_Y = 258f
     const val SPAWN_X = 560f
     const val SPAWN_Y = 340f
 
     fun snapToGrid(rawX: Float, rawY: Float): Pair<Float, Float> {
+        // Flush to all 4 walls & corners (left=40, right=1560, top-wall=236, bottom=856)
         val gx = (kotlin.math.floor(rawX / GRID_SIZE) * GRID_SIZE + GRID_SIZE / 2f)
-            .coerceIn(120f, 1480f)
-        val gy = (kotlin.math.floor(rawY / GRID_SIZE) * GRID_SIZE + GRID_SIZE / 2f)
-            .coerceIn(280f, 800f)
+            .coerceIn(40f, 1560f)
+        val row = kotlin.math.floor((rawY - 196f) / GRID_SIZE)
+        val gy = (row * GRID_SIZE + 236f).coerceIn(236f, 856f)
         return gx to gy
     }
 
     fun isNearExitDoor(gx: Float, gy: Float): Boolean =
-        kotlin.math.abs(gx - EXIT_DOOR_X) <= 75f && gy <= 325f
+        kotlin.math.abs(gx - EXIT_DOOR_X) <= 75f && gy <= 300f
 
     fun furnitureTargetHeight(itemId: String): Float = when (itemId) {
         "furn_rug" -> 118f

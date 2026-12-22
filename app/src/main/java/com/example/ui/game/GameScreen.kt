@@ -830,7 +830,7 @@ fun GameScreen(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp, start = 148.dp, end = 168.dp)
+                    .padding(bottom = 10.dp)
             ) {
                 state.houseNpcDialog?.let { dlg ->
                     HouseNpcDialogBubble(
@@ -1624,95 +1624,95 @@ private fun HouseNpcDialogBubble(
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(14.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.6.dp, SovereignGold.copy(alpha = 0.92f)),
-        shadowElevation = 8.dp,
+        border = BorderStroke(2.2.dp, SovereignGold.copy(alpha = 0.96f)),
+        shadowElevation = 12.dp,
         modifier = Modifier
-            .widthIn(min = 280.dp, max = 460.dp)
+            .fillMaxWidth(0.66f)
+            .widthIn(min = 340.dp, max = 560.dp)
             .clickable(onClick = onDismiss)
     ) {
         Box(
             modifier = Modifier
+                .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            Color(0xF2151222),
-                            Color(0xF21F1A30),
-                            Color(0xEE181426)
+                            Color(0xF72C1D12),
+                            Color(0xF73D2919),
+                            Color(0xF5281A10)
                         )
                     )
                 )
-                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.BottomCenter,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFF3E355E).copy(alpha = 0.85f),
-                                    Color(0xFF191529).copy(alpha = 0.95f)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.4.dp, SovereignGold.copy(alpha = 0.72f)),
+                    modifier = Modifier.size(86.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.BottomCenter,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFF5A4330),
+                                        Color(0xFF2B1E16)
+                                    )
                                 )
                             )
+                    ) {
+                        Image(
+                            painter = painterResource(id = portraitRes),
+                            contentDescription = dialog.speaker,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
                         )
-                ) {
-                    Image(
-                        painter = painterResource(id = portraitRes),
-                        contentDescription = dialog.speaker,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    }
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = dialog.speaker,
-                                color = SovereignGold,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "• ${dialog.subtitle}",
-                                color = Color(0xFFCBBEE6),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
                         Text(
-                            text = "✕",
-                            color = MutedSageText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            text = dialog.speaker,
+                            color = SovereignGold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Ketuk untuk tutup ✕",
+                            color = Color(0xFFD9C2A3),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
                         )
                     }
                     Text(
                         text = dialog.text,
-                        color = ParchmentText,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+                        color = Color(0xFFFFF8E8),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        softWrap = true,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
