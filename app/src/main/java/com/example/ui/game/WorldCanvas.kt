@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -2405,6 +2406,8 @@ private fun DrawScope.drawActionParticles(particles: List<com.example.game.World
     }
 }
 
+private val nightLayerPaint = androidx.compose.ui.graphics.Paint()
+
 private fun DrawScope.drawDayNightAndWeatherOverlay(
     phase: Float,
     isRaining: Boolean,
@@ -2418,14 +2421,12 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
 ) {
     // 11-Minute Cycle (660s):
     // 0.0000..0.4545 = Siang (5 min) | 0.4545..0.5455 = Sore (1 min) | 0.5455..1.0000 = Malam (5 min)
-    val (tintColor, nightFactor) = when {
-        phase < 0.4545f -> {
-            Color.Transparent to 0f
-        }
+    val (sunsetTint, nightFactor) = when {
+        phase < 0.4545f -> Color.Transparent to 0f
         phase < 0.5455f -> {
             val f = (phase - 0.4545f) / 0.0910f
             val peak = sin(f * PI.toFloat())
-            Color(0xFFE07420).copy(alpha = peak * 0.20f) to 0f
+            Color(0xFFE07420).copy(alpha = peak * 0.16f) to 0f
         }
         else -> {
             val nf = (phase - 0.5455f) / 0.4545f
@@ -2434,83 +2435,140 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
                 nf > 0.94f -> ((1f - nf) / 0.06f).coerceIn(0f, 1f)
                 else -> 1f
             }
-            // Slightly darker, atmospheric midnight blue so street lamps shine clearly!
-            Color(0xFF050B1E).copy(alpha = ramp * 0.52f) to ramp
+            Color.Transparent to ramp
         }
     }
 
-    if (tintColor.alpha > 0.005f) {
-        drawRect(color = tintColor, topLeft = Offset.Zero, size = Size(viewW, viewH))
+    if (sunsetTint.alpha > 0.005f) {
+        drawRect(color = sunsetTint, topLeft = Offset.Zero, size = Size(viewW, viewH))
     }
 
-    // Localized Street Lamp Illumination + Subtle Player Aura & Fireflies during Night
-    if (nightFactor > 0.05f) {
-        val flicker = 0.94f + 0.06f * sin(t * 4.2f)
-        val outerRadius = 142f * zoom * flicker
-        val innerRadius = 38f * zoom * flicker
+    // Crisp, NON-FOGGY Night Darkness using saveLayer + BlendMode.DstOut light cutouts!
+    // Every lamp cuts away darkness both around the lantern AND in a warm pool on the ground BELOW it.
+    if (nightFactor > 0.02f) {
+        val flicker = 0.96f + 0.04f * sin(t * 4.2f)
+        val groundRx = 142f * zoom * flicker
+        val groundRy = 92f * zoom * flicker
+        val beamRadius = 96f * zoom * flicker
+        val bulbGlowRadius = 32f * zoom * flicker
+        val playerCutoutRadius = minOf(viewW, viewH) * 0.19f
 
+        drawContext.canvas.saveLayer(Rect(0f, 0f, viewW, viewH), nightLayerPaint)
+
+        // 1. Deep, crisp, clear midnight darkness (zero milky/foggy haze!)
+        drawRect(
+            color = Color(0xFF020612).copy(alpha = nightFactor * 0.58f),
+            topLeft = Offset.Zero,
+            size = Size(viewW, viewH)
+        )
+
+        // 2. Cut out localized pools of true clear light around & BELOW every visible street lamp
         for (i in litLamps.indices) {
             val lamp = litLamps[i]
             val sx = (lamp.worldX - camX) * zoom
-            val sy = (lamp.worldY - 58f - camY) * zoom
-            if (sx < -outerRadius || sx > viewW + outerRadius || sy < -outerRadius || sy > viewH + outerRadius) continue
+            val bulbY = (lamp.worldY - 60f - camY) * zoom
+            val groundY = (lamp.worldY + 14f - camY) * zoom
+            if (sx < -groundRx || sx > viewW + groundRx || groundY < -groundRy * 2f || bulbY > viewH + groundRy) continue
 
-            val isCrystal = lamp.style == 3
-            val coreCol = if (isCrystal) Color(0xFF8CF2FF) else Color(0xFFFFDE7A)
-            val midCol = if (isCrystal) Color(0xFF47B5FF) else Color(0xFFFFA73B)
-
-            // Localized surrounding light pool (compact radius so it illuminates nearby area only!)
-            drawCircle(
+            // a) Ground pool directly BELOW the lamp (illuminates road, grass & players underneath!)
+            drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        coreCol.copy(alpha = 0.36f * nightFactor),
-                        midCol.copy(alpha = 0.16f * nightFactor),
+                        Color.Black.copy(alpha = 0.94f * nightFactor),
+                        Color.Black.copy(alpha = 0.50f * nightFactor),
                         Color.Transparent
                     ),
-                    center = Offset(sx, sy),
-                    radius = outerRadius
+                    center = Offset(sx, groundY),
+                    radius = groundRx
                 ),
-                radius = outerRadius,
-                center = Offset(sx, sy),
-                blendMode = BlendMode.Screen
+                topLeft = Offset(sx - groundRx, groundY - groundRy),
+                size = Size(groundRx * 2f, groundRy * 2f),
+                blendMode = BlendMode.DstOut
             )
-            // Crisp warm/crystal bulb glow right around lantern glass
+
+            // b) Downward light cone + lantern halo connecting bulb down to the ground pool
+            val midY = (bulbY + groundY) * 0.5f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        coreCol.copy(alpha = 0.45f * nightFactor),
+                        Color.Black.copy(alpha = 0.90f * nightFactor),
+                        Color.Black.copy(alpha = 0.42f * nightFactor),
                         Color.Transparent
                     ),
-                    center = Offset(sx, sy),
-                    radius = innerRadius
+                    center = Offset(sx, midY),
+                    radius = beamRadius
                 ),
-                radius = innerRadius,
-                center = Offset(sx, sy),
-                blendMode = BlendMode.Screen
+                radius = beamRadius,
+                center = Offset(sx, midY),
+                blendMode = BlendMode.DstOut
             )
         }
 
-        // Gentle personal player visibility aura (compact so night still feels dark away from lamps)
+        // 3. Subtle personal clarity cutout around player (no foggy yellow circle!)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFE082).copy(alpha = 0.12f * nightFactor),
+                    Color.Black.copy(alpha = 0.52f * nightFactor),
+                    Color.Black.copy(alpha = 0.22f * nightFactor),
                     Color.Transparent
                 ),
                 center = Offset(viewW * 0.5f, viewH * 0.5f),
-                radius = minOf(viewW, viewH) * 0.22f
+                radius = playerCutoutRadius
             ),
-            radius = minOf(viewW, viewH) * 0.22f,
+            radius = playerCutoutRadius,
             center = Offset(viewW * 0.5f, viewH * 0.5f),
-            blendMode = BlendMode.Screen
+            blendMode = BlendMode.DstOut
         )
+
+        drawContext.canvas.restore()
+
+        // 4. Delicate warm amber / crystal cyan tint strictly on the lit ground pool & bulb (zero fog!)
+        for (i in litLamps.indices) {
+            val lamp = litLamps[i]
+            val sx = (lamp.worldX - camX) * zoom
+            val bulbY = (lamp.worldY - 60f - camY) * zoom
+            val groundY = (lamp.worldY + 14f - camY) * zoom
+            if (sx < -groundRx || sx > viewW + groundRx || groundY < -groundRy * 2f || bulbY > viewH + groundRy) continue
+
+            val isCrystal = lamp.style == 3
+            val warmCol = if (isCrystal) Color(0xFF6CE8FF) else Color(0xFFFFC95C)
+
+            // Soft warm tint on ground below the lamp
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        warmCol.copy(alpha = 0.14f * nightFactor),
+                        Color.Transparent
+                    ),
+                    center = Offset(sx, groundY),
+                    radius = groundRx * 0.85f
+                ),
+                topLeft = Offset(sx - groundRx * 0.85f, groundY - groundRy * 0.85f),
+                size = Size(groundRx * 1.7f, groundRy * 1.7f)
+            )
+            // Crisp lantern bulb glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        warmCol.copy(alpha = 0.28f * nightFactor),
+                        Color.Transparent
+                    ),
+                    center = Offset(sx, bulbY),
+                    radius = bulbGlowRadius
+                ),
+                radius = bulbGlowRadius,
+                center = Offset(sx, bulbY)
+            )
+        }
+
+        // Crisp drifting night fireflies
         for (i in 0..17) {
             val fx = ((i * 173f + t * (18f + (i % 4) * 7f)) % (viewW + 40f)) - 20f
             val fy = ((i * 97f + sin(t * 1.4f + i) * 28f) % viewH + viewH) % viewH
             val pulse = (0.35f + 0.65f * sin(t * 3.8f + i * 1.7f)).coerceIn(0f, 1f)
             drawCircle(
                 color = Color(0xFFDCE775).copy(alpha = pulse * nightFactor * 0.72f),
-                radius = 3.2f + pulse * 2.2f,
+                radius = 3.0f + pulse * 2.0f,
                 center = Offset(fx, fy)
             )
         }
