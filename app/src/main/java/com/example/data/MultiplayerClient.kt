@@ -600,9 +600,14 @@ class MultiplayerClient(
                 _onlineCount.value = msg.optInt("onlineTotal", 1).coerceAtLeast(1)
             }
 
+            "online_count" -> {
+                _onlineCount.value = msg.optInt("onlineTotal", _onlineCount.value).coerceAtLeast(1)
+            }
+
             "room_joined" -> {
                 playersMap.clear()
-                _onlineCount.value = msg.optInt("online", 1).coerceAtLeast(1)
+                val total = msg.optInt("onlineTotal", msg.optInt("online", 1))
+                _onlineCount.value = total.coerceAtLeast(1)
                 msg.optJSONArray("players")?.let { arr ->
                     upsertPlayersArray(arr)
                 }
@@ -610,7 +615,8 @@ class MultiplayerClient(
             }
 
             "player_joined" -> {
-                _onlineCount.value = msg.optInt("online", _onlineCount.value + 1).coerceAtLeast(1)
+                val total = msg.optInt("onlineTotal", msg.optInt("online", _onlineCount.value + 1))
+                _onlineCount.value = total.coerceAtLeast(1)
                 msg.optJSONObject("player")?.let { p ->
                     val parsed = parseRemotePlayer(p)
                     if (parsed != null && parsed.uid != selfUid) {
@@ -623,7 +629,8 @@ class MultiplayerClient(
             "player_left" -> {
                 val uid = msg.optString("uid")
                 if (uid.isNotBlank()) playersMap.remove(uid)
-                _onlineCount.value = msg.optInt("online", playersMap.size + 1).coerceAtLeast(1)
+                val total = msg.optInt("onlineTotal", msg.optInt("online", playersMap.size + 1))
+                _onlineCount.value = total.coerceAtLeast(1)
                 publishPlayers()
             }
 

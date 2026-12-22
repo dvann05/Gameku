@@ -124,6 +124,8 @@ fun GameScreen(
     val openPartiesState by viewModel.openPartiesState.collectAsStateWithLifecycle()
     val myPartiesState by viewModel.myPartiesState.collectAsStateWithLifecycle()
     val bossRaidsState by viewModel.bossRaidsState.collectAsStateWithLifecycle()
+    val mpConnected by viewModel.mpConnected.collectAsStateWithLifecycle()
+    val mpOnlineCount by viewModel.mpOnlineCount.collectAsStateWithLifecycle()
     val mpRemotePlayers by viewModel.mpRemotePlayers.collectAsStateWithLifecycle()
     val mpLiveParty by viewModel.mpLiveParty.collectAsStateWithLifecycle()
     val incomingPrompt by viewModel.incomingPrompt.collectAsStateWithLifecycle()
@@ -524,6 +526,39 @@ fun GameScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
+                            }
+
+                            // 3. Real-Time Server Online Players Pill
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = DeepForestBg.copy(alpha = 0.82f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (mpConnected) MeadowEmerald.copy(alpha = 0.75f) else MutedSageText.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.testTag("hud_online_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .background(
+                                                if (mpConnected) MeadowEmerald else SovereignGold,
+                                                CircleShape
+                                            )
+                                    )
+                                    Text(
+                                        text = if (mpConnected) "Online: $mpOnlineCount" else "Menyambung...",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (mpConnected) MeadowEmerald else MutedSageText,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
 
                             if (state.inHouseInterior || state.inEstate) {

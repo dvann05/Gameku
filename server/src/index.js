@@ -234,6 +234,26 @@ function safeSend(ws, payloadObj) {
   }
 }
 
+function broadcastAll(payloadObj) {
+  const serialized = JSON.stringify(payloadObj);
+  for (const session of clientsByUid.values()) {
+    if (session.ws.readyState === WebSocket.OPEN) {
+      try {
+        session.ws.send(serialized);
+      } catch {
+        // Handled by heartbeat cleanup.
+      }
+    }
+  }
+}
+
+function broadcastOnlineTotal() {
+  broadcastAll({
+    type: 'online_count',
+    onlineTotal: clientsByUid.size,
+  });
+}
+
 function broadcastRoom(roomId, payloadObj, excludeUid = null) {
   const room = rooms.get(roomId);
   if (!room || room.size === 0) return;
@@ -263,6 +283,7 @@ function removeFromCurrentRoom(session) {
       type: 'player_left',
       uid: session.uid,
       online: room.size,
+      onlineTotal: clientsByUid.size,
     });
   }
   const dirty = dirtyRooms.get(session.roomId);
@@ -301,6 +322,7 @@ function joinRoom(session, targetRoomId) {
     type: 'room_joined',
     roomId,
     online: targetRoom.size,
+    onlineTotal: clientsByUid.size,
     players: snapshot,
   });
 
@@ -310,6 +332,7 @@ function joinRoom(session, targetRoomId) {
       type: 'player_joined',
       player: toPublicPlayer(session),
       online: targetRoom.size,
+      onlineTotal: clientsByUid.size,
     },
     session.uid,
   );
@@ -466,6 +489,7 @@ wss.on('connection', (ws, req) => {
         });
 
         joinRoom(session, msg.roomId || 'valley');
+        broadcastOnlineTotal();
       } catch (err) {
         clearTimeout(authTimer);
         safeSend(ws, {
@@ -903,6 +927,7 @@ wss.on('connection', (ws, req) => {
         clientsByUid.delete(session.uid);
       }
       removeFromCurrentRoom(session);
+      broadcastOnlineTotal();
     }
   });
 
