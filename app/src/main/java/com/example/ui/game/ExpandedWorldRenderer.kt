@@ -1006,28 +1006,53 @@ fun addExpandedContinentProps(
 
     // Biome-themed Street Lamps across ALL continent regions (0=Wood, 1=Stone, 2=Royal, 3=Crystal)
     val continentLamps = listOf(
-        // Taman Sakura Barat & Sungai Barat Bridge (Wood & Royal)
-        Triple(2980f, 3130f, 0), Triple(2640f, 3130f, 0), Triple(2140f, 3130f, 2),
-        Triple(1880f, 3125f, 2), Triple(1640f, 3125f, 0), Triple(1120f, 3180f, 0),
-        // Bukit Kincir Utara & Telaga Embun (Wood & Royal)
+        // 1. Taman Sakura Barat & Sungai Barat Bridge (Wood & Royal)
+        Triple(2980f, 3130f, 0), Triple(2640f, 3130f, 0), Triple(2380f, 3520f, 0),
+        Triple(2140f, 3130f, 2), Triple(1880f, 3125f, 2), Triple(1640f, 3125f, 0),
+        Triple(2380f, 4380f, 0), Triple(2380f, 5220f, 0),
+        // 2. Hutan Purba Barat & Jalur Barat (Wood)
+        Triple(1120f, 3180f, 0), Triple(860f, 2480f, 0), Triple(860f, 3260f, 0),
+        Triple(860f, 4080f, 0), Triple(860f, 4920f, 0), Triple(1420f, 5600f, 0),
+        Triple(1420f, 6480f, 0), Triple(1420f, 7280f, 0),
+        // 3. Hutan Pinus Utara (Wood & Stone)
+        Triple(860f, 1340f, 0), Triple(1380f, 1240f, 0), Triple(1860f, 1165f, 1),
+        Triple(2460f, 1240f, 0), Triple(3120f, 1320f, 0),
+        // 4. Bukit Kincir Utara & Telaga Embun (Wood & Royal)
         Triple(3960f, 2180f, 2), Triple(4480f, 2180f, 2), Triple(4040f, 1780f, 0),
         Triple(4400f, 1780f, 0), Triple(4120f, 1620f, 2), Triple(4320f, 1620f, 2),
-        // Northern Alpine Highway, Tambang Emas Purba & Glacier Peaks (Stone & Crystal)
-        Triple(1860f, 1165f, 1), Triple(4360f, 1165f, 1), Triple(4640f, 760f, 1),
+        // 5. Padang Bunga Selatan & Reruntuhan Golem (Wood & Stone)
+        Triple(4380f, 4420f, 0), Triple(4380f, 5120f, 0), Triple(4380f, 5840f, 1),
+        Triple(4860f, 6460f, 1), Triple(4460f, 6860f, 1), Triple(4380f, 7560f, 0),
+        // 6. Rimba Goblin (Hutan Timur Tengah) & Hutan Kabut Kuno (Wood & Stone)
+        Triple(5580f, 3180f, 0), Triple(6180f, 3180f, 0), Triple(6650f, 3420f, 0),
+        Triple(7280f, 3220f, 0), Triple(6650f, 4280f, 0),
+        Triple(5460f, 5540f, 0), Triple(6280f, 5540f, 0), Triple(6650f, 5820f, 0),
+        Triple(7280f, 5540f, 0), Triple(6650f, 6880f, 1),
+        // 7. Northern Alpine Highway, Tambang Emas Purba & Gletser / Puncak Salju Abadi (Stone & Crystal)
+        Triple(4360f, 1165f, 1), Triple(4640f, 760f, 1), Triple(5680f, 1165f, 1),
         Triple(6480f, 1165f, 1), Triple(8000f, 1165f, 3), Triple(8260f, 1165f, 3),
         Triple(10200f, 1220f, 3), Triple(11520f, 1180f, 3), Triple(12650f, 1420f, 3),
-        // Sungai Zamrud Bridges, Dataran Kristal & Rawa Aether (Royal & Crystal)
+        Triple(11960f, 2480f, 3), Triple(11960f, 3560f, 3), Triple(12480f, 4120f, 3),
+        // 8. Sungai Zamrud Bridges, Dataran Kristal & Altar Raid I (Royal & Crystal)
         Triple(6380f, 3120f, 2), Triple(7980f, 3115f, 2), Triple(8260f, 3115f, 2),
-        Triple(9080f, 4120f, 3), Triple(9260f, 4340f, 3),
-        // Sabana Oasis Surya, Ngarai Obsidian & Kawah Naga (Stone & Crystal)
-        Triple(7980f, 5525f, 1), Triple(8260f, 5525f, 1), Triple(9520f, 5560f, 0),
-        Triple(9920f, 5580f, 0), Triple(11620f, 5480f, 1), Triple(12240f, 5620f, 1),
-        Triple(11980f, 7420f, 3),
-        // Hutan Selatan, Pantai Zamrud & Teluk Senja Barat (Wood & Royal)
-        Triple(2680f, 6420f, 0), Triple(4880f, 6420f, 0), Triple(7120f, 7380f, 0),
-        Triple(1355f, 8920f, 0), Triple(1485f, 8920f, 0),
-        Triple(4970f, 8930f, 2), Triple(5110f, 8930f, 2),
-        Triple(9240f, 8640f, 1)
+        Triple(9080f, 3860f, 3), Triple(9080f, 4120f, 3), Triple(9260f, 4340f, 3),
+        Triple(9860f, 3920f, 3),
+        // 9. Sabana Oasis Surya, Ngarai Obsidian & Kawah Naga (Wood, Stone & Crystal)
+        Triple(7980f, 5525f, 1), Triple(8260f, 5525f, 1), Triple(9120f, 5560f, 0),
+        Triple(9520f, 5560f, 0), Triple(9920f, 5580f, 0), Triple(10780f, 5560f, 1),
+        Triple(11620f, 5480f, 1), Triple(12240f, 5620f, 1), Triple(12280f, 6360f, 3),
+        Triple(11980f, 7420f, 3), Triple(11520f, 8240f, 3),
+        // 10. Rawa Aether (Crystal & Stone)
+        Triple(7680f, 7000f, 1), Triple(8480f, 7000f, 3), Triple(8820f, 7820f, 3),
+        Triple(8820f, 8380f, 3), Triple(9620f, 8350f, 3),
+        // 11. Pantai Teluk Senja Barat (Sepanjang Pesisir Pasir & Dermaga Barat — Wood & Royal)
+        Triple(680f, 8240f, 0), Triple(1080f, 8280f, 0), Triple(1420f, 7960f, 0),
+        Triple(1420f, 8480f, 2), Triple(1880f, 8340f, 0), Triple(2480f, 8360f, 0),
+        Triple(3120f, 8360f, 0), Triple(1355f, 8920f, 2), Triple(1485f, 8920f, 2),
+        // 12. Pantai Zamrud (Sepanjang Pesisir Pasir Emas, Promenade & Dermaga Laut — Wood & Royal)
+        Triple(3780f, 8340f, 0), Triple(4380f, 8340f, 0), Triple(5040f, 7960f, 2),
+        Triple(5040f, 8420f, 2), Triple(5640f, 8350f, 0), Triple(6280f, 8350f, 0),
+        Triple(6920f, 8350f, 0), Triple(4970f, 8930f, 2), Triple(5110f, 8930f, 2)
     )
     for ((lx, ly, style) in continentLamps) {
         if (!vis(lx, ly)) continue

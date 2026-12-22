@@ -1719,9 +1719,12 @@ private fun addWorldDecorProps(
         Triple(620f + ox, 540f + oy, 2), Triple(905f + ox, 540f + oy, 2), Triple(1285f + ox, 540f + oy, 2),
         Triple(620f + ox, 1110f + oy, 2), Triple(1255f + ox, 1110f + oy, 2),
         Triple(1570f + ox, 635f + oy, 2), Triple(1560f + ox, 1215f + oy, 2),
-        // Wood Lamps beside Pondok Tukang Kayu & Fishing Pier
+        // Wood Lamps beside Pondok Tukang Kayu, Fishing Pier & Hutan Rimba (dekat desa)
         Triple(790f + ox, 1520f + oy, 0), Triple(1140f + ox, 1520f + oy, 0),
         Triple(1625f + ox, 965f + oy, 0),
+        Triple(420f + ox, 360f + oy, 0), Triple(260f + ox, 620f + oy, 0),
+        Triple(440f + ox, 820f + oy, 0), Triple(260f + ox, 1180f + oy, 0),
+        Triple(540f + ox, 1380f + oy, 0),
         // Stone Lamp beside Pondok Tukang Batu
         Triple(1545f + ox, 1520f + oy, 1),
         // Crystal Lamps at Crystal Quarry & Sovereign Monument
