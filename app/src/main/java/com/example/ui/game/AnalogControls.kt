@@ -174,9 +174,13 @@ fun ActionButtonsCluster(
     hpPotionCount: Int,
     sprinting: Boolean,
     inCombatZone: Boolean,
+    inPeacefulEstate: Boolean = false,
+    equippedTier: Int = 1,
     skillCooldown: Float,
+    skill2Cooldown: Float = 0f,
     onPrimaryAction: () -> Unit,
     onSpecialSkill: () -> Unit,
+    onSkill2: () -> Unit = {},
     onSprintChanged: (Boolean) -> Unit,
     onCycleSeed: () -> Unit,
     onQuickEat: () -> Unit,
@@ -361,11 +365,53 @@ fun ActionButtonsCluster(
                 }
             }
 
-            // Left sub-column: X (Seed) & B (Sprint hold)
+            // Left sub-column: Skill 2 (Sky Lightning), X (Skill 1 / Seed) & B (Sprint hold)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Skill 2: Tier-colored Sky Lightning Medallion (available outdoors in Lembah Agung!)
+                if (!inPeacefulEstate) {
+                    val s2Ready = skill2Cooldown <= 0f
+                    val s2IconRes = when (equippedTier.coerceIn(1, 5)) {
+                        2 -> if (s2Ready) R.drawable.ico_skill2_t2_on else R.drawable.ico_skill2_t2_off
+                        3 -> if (s2Ready) R.drawable.ico_skill2_t3_on else R.drawable.ico_skill2_t3_off
+                        4 -> if (s2Ready) R.drawable.ico_skill2_t4_on else R.drawable.ico_skill2_t4_off
+                        5 -> if (s2Ready) R.drawable.ico_skill2_t5_on else R.drawable.ico_skill2_t5_off
+                        else -> if (s2Ready) R.drawable.ico_skill2_t1_on else R.drawable.ico_skill2_t1_off
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clickable(onClick = onSkill2)
+                            .testTag("action_skill2_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = s2IconRes),
+                            contentDescription = "Jurus Petir Langit",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (!s2Ready) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.62f),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "${skill2Cooldown.toInt() + 1}d",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // X: Jurus Aether Skill (in Combat Zones) or Switch Seed (in Safe Valley)
                 val showSkill = inCombatZone || isCombatTarget
                 val skillReady = skillCooldown <= 0f

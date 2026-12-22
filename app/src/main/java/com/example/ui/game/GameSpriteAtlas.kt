@@ -582,6 +582,36 @@ class GameSpriteAtlas(private val resources: Resources) {
     private var houseInteriorBgCache: ImageBitmap? = null
     private val furnitureSheetCache = HashMap<Int, List<List<ImageBitmap>>>(4)
     private var houseNpcCache: HouseNpcSpriteSet? = null
+    private val skill2CharCache = HashMap<Int, DirectionalSpriteSheet>(5)
+    private val skill2VfxCache = HashMap<Int, List<ImageBitmap>>(5)
+
+    fun getTierSkill2CharSheet(tier: Int): DirectionalSpriteSheet {
+        val t = tier.coerceIn(1, 5)
+        return skill2CharCache.getOrPut(t) {
+            val resId = when (t) {
+                2 -> R.drawable.spr_char_t2_skill2
+                3 -> R.drawable.spr_char_t3_skill2
+                4 -> R.drawable.spr_char_t4_skill2
+                5 -> R.drawable.spr_char_t5_skill2
+                else -> R.drawable.spr_char_t1_skill2
+            }
+            loadSpriteSheetGrid(resId, cols = 5, rows = 4)
+        }
+    }
+
+    fun getTierSkill2VfxFrames(tier: Int): List<ImageBitmap> {
+        val t = tier.coerceIn(1, 5)
+        return skill2VfxCache.getOrPut(t) {
+            val resId = when (t) {
+                2 -> R.drawable.spr_vfx_skill2_t2
+                3 -> R.drawable.spr_vfx_skill2_t3
+                4 -> R.drawable.spr_vfx_skill2_t4
+                5 -> R.drawable.spr_vfx_skill2_t5
+                else -> R.drawable.spr_vfx_skill2_t1
+            }
+            loadGridFrames(resId, cols = 5, rows = 1)
+        }
+    }
 
     fun getHouseNpcSprites(): HouseNpcSpriteSet {
         houseNpcCache?.let { return it }

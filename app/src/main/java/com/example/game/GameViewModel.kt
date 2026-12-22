@@ -52,6 +52,7 @@ enum class HeroActionKind {
     NONE,
     SWORD,
     SKILL,
+    SKILL2,
     CHOP,
     MINE,
     FARM_HOE,
@@ -141,6 +142,19 @@ data class HouseNpcState(
     val targetFurnitureId: String? = null
 )
 
+data class ActiveSkill2State(
+    val active: Boolean = false,
+    val elapsed: Float = 0f,
+    val castDuration: Float = 1.0f,
+    val totalDuration: Float = 1.48f,
+    val impacted: Boolean = false,
+    val targetMonsterId: String? = null,
+    val targetRaidId: String? = null,
+    val targetX: Float = 0f,
+    val targetY: Float = 0f,
+    val tier: Int = 1
+)
+
 data class WorkshopJob(
     val jobId: Long,
     val workshopId: String,
@@ -175,6 +189,8 @@ data class GameWorldUiState(
     val useMageClass: Boolean = false,
     val skillFlashTimer: Float = 0f,
     val skillCooldown: Float = 0f,
+    val skill2: ActiveSkill2State = ActiveSkill2State(),
+    val skill2Cooldown: Float = 0f,
     val playerHp: Int = 116,
     val maxPlayerHp: Int = 116,
     val playerMp: Int = 65,
@@ -2626,7 +2642,7 @@ class GameViewModel(
                             HeroActionKind.FARM_HOE -> "hoe"
                             HeroActionKind.FARM_WATER -> "water"
                             HeroActionKind.FISH_CATCH -> "fish_catch"
-                            HeroActionKind.SKILL -> "skill"
+                            HeroActionKind.SKILL, HeroActionKind.SKILL2 -> "skill"
                             else -> "sword"
                         }
                         isMoving -> "walk"
@@ -2689,6 +2705,43 @@ class GameViewModel(
                         }
                     }
 
+                    var nextSkill2 = state.skill2
+                    var skill2ImpactNow = false
+                    if (nextSkill2.active) {
+                        val nextElapsed = nextSkill2.elapsed + dt
+                        var tx = nextSkill2.targetX
+                        var ty = nextSkill2.targetY
+                        if (!nextSkill2.impacted) {
+                            if (nextSkill2.targetRaidId != null) {
+                                tx = nextBossX
+                                ty = nextBossY
+                            } else if (nextSkill2.targetMonsterId != null) {
+                                val tm = updatedMonsters.firstOrNull { it.id == nextSkill2.targetMonsterId && it.isAlive }
+                                if (tm != null) {
+                                    tx = tm.x
+                                    ty = tm.y
+                                }
+                            }
+                        }
+                        if (nextElapsed >= nextSkill2.castDuration && !nextSkill2.impacted) {
+                            skill2ImpactNow = true
+                            nextSkill2 = nextSkill2.copy(
+                                elapsed = nextElapsed,
+                                impacted = true,
+                                targetX = tx,
+                                targetY = ty
+                            )
+                        } else if (nextElapsed >= nextSkill2.totalDuration) {
+                            nextSkill2 = ActiveSkill2State()
+                        } else {
+                            nextSkill2 = nextSkill2.copy(
+                                elapsed = nextElapsed,
+                                targetX = tx,
+                                targetY = ty
+                            )
+                        }
+                    }
+
                     state.copy(
                         save = updatedSave,
                         houseNpc = nextHouseNpc,
@@ -2702,6 +2755,8 @@ class GameViewModel(
                         swingTimer = max(0f, state.swingTimer - dt),
                         skillFlashTimer = max(0f, state.skillFlashTimer - dt),
                         skillCooldown = max(0f, state.skillCooldown - dt),
+                        skill2 = nextSkill2,
+                        skill2Cooldown = max(0f, state.skill2Cooldown - dt),
                         playerHp = curHp,
                         maxPlayerHp = maxHp,
                         playerMp = curMp,
@@ -2745,6 +2800,10 @@ class GameViewModel(
                 if (rainWateredBanner) {
                     showBanner("Hujan ringan turun! Tanaman ladangmu otomatis tersiram.")
                     scheduleCloudSave()
+                }
+                val s2 = _uiState.value.skill2
+                if (s2.active && s2.impacted && s2.elapsed - dt < s2.castDuration) {
+                    triggerSkill2Impact(s2)
                 }
                 if (wasDefeatedThisTick) {
                     showBanner("Kamu pingsan saat bertarung dan diselamatkan kembali ke Rumah dengan HP penuh!")
@@ -2877,6 +2936,137 @@ class GameViewModel(
         }
         if (nearRaid) {
             activeRaid?.let { attackRaidBoss(it.id, isSkill = true) }
+        }
+    }
+
+    fun performSkill2() {
+        val state = _uiState.value
+        if (state.loading || state.activePanel != ActivePanel.NONE) return
+        if (state.inEstate || state.inHouseInterior) {
+            showBanner("Wilayahku adalah zona damai — jurus petir hanya untuk berburu monster & Bos Raid!")
+            return
+        }
+        if (state.skill2.active) return
+        if (state.skill2Cooldown > 0f) {
+            showBanner("Petir Langit sedang mengisi ulang (${state.skill2Cooldown.toInt() + 1} dtk)!")
+            return
+        }
+        val mpCost = 20
+        if (state.playerMp < mpCost) {
+            showBanner("MP tidak cukup (butuh $mpCost MP) untuk Jurus Petir Langit!")
+            return
+        }
+
+        val px = state.playerX
+        val py = state.playerY
+        val activeRaid = currentActiveRaid()
+        val raidDist = if (activeRaid != null) WorldLayout.distance(px, py, state.bossX, state.bossY) else Float.MAX_VALUE
+        val nearestMon = state.monsters
+            .filter { it.isAlive }
+            .minByOrNull { WorldLayout.distance(px, py, it.x, it.y) }
+        val monDist = nearestMon?.let { WorldLayout.distance(px, py, it.x, it.y) } ?: Float.MAX_VALUE
+
+        val targetRaidId: String?
+        val targetMonsterId: String?
+        val tx: Float
+        val ty: Float
+        when {
+            activeRaid != null && raidDist <= 480f && raidDist <= monDist -> {
+                targetRaidId = activeRaid.id
+                targetMonsterId = null
+                tx = state.bossX
+                ty = state.bossY
+            }
+            nearestMon != null && monDist <= 460f -> {
+                targetRaidId = null
+                targetMonsterId = nearestMon.id
+                tx = nearestMon.x
+                ty = nearestMon.y
+            }
+            else -> {
+                targetRaidId = null
+                targetMonsterId = null
+                tx = (px + state.facingX * 155f).coerceIn(80f, WorldBounds.WIDTH - 80f)
+                ty = (py + state.facingY * 155f).coerceIn(80f, WorldBounds.HEIGHT - 80f)
+            }
+        }
+
+        val dx = tx - px
+        val dy = ty - py
+        val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val tier = state.save.appearance.equippedTier.coerceIn(1, 5)
+        val tierColorHex = when (tier) {
+            2 -> 0xFF4CE896L
+            3 -> 0xFFFF6B4AL
+            4 -> 0xFFFFDF6BL
+            5 -> 0xFFD07BFFL
+            else -> 0xFF5CE1FFL
+        }
+
+        emitSfx(SfxType.MAGIC, volume = 0.85f, pitchJitter = 0.03f)
+        _uiState.update {
+            it.copy(
+                playerMp = (it.playerMp - mpCost).coerceAtLeast(0),
+                facingX = dx / dist,
+                facingY = dy / dist,
+                swingTimer = 1.0f,
+                heroAction = HeroActionKind.SKILL2,
+                skill2Cooldown = 7.0f,
+                skill2 = ActiveSkill2State(
+                    active = true,
+                    elapsed = 0f,
+                    castDuration = 1.0f,
+                    totalDuration = 1.48f,
+                    impacted = false,
+                    targetMonsterId = targetMonsterId,
+                    targetRaidId = targetRaidId,
+                    targetX = tx,
+                    targetY = ty,
+                    tier = tier
+                ),
+                popups = it.popups + createPopup("PETIR LANGIT! (-$mpCost MP)", px, py - 58f, tierColorHex)
+            )
+        }
+    }
+
+    private fun triggerSkill2Impact(s2: ActiveSkill2State) {
+        val state = _uiState.value
+        val tx = s2.targetX
+        val ty = s2.targetY
+        emitSfx(SfxType.SKILL, volume = 0.95f, pitchJitter = 0.02f)
+        val sparks = spawnActionParticles("spark", tx, ty - 18f, 16)
+        _uiState.update {
+            it.copy(
+                screenShakeTimer = 0.28f,
+                screenShakeIntensity = 7.5f,
+                particles = (it.particles + sparks).takeLast(72)
+            )
+        }
+
+        var hitAny = false
+        if (s2.targetRaidId != null) {
+            val activeRaid = currentActiveRaid()
+            if (activeRaid != null && activeRaid.id == s2.targetRaidId && WorldLayout.distance(tx, ty, state.bossX, state.bossY) <= 170f) {
+                // Heavy sky lightning impact on Raid Boss (2x burst hits!)
+                attackRaidBoss(activeRaid.id, isSkill = true)
+                attackRaidBoss(activeRaid.id, isSkill = true)
+                hitAny = true
+            }
+        }
+
+        val hitMonsters = _uiState.value.monsters.filter {
+            it.isAlive && (it.id == s2.targetMonsterId || WorldLayout.distance(tx, ty, it.x, it.y) <= 135f)
+        }
+        for (m in hitMonsters) {
+            attackMonster(m.id, isSkill = true)
+            // Extra burst hit on primary locked target for satisfying ultimate punch!
+            if (m.id == s2.targetMonsterId && _uiState.value.monsters.any { it.id == m.id && it.isAlive }) {
+                attackMonster(m.id, isSkill = true)
+            }
+            hitAny = true
+        }
+        if (!hitAny) {
+            showBanner("Petir Langit menyambar! Dekati monster atau Bos Raid agar tepat sasaran.")
         }
     }
 
