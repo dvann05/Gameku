@@ -59,6 +59,7 @@ data class RemotePlayer(
         facing = facing,
         action = action,
         equippedTier = tier.coerceIn(1, 5),
+        heroClass = heroClass,
         isPartyMember = false,
         hp = hp,
         maxHp = maxHp

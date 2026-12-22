@@ -290,6 +290,7 @@ data class PartyMemberInfo(
     val facing: String = "down",
     val action: String = "idle",
     val equippedTier: Int = 1,
+    val heroClass: String = "WARRIOR",
     val isPartyMember: Boolean = false,
     val hp: Int = 100,
     val maxHp: Int = 100
