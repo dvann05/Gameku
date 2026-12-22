@@ -58,6 +58,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.DeepForestBg
@@ -159,7 +160,24 @@ fun onGoogleSignInClicked(
         .build()
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity, request).credential
+            // Clear cached credential selection first so Android ALWAYS opens the Google Account Picker
+            // and allows freely switching between any Google account on the device.
+            runCatching {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            }
+            val cred = try {
+                credentialManager.getCredential(activity, request).credential
+            } catch (_: NoCredentialException) {
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(false)
+                    .setServerClientId(clientId)
+                    .build()
+                val fallbackReq = GetCredentialRequest.Builder()
+                    .addCredentialOption(fallbackOption)
+                    .build()
+                credentialManager.getCredential(activity, fallbackReq).credential
+            }
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -200,6 +218,7 @@ fun signOutFromValley(
 
 @Composable
 fun AuthScreen(
+    skipAutoSignIn: Boolean = false,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
@@ -207,10 +226,14 @@ fun AuthScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     var isLoading by remember { mutableStateOf(false) }
-    var checkingAuto by remember { mutableStateOf(true) }
+    var checkingAuto by remember(skipAutoSignIn) { mutableStateOf(!skipAutoSignIn) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(skipAutoSignIn) {
+        if (skipAutoSignIn) {
+            checkingAuto = false
+            return@LaunchedEffect
+        }
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,

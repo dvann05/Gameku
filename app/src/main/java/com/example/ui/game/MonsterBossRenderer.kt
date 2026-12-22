@@ -626,7 +626,10 @@ data class RemotePlayerVisualState(
     var isMoving: Boolean = false,
     var facing: String = "down",
     var swingTimer: Float = 0f,
-    var activeAction: String = "idle"
+    var activeAction: String = "idle",
+    var skill2Elapsed: Float = -1f,
+    var skill2TargetX: Float = 0f,
+    var skill2TargetY: Float = 0f
 )
 
 fun DrawScope.drawPartyTeammate(
@@ -652,8 +655,10 @@ fun DrawScope.drawPartyTeammate(
     val isChop = rawAction == "chop"
     val isHoe = rawAction == "hoe"
     val isWater = rawAction == "water"
+    val isHarvest = rawAction == "harvest"
     val isSkill = rawAction == "skill"
-    val isToolAction = isMine || isChop || isHoe || isWater || isFishCatch
+    val isSkill2Casting = visual.skill2Elapsed in 0f..1.0f || rawAction.startsWith("s2:")
+    val isToolAction = isMine || isChop || isHoe || isWater || isHarvest || isFishCatch
     val isCombatSwing = rawAction == "sword" || rawAction == "swing" || isSkill
     val swingActive = visual.swingTimer > 0f || isCombatSwing || isToolAction
     val maxDur = if (isToolAction || isSkill) 0.44f else 0.32f
@@ -742,9 +747,9 @@ fun DrawScope.drawPartyTeammate(
         drawCircle(Color.White, 2.8f, Offset(bobX, bobY + 2f))
     }
 
-    // Choose authentic 4-directional tier sprite (including genuine MINE/CHOP/FISH/HOE/WATER action sheets!)
+    // Choose authentic 4-directional tier sprite (including female sword 6/8-frame sheets!)
+    val isFemaleSword = member.heroClass == "FEMALE_SWORD"
     val tier = member.equippedTier.coerceIn(1, 5)
-    val tierFrames = atlas.getTierCharacterFrames(tier)
     fun DirectionalSpriteSheet.forFacing(): List<androidx.compose.ui.graphics.ImageBitmap> = when {
         facingUp -> up
         facingDown -> down
@@ -752,41 +757,70 @@ fun DrawScope.drawPartyTeammate(
         else -> right
     }
     val walkIdx = ((visual.walkPhase * 4f).toInt() % 4 + 4) % 4
+    val walkIdx6 = ((visual.walkPhase * 5.2f).toInt() % 6 + 6) % 6
     val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
-    val sprite = when {
-        isFishing -> when {
-            facingUp -> tierFrames.up[0]
-            facingDown -> tierFrames.down[0]
-            facingLeft -> tierFrames.left[1]
-            else -> tierFrames.right[1]
+    val actionIdx6 = (swingProgress * 6f).toInt().coerceIn(0, 5)
+    val sprite = if (isFemaleSword) {
+        val f = atlas.getFemaleSwordSprites(tier)
+        when {
+            isFishing -> f.fish.forFacing()[((t * 2.5f).toInt() % 3).coerceIn(0, 2)]
+            isFishCatch -> f.fish.forFacing()[7]
+            isMine -> f.mine.forFacing()[actionIdx6]
+            isChop -> f.chop.forFacing()[actionIdx6]
+            isHoe -> f.hoe.forFacing()[actionIdx6]
+            isWater || isHarvest -> f.harvest.forFacing()[actionIdx6]
+            isSkill2Casting -> {
+                val castProgress = if (visual.skill2Elapsed in 0f..1.0f) visual.skill2Elapsed else ((t * 1.5f) % 1f)
+                f.skill.forFacing()[(castProgress * 6f).toInt().coerceIn(0, 5)]
+            }
+            isSkill -> f.skill.forFacing()[actionIdx6]
+            isCombatSwing && swingActive -> f.fight.forFacing()[actionIdx6]
+            visual.isMoving -> f.run.forFacing()[walkIdx6]
+            else -> f.run.forFacing()[0]
         }
-        isFishCatch -> atlas.getTierActionSheet(tier, TierActionKind.FISH).forFacing()[3]
-        isMine -> atlas.getTierActionSheet(tier, TierActionKind.MINE).forFacing()[actionIdx]
-        isChop -> atlas.getTierActionSheet(tier, TierActionKind.CHOP).forFacing()[actionIdx]
-        isHoe -> atlas.getTierActionSheet(tier, TierActionKind.HOE).forFacing()[actionIdx]
-        isWater -> atlas.getTierActionSheet(tier, TierActionKind.WATER).forFacing()[actionIdx]
-        isSkill -> tierFrames.spin
-        isCombatSwing && swingActive -> when {
-            facingDown -> tierFrames.attackDown[actionIdx]
-            facingLeft -> tierFrames.attackLeft[actionIdx]
-            else -> tierFrames.attackRight[actionIdx]
-        }
-        visual.isMoving -> when {
-            facingUp -> tierFrames.up[walkIdx]
-            facingDown -> tierFrames.down[walkIdx]
-            facingLeft -> tierFrames.left[walkIdx]
-            else -> tierFrames.right[walkIdx]
-        }
-        else -> when {
-            facingUp -> tierFrames.up[0]
-            facingDown -> tierFrames.down[0]
-            facingLeft -> tierFrames.left[1]
-            else -> tierFrames.right[1]
+    } else {
+        val tierFrames = atlas.getTierCharacterFrames(tier)
+        when {
+            isFishing -> when {
+                facingUp -> tierFrames.up[0]
+                facingDown -> tierFrames.down[0]
+                facingLeft -> tierFrames.left[1]
+                else -> tierFrames.right[1]
+            }
+            isFishCatch -> atlas.getTierActionSheet(tier, TierActionKind.FISH).forFacing()[3]
+            isMine -> atlas.getTierActionSheet(tier, TierActionKind.MINE).forFacing()[actionIdx]
+            isChop -> atlas.getTierActionSheet(tier, TierActionKind.CHOP).forFacing()[actionIdx]
+            isHoe || isHarvest -> atlas.getTierActionSheet(tier, TierActionKind.HOE).forFacing()[actionIdx]
+            isWater -> atlas.getTierActionSheet(tier, TierActionKind.WATER).forFacing()[actionIdx]
+            isSkill2Casting -> {
+                val s2Frames = atlas.getTierSkill2CharSheet(tier).forFacing()
+                val castProgress = if (visual.skill2Elapsed in 0f..1.0f) visual.skill2Elapsed else ((t * 1.5f) % 1f)
+                val castIdx = (castProgress * s2Frames.size).toInt().coerceIn(0, (s2Frames.size - 1).coerceAtLeast(0))
+                s2Frames[castIdx]
+            }
+            isSkill -> tierFrames.spin
+            isCombatSwing && swingActive -> when {
+                facingDown -> tierFrames.attackDown[actionIdx]
+                facingLeft -> tierFrames.attackLeft[actionIdx]
+                else -> tierFrames.attackRight[actionIdx]
+            }
+            visual.isMoving -> when {
+                facingUp -> tierFrames.up[walkIdx]
+                facingDown -> tierFrames.down[walkIdx]
+                facingLeft -> tierFrames.left[walkIdx]
+                else -> tierFrames.right[walkIdx]
+            }
+            else -> when {
+                facingUp -> tierFrames.up[0]
+                facingDown -> tierFrames.down[0]
+                facingLeft -> tierFrames.left[1]
+                else -> tierFrames.right[1]
+            }
         }
     }
 
-    // Hide sword during fishing / mining / chopping / farming actions (exact match with local player!)
-    val eqWeaponBmp = if (!isFishing && !isToolAction) {
+    // Hide sword during fishing / mining / chopping / farming / Skill 2 casting actions (exact match with local player!)
+    val eqWeaponBmp = if (!isFishing && !isToolAction && !isSkill2Casting) {
         member.weaponId.takeIf { it.isNotBlank() }?.let { atlas.getItemBitmap(it) }
     } else null
     val weaponBehind = facingUp && !isCombatSwing

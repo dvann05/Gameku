@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1336,6 +1337,7 @@ fun ProfilePanel(
     onUpdateName: (String) -> Unit,
     onAllocateStat: (String) -> Unit,
     onManualSync: () -> Unit,
+    onSwitchCharacter: () -> Unit,
     onSignOut: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -1507,32 +1509,57 @@ fun ProfilePanel(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = onManualSync,
                     enabled = !savingCloud,
                     border = BorderStroke(1.dp, MeadowEmerald),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
                 ) {
                     Icon(Icons.Filled.Sync, contentDescription = null, tint = MeadowEmerald, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (savingCloud) "Menyimpan..." else "Simpan ke Cloud", color = MeadowEmerald)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (savingCloud) "Menyimpan..." else "Simpan Cloud",
+                        color = MeadowEmerald,
+                        maxLines = 1
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onSwitchCharacter,
+                    border = BorderStroke(1.dp, SovereignGold),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("switch_account_button")
+                ) {
+                    Icon(Icons.Filled.SwitchAccount, contentDescription = null, tint = SovereignGold, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "Ganti Akun",
+                        color = SovereignGold,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 }
 
                 Button(
                     onClick = onSignOut,
                     colors = ButtonDefaults.buttonColors(containerColor = CrimsonAlert, contentColor = ParchmentText),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
                         .testTag("sign_out_button")
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Keluar Akun")
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Keluar Google", maxLines = 1)
                 }
             }
         }

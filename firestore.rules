@@ -73,7 +73,7 @@ service cloud.firestore {
              data.claimedQuests is list && data.claimedQuests.size() <= 40 &&
              (data.claimedQuests.size() == 0 || data.claimedQuests[0] is string) &&
              data.npcAffinity is map && data.npcAffinity.size() <= 20 &&
-             (!('appearance' in data) || (data.appearance is map && data.appearance.size() <= 10)) &&
+             (!('appearance' in data) || (data.appearance is map && data.appearance.size() <= 12)) &&
              (!('ownedCosmetics' in data) || (data.ownedCosmetics is list && data.ownedCosmetics.size() <= 40 && (data.ownedCosmetics.size() == 0 || data.ownedCosmetics[0] is string))) &&
              (!('statPoints' in data) || (data.statPoints is int && data.statPoints >= 0 && data.statPoints <= 9999)) &&
              (!('statStr' in data) || (data.statStr is int && data.statStr >= 0 && data.statStr <= 9999)) &&

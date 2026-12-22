@@ -584,6 +584,66 @@ class GameSpriteAtlas(private val resources: Resources) {
     private var houseNpcCache: HouseNpcSpriteSet? = null
     private val skill2CharCache = HashMap<Int, DirectionalSpriteSheet>(5)
     private val skill2VfxCache = HashMap<Int, List<ImageBitmap>>(5)
+    private val femaleSwordCache = HashMap<Int, FemaleSwordSpriteSet>(5)
+
+    fun getFemaleSwordSprites(tier: Int = 1): FemaleSwordSpriteSet {
+        val resolvedTier = tier.coerceIn(1, 5)
+        femaleSwordCache[resolvedTier]?.let { return it }
+        val set = when (resolvedTier) {
+            2 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_f_t2_fish, cols = 8, rows = 4)
+            )
+            3 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_f_t3_fish, cols = 8, rows = 4)
+            )
+            4 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_f_t4_fish, cols = 8, rows = 4)
+            )
+            5 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_f_t5_fish, cols = 8, rows = 4)
+            )
+            else -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_f_sword_fish, cols = 8, rows = 4)
+            )
+        }
+        femaleSwordCache[resolvedTier] = set
+        return set
+    }
 
     fun getTierSkill2CharSheet(tier: Int): DirectionalSpriteSheet {
         val t = tier.coerceIn(1, 5)
@@ -806,6 +866,17 @@ data class HouseNpcSpriteSet(
     val cook: DirectionalSpriteSheet,
     val sit: DirectionalSpriteSheet,
     val dance: DirectionalSpriteSheet
+)
+
+data class FemaleSwordSpriteSet(
+    val run: DirectionalSpriteSheet,
+    val fight: DirectionalSpriteSheet,
+    val skill: DirectionalSpriteSheet,
+    val mine: DirectionalSpriteSheet,
+    val chop: DirectionalSpriteSheet,
+    val hoe: DirectionalSpriteSheet,
+    val harvest: DirectionalSpriteSheet,
+    val fish: DirectionalSpriteSheet
 )
 
 enum class TierActionKind {

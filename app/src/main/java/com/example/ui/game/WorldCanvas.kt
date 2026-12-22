@@ -740,9 +740,41 @@ fun WorldCanvas(
                     }
                 }
                 if (mate.facing.isNotBlank()) vis.facing = mate.facing
+                if (mate.action.startsWith("s2:")) {
+                    val parts = mate.action.removePrefix("s2:").split(",")
+                    val rtx = parts.getOrNull(0)?.toFloatOrNull() ?: vis.renderX
+                    val rty = parts.getOrNull(1)?.toFloatOrNull() ?: vis.renderY
+                    if (vis.skill2Elapsed < 0f) {
+                        vis.skill2Elapsed = 0f
+                        vis.skill2TargetX = rtx
+                        vis.skill2TargetY = rty
+                    } else if (vis.skill2Elapsed < 1.0f) {
+                        vis.skill2TargetX = rtx
+                        vis.skill2TargetY = rty
+                    }
+                }
+                if (vis.skill2Elapsed >= 0f) {
+                    vis.skill2Elapsed += remoteDt
+                    if (vis.skill2Elapsed >= 1.66f) {
+                        vis.skill2Elapsed = -1f
+                    } else if (vis.skill2Elapsed >= 0.40f && inView(vis.skill2TargetX, vis.skill2TargetY)) {
+                        val rState = com.example.game.ActiveSkill2State(
+                            active = true,
+                            elapsed = vis.skill2Elapsed,
+                            targetX = vis.skill2TargetX,
+                            targetY = vis.skill2TargetY,
+                            tier = mate.equippedTier.coerceIn(1, 5)
+                        )
+                        val rFeetY = vis.skill2TargetY + 26f
+                        val rDepthY = if (vis.skill2Elapsed < 0.76f) rFeetY - 14f else rFeetY + 32f
+                        depthQueue.add(rDepthY to {
+                            drawSkill2SkyStrikeVfx(rState, rFeetY, isBossTarget = false, atlas = atlas)
+                        })
+                    }
+                }
                 val isActionLoop = mate.action == "swing" || mate.action == "sword" ||
                     mate.action == "skill" || mate.action == "mine" || mate.action == "chop" ||
-                    mate.action == "hoe" || mate.action == "water" || mate.action == "fish_catch"
+                    mate.action == "hoe" || mate.action == "water" || mate.action == "harvest" || mate.action == "fish_catch"
                 if (isActionLoop) {
                     vis.activeAction = mate.action
                     val cycleDur = if (mate.action == "sword" || mate.action == "swing") 0.32f else 0.44f
@@ -2187,9 +2219,12 @@ private fun DrawScope.drawPlayerCharacter(
     val lungeX = if (state.heroAction == HeroActionKind.SWORD) state.facingX * 9f * swingPeak else 0f
     val lungeY = if (state.heroAction == HeroActionKind.SWORD) state.facingY * 5f * swingPeak else 0f
 
+    val isFemaleSword = state.save.appearance.isFemaleSword
     val walkIdx = (kotlin.math.abs((state.walkPhase * 1.15f).toInt())) % 4
+    val walkIdx6 = (kotlin.math.abs((state.walkPhase * 1.45f).toInt())) % 6
     val equippedTier = state.save.appearance.equippedTier
-    val tierFrames = atlas.getTierCharacterFrames(equippedTier)
+    val tierFrames = if (!isFemaleSword) atlas.getTierCharacterFrames(equippedTier) else null
+    val femaleFrames = if (isFemaleSword) atlas.getFemaleSwordSprites(equippedTier) else null
 
     fun DirectionalSpriteSheet.forFacing(): List<ImageBitmap> = when {
         facingUp -> up
@@ -2199,62 +2234,95 @@ private fun DrawScope.drawPlayerCharacter(
     }
 
     val skill2Casting = state.skill2.active && state.skill2.elapsed < state.skill2.castDuration
-    val currentHeroSprite = when {
-        skill2Casting -> {
-            val castP = (state.skill2.elapsed / state.skill2.castDuration).coerceIn(0f, 0.999f)
-            val castIdx = when {
-                castP < 0.20f -> 0
-                castP < 0.44f -> 1
-                castP < 0.74f -> 2
-                castP < 0.90f -> 3
-                else -> 4
+    val currentHeroSprite = if (femaleFrames != null) {
+        when {
+            skill2Casting -> {
+                val castP = (state.skill2.elapsed / state.skill2.castDuration).coerceIn(0f, 0.999f)
+                val castIdx = (castP * 6f).toInt().coerceIn(0, 5)
+                femaleFrames.skill.forFacing()[castIdx]
             }
-            atlas.getTierSkill2CharSheet(equippedTier).forFacing()[castIdx]
-        }
-        state.playerHitFlash > 0.08f -> {
-            tierFrames.hurt
-        }
-        state.fishing.active -> {
-            // Use clean standing pose without baked-in sprite fishing line (avoids duplicate line!)
-            when {
-                facingUp -> tierFrames.up[0]
-                facingDown -> tierFrames.down[0]
-                facingLeft -> tierFrames.left[1]
-                else -> tierFrames.right[1]
+            state.fishing.active -> {
+                val fishFrames = femaleFrames.fish.forFacing()
+                val fishIdx = when {
+                    state.fishing.isWaitingForBite -> ((state.worldTime * 2.2f).toInt() % 3).coerceIn(0, 2)
+                    else -> 4 + ((state.worldTime * 6.5f).toInt() % 3).coerceIn(0, 2)
+                }
+                fishFrames[fishIdx]
             }
+            swingActive -> {
+                val actionIdx6 = (swingProgress * 6f).toInt().coerceIn(0, 5)
+                when (state.heroAction) {
+                    HeroActionKind.SKILL -> femaleFrames.skill.forFacing()[actionIdx6]
+                    HeroActionKind.MINE -> femaleFrames.mine.forFacing()[actionIdx6]
+                    HeroActionKind.CHOP -> femaleFrames.chop.forFacing()[actionIdx6]
+                    HeroActionKind.FARM_HOE -> femaleFrames.hoe.forFacing()[actionIdx6]
+                    HeroActionKind.FARM_WATER, HeroActionKind.FARM_HARVEST -> femaleFrames.harvest.forFacing()[actionIdx6]
+                    HeroActionKind.FISH_CATCH -> femaleFrames.fish.forFacing()[7]
+                    else -> femaleFrames.fight.forFacing()[actionIdx6]
+                }
+            }
+            state.moving -> femaleFrames.run.forFacing()[walkIdx6]
+            else -> femaleFrames.run.forFacing()[0]
         }
-        swingActive -> {
-            val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
-            when (state.heroAction) {
-                HeroActionKind.SKILL -> tierFrames.spin
-                HeroActionKind.MINE -> atlas.getTierActionSheet(equippedTier, TierActionKind.MINE).forFacing()[actionIdx]
-                HeroActionKind.CHOP -> atlas.getTierActionSheet(equippedTier, TierActionKind.CHOP).forFacing()[actionIdx]
-                HeroActionKind.FARM_HOE -> atlas.getTierActionSheet(equippedTier, TierActionKind.HOE).forFacing()[actionIdx]
-                HeroActionKind.FARM_WATER -> atlas.getTierActionSheet(equippedTier, TierActionKind.WATER).forFacing()[actionIdx]
-                HeroActionKind.FISH_CATCH -> atlas.getTierActionSheet(equippedTier, TierActionKind.FISH).forFacing()[3]
-                else -> {
-                    when {
-                        facingDown -> tierFrames.attackDown[actionIdx]
-                        facingLeft -> tierFrames.attackLeft[actionIdx]
-                        else -> tierFrames.attackRight[actionIdx]
+    } else {
+        val tf = tierFrames!!
+        when {
+            skill2Casting -> {
+                val castP = (state.skill2.elapsed / state.skill2.castDuration).coerceIn(0f, 0.999f)
+                val castIdx = when {
+                    castP < 0.20f -> 0
+                    castP < 0.44f -> 1
+                    castP < 0.74f -> 2
+                    castP < 0.90f -> 3
+                    else -> 4
+                }
+                atlas.getTierSkill2CharSheet(equippedTier).forFacing()[castIdx]
+            }
+            state.playerHitFlash > 0.08f -> {
+                tf.hurt
+            }
+            state.fishing.active -> {
+                // Use clean standing pose without baked-in sprite fishing line (avoids duplicate line!)
+                when {
+                    facingUp -> tf.up[0]
+                    facingDown -> tf.down[0]
+                    facingLeft -> tf.left[1]
+                    else -> tf.right[1]
+                }
+            }
+            swingActive -> {
+                val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
+                when (state.heroAction) {
+                    HeroActionKind.SKILL -> tf.spin
+                    HeroActionKind.MINE -> atlas.getTierActionSheet(equippedTier, TierActionKind.MINE).forFacing()[actionIdx]
+                    HeroActionKind.CHOP -> atlas.getTierActionSheet(equippedTier, TierActionKind.CHOP).forFacing()[actionIdx]
+                    HeroActionKind.FARM_HOE, HeroActionKind.FARM_HARVEST -> atlas.getTierActionSheet(equippedTier, TierActionKind.HOE).forFacing()[actionIdx]
+                    HeroActionKind.FARM_WATER -> atlas.getTierActionSheet(equippedTier, TierActionKind.WATER).forFacing()[actionIdx]
+                    HeroActionKind.FISH_CATCH -> atlas.getTierActionSheet(equippedTier, TierActionKind.FISH).forFacing()[3]
+                    else -> {
+                        when {
+                            facingDown -> tf.attackDown[actionIdx]
+                            facingLeft -> tf.attackLeft[actionIdx]
+                            else -> tf.attackRight[actionIdx]
+                        }
                     }
                 }
             }
-        }
-        state.moving -> {
-            when {
-                facingUp -> tierFrames.up[walkIdx]
-                facingDown -> tierFrames.down[walkIdx]
-                facingLeft -> tierFrames.left[walkIdx]
-                else -> tierFrames.right[walkIdx]
+            state.moving -> {
+                when {
+                    facingUp -> tf.up[walkIdx]
+                    facingDown -> tf.down[walkIdx]
+                    facingLeft -> tf.left[walkIdx]
+                    else -> tf.right[walkIdx]
+                }
             }
-        }
-        else -> {
-            when {
-                facingUp -> tierFrames.up[0]
-                facingDown -> tierFrames.down[0]
-                facingLeft -> tierFrames.left[1]
-                else -> tierFrames.right[1]
+            else -> {
+                when {
+                    facingUp -> tf.up[0]
+                    facingDown -> tf.down[0]
+                    facingLeft -> tf.left[1]
+                    else -> tf.right[1]
+                }
             }
         }
     }
@@ -2300,10 +2368,11 @@ private fun DrawScope.drawPlayerCharacter(
         val ripR = 10f + ((state.worldTime * 16f) % 18f)
         val ripA = (1f - (ripR - 10f) / 18f).coerceIn(0f, 1f) * 0.55f
         drawOval(Color.White.copy(alpha = ripA), Offset(bobX - ripR, bobY - ripR * 0.42f), Size(ripR * 2f, ripR * 0.84f), style = Stroke(2f))
-        // Wooden fishing rod
-        drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4.2f)
-        // Single fishing line from rod tip to bobber
-        drawLine(Color(0xFFEAF7FF).copy(alpha = 0.90f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
+        // Wooden fishing rod & line (skip for female sword sprite which already has drawn rod)
+        if (!isFemaleSword) {
+            drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4.2f)
+            drawLine(Color(0xFFEAF7FF).copy(alpha = 0.90f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
+        }
         // Red & white bobber
         drawCircle(Color(0xFFE84848), 5.5f, Offset(bobX, bobY - 2f))
         drawCircle(Color.White, 3f, Offset(bobX, bobY + 2f))

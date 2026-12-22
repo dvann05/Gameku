@@ -134,24 +134,36 @@ data class CharacterAppearance(
     val auraId: String = "aura_none",
     val teleportEffectId: String = "tp_none",
     val equippedTier: Int = 1,
-    val characterCreated: Boolean = false
+    val characterCreated: Boolean = false,
+    val gender: String = GENDER_MALE
 ) {
-    fun toMap(): Map<String, Any> = mapOf(
-        "skinId" to skinId,
-        "hairStyle" to hairStyle,
-        "hairColor" to hairColor,
-        "outfitId" to outfitId,
-        "hatId" to hatId,
-        "capeId" to capeId,
-        "auraId" to auraId,
-        "teleportEffectId" to teleportEffectId,
-        "equippedTier" to equippedTier.coerceIn(1, 5).toLong(),
-        "characterCreated" to characterCreated
-    )
+    val isFemaleSword: Boolean
+        get() = gender == GENDER_FEMALE_SWORD
+
+    fun toMap(): Map<String, Any> {
+        val out = LinkedHashMap<String, Any>(10)
+        out["gender"] = gender
+        out["equippedTier"] = equippedTier.coerceIn(1, 5).toLong()
+        out["characterCreated"] = characterCreated
+        out["outfitId"] = outfitId
+        if (teleportEffectId != "tp_none") out["teleportEffectId"] = teleportEffectId
+        if (auraId != "aura_none") out["auraId"] = auraId
+        if (capeId != "cape_none") out["capeId"] = capeId
+        if (out.size < 10) out["hatId"] = hatId
+        if (out.size < 10) out["hairColor"] = hairColor
+        if (out.size < 10) out["hairStyle"] = hairStyle
+        if (out.size < 10) out["skinId"] = skinId
+        return out
+    }
 
     companion object {
+        const val GENDER_MALE = "male"
+        const val GENDER_FEMALE_SWORD = "female_sword"
+
         fun fromMap(map: Map<*, *>?): CharacterAppearance {
             if (map == null) return CharacterAppearance()
+            val rawGender = (map["gender"] as? String)?.takeIf { it.isNotBlank() } ?: GENDER_MALE
+            val validGender = if (rawGender == GENDER_FEMALE_SWORD) GENDER_FEMALE_SWORD else GENDER_MALE
             return CharacterAppearance(
                 skinId = (map["skinId"] as? String)?.takeIf { it.isNotBlank() } ?: "skin_warm",
                 hairStyle = (map["hairStyle"] as? String)?.takeIf { it.isNotBlank() } ?: "pendek",
@@ -162,7 +174,8 @@ data class CharacterAppearance(
                 auraId = (map["auraId"] as? String)?.takeIf { it.isNotBlank() } ?: "aura_none",
                 teleportEffectId = (map["teleportEffectId"] as? String)?.takeIf { it.isNotBlank() } ?: "tp_none",
                 equippedTier = ((map["equippedTier"] as? Number)?.toInt() ?: 1).coerceIn(1, 5),
-                characterCreated = map["characterCreated"] as? Boolean ?: false
+                characterCreated = map["characterCreated"] as? Boolean ?: false,
+                gender = validGender
             )
         }
     }

@@ -57,6 +57,7 @@ enum class HeroActionKind {
     MINE,
     FARM_HOE,
     FARM_WATER,
+    FARM_HARVEST,
     FISH_CATCH
 }
 
@@ -244,7 +245,8 @@ data class GameWorldUiState(
 class GameViewModel(
     private val repository: GameRepository,
     val currentUserId: String,
-    private val initialDisplayName: String
+    private var initialDisplayName: String,
+    val slotId: String = GameRepository.DEFAULT_SLOT_ID
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameWorldUiState())
@@ -739,20 +741,25 @@ class GameViewModel(
     private fun loadInitialSave() {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, loadError = null) }
-            val result = repository.loadOrCreateSave(currentUserId, initialDisplayName)
+            val result = repository.loadOrCreateSave(currentUserId, initialDisplayName, slotId = slotId)
             result.fold(
                 onSuccess = { loadedRaw ->
                     val loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
-                    val loadedFurn = repository.loadLocalFurniture(currentUserId)
+                    val loadedFurn = repository.loadLocalFurniture(currentUserId, slotId = slotId)
                     val animalPos = buildAnimalWorldPositions(loaded.animals, loaded.pasturePens)
                     val maxHp = computeMaxHp(loaded)
                     val maxMp = computeMaxMp(loaded)
                     _uiState.update {
                         it.copy(
                             loading = false,
+                            activePanel = ActivePanel.NONE,
+                            activeNpc = null,
+                            inEstate = false,
+                            inHouseInterior = false,
+                            heldItemId = null,
                             save = loaded,
                             houseFurniture = loadedFurn,
-                            equippedWeaponId = resolveEquippedWeapon(it.equippedWeaponId, loaded),
+                            equippedWeaponId = resolveEquippedWeapon(null, loaded),
                             playerHp = maxHp,
                             maxPlayerHp = maxHp,
                             playerMp = maxMp,
@@ -765,7 +772,7 @@ class GameViewModel(
                     multiplayerClient.start(
                         displayName = loaded.displayName,
                         level = loaded.level.toInt(),
-                        heroClass = if (snap.useMageClass) "MAGE" else "WARRIOR",
+                        heroClass = if (loaded.appearance.isFemaleSword) "FEMALE_SWORD" else if (snap.useMageClass) "MAGE" else "WARRIOR",
                         weaponId = snap.equippedWeaponId.orEmpty(),
                         x = snap.playerX,
                         y = snap.playerY,
@@ -1304,7 +1311,7 @@ class GameViewModel(
         val updatedSave = state.save.removeItem(itemId, 1).withRecomputedPower()
         val updatedFurn = state.houseFurniture + newFurn
         val remaining = updatedSave.countOf(itemId)
-        repository.persistLocalFurniture(currentUserId, updatedFurn)
+        repository.persistLocalFurniture(currentUserId, updatedFurn, slotId = slotId)
         emitSfx(SfxType.BUILD, volume = 0.78f)
         val furnReactionDlg = when (itemId) {
             "furn_stove" -> HouseNpcDialogState(
@@ -1341,7 +1348,7 @@ class GameViewModel(
         val itemDef = GameCatalog.itemById[target.itemId]
         val updatedFurn = state.houseFurniture.filterNot { it.furnitureId == furnitureId }
         val updatedSave = state.save.addItem(target.itemId, 1).withRecomputedPower()
-        repository.persistLocalFurniture(currentUserId, updatedFurn)
+        repository.persistLocalFurniture(currentUserId, updatedFurn, slotId = slotId)
         emitSfx(SfxType.COIN, volume = 0.72f)
         _uiState.update {
             it.copy(
@@ -1759,8 +1766,11 @@ class GameViewModel(
 
     // --- 60FPS WORLD LOOP ---
 
+    private var gameLoopJob: Job? = null
+
     private fun startGameLoop() {
-        viewModelScope.launch {
+        if (gameLoopJob?.isActive == true) return
+        gameLoopJob = viewModelScope.launch {
             var lastTickMs = System.currentTimeMillis()
             while (isActive) {
                 delay(24L) // ~42 FPS smooth low-overhead Compose loop
@@ -2635,14 +2645,18 @@ class GameViewModel(
                         else -> "down"
                     }
                     val mpAction = when {
+                        state.skill2.active && state.skill2.elapsed < state.skill2.castDuration ->
+                            "s2:${state.skill2.targetX.toInt()},${state.skill2.targetY.toInt()}"
                         state.fishing.active -> "fish"
                         state.swingTimer > 0f -> when (state.heroAction) {
                             HeroActionKind.MINE -> "mine"
                             HeroActionKind.CHOP -> "chop"
                             HeroActionKind.FARM_HOE -> "hoe"
                             HeroActionKind.FARM_WATER -> "water"
+                            HeroActionKind.FARM_HARVEST -> "harvest"
                             HeroActionKind.FISH_CATCH -> "fish_catch"
-                            HeroActionKind.SKILL, HeroActionKind.SKILL2 -> "skill"
+                            HeroActionKind.SKILL -> "skill"
+                            HeroActionKind.SKILL2 -> "s2:${state.skill2.targetX.toInt()},${state.skill2.targetY.toInt()}"
                             else -> "sword"
                         }
                         isMoving -> "walk"
@@ -2654,7 +2668,7 @@ class GameViewModel(
                         y = py,
                         facing = mpFacing,
                         action = mpAction,
-                        heroClass = if (state.useMageClass) "MAGE" else "WARRIOR",
+                        heroClass = if (state.save.appearance.isFemaleSword) "FEMALE_SWORD" else if (state.useMageClass) "MAGE" else "WARRIOR",
                         weaponId = state.equippedWeaponId.orEmpty(),
                         level = updatedSave.level.toInt(),
                         nowMs = nowMs,
@@ -3473,7 +3487,7 @@ class GameViewModel(
                         facingX = dx / dist,
                         facingY = dy / dist,
                         swingTimer = 0.44f,
-                        heroAction = HeroActionKind.FARM_HOE,
+                        heroAction = HeroActionKind.FARM_HARVEST,
                         popups = it.popups + createPopup("+$qty ${cropDef.name}", px, py - 30f, cropDef.colorHex),
                         particles = (it.particles + harvestParticles).takeLast(72)
                     )
@@ -4826,12 +4840,12 @@ class GameViewModel(
         val cur = _uiState.value
         if (cur.loading || cur.save.userId.isBlank()) return
         // Synchronous disk write first so progress survives instant app kill
-        repository.persistLocalSave(cur.save)
+        repository.persistLocalSave(cur.save, slotId = slotId)
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             _uiState.update { it.copy(savingCloud = true) }
             try {
-                val res = repository.savePlayerProgress(_uiState.value.save)
+                val res = repository.savePlayerProgress(_uiState.value.save, slotId = slotId)
                 lastCloudSaveMs = System.currentTimeMillis()
                 res.onFailure { err ->
                     showBanner("Tersimpan lokal (Cloud: ${err.message?.take(45) ?: "gagal"})")
@@ -4839,6 +4853,30 @@ class GameViewModel(
             } finally {
                 _uiState.update { it.copy(savingCloud = false) }
             }
+        }
+    }
+
+    fun prepareExitSession() {
+        _uiState.update { it.copy(activePanel = ActivePanel.NONE, activeNpc = null) }
+        // Save current character slot cleanly BEFORE pausing background loops
+        saveImmediately()
+        gameLoopJob?.cancel()
+        gameLoopJob = null
+        autoSaveJob?.cancel()
+        autoSaveJob = null
+        multiplayerClient.stop()
+        sessionExited = true
+    }
+
+    private var sessionExited = false
+
+    fun resumeSessionIfNeeded(displayName: String) {
+        if (sessionExited) {
+            sessionExited = false
+            initialDisplayName = displayName
+            loadInitialSave()
+            startGameLoop()
+            ensurePeriodicAutoSave()
         }
     }
 
@@ -4854,7 +4892,7 @@ class GameViewModel(
                 if (!cur.loading && cur.save.userId.isNotBlank() &&
                     saveJob?.isActive != true && now - lastCloudSaveMs >= CLOUD_SAVE_INTERVAL_MS
                 ) {
-                    repository.savePlayerProgress(cur.save)
+                    repository.savePlayerProgress(cur.save, slotId = slotId)
                     lastCloudSaveMs = System.currentTimeMillis()
                 }
             }
@@ -4866,7 +4904,7 @@ class GameViewModel(
     /** Local save instantly; cloud writes batched to at most one every 25s (saves Firestore quota). */
     private fun scheduleCloudSave() {
         val cur = _uiState.value
-        if (!cur.loading && cur.save.userId.isNotBlank()) repository.persistLocalSave(cur.save, sync = false)
+        if (!cur.loading && cur.save.userId.isNotBlank()) repository.persistLocalSave(cur.save, sync = false, slotId = slotId)
         if (saveJob?.isActive == true) return
         val wait = (CLOUD_SAVE_INTERVAL_MS - (System.currentTimeMillis() - lastCloudSaveMs)).coerceAtLeast(1500L)
         saveJob = viewModelScope.launch {
@@ -4875,7 +4913,7 @@ class GameViewModel(
             if (latest.loading || latest.save.userId.isBlank()) return@launch
             _uiState.update { it.copy(savingCloud = true) }
             try {
-                repository.savePlayerProgress(latest.save)
+                repository.savePlayerProgress(latest.save, slotId = slotId)
                 lastCloudSaveMs = System.currentTimeMillis()
             } finally {
                 _uiState.update { it.copy(savingCloud = false) }

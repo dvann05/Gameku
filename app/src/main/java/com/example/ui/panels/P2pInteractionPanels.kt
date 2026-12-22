@@ -103,12 +103,13 @@ fun RemotePlayerProfileCard(
         hpFraction > 0.28f -> SovereignGold
         else -> CrimsonAlert
     }
-    val actionLabel = when (player.action) {
-        "sword", "skill" -> "⚔️ Berburu"
-        "mine" -> "⛏️ Menambang"
-        "chop" -> "🪵 Menebang"
-        "fish", "fish_catch" -> "🎣 Memancing"
-        "hoe", "water" -> "🌾 Bertani"
+    val actionLabel = when {
+        player.action.startsWith("s2:") -> "⚡ Petir Langit"
+        player.action == "sword" || player.action == "skill" -> "⚔️ Berburu"
+        player.action == "mine" -> "⛏️ Menambang"
+        player.action == "chop" -> "🪵 Menebang"
+        player.action == "fish" || player.action == "fish_catch" -> "🎣 Memancing"
+        player.action == "hoe" || player.action == "water" || player.action == "harvest" -> "🌾 Bertani"
         else -> "● Online"
     }
 

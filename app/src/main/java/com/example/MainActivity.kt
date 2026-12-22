@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.GameRepository
 import com.example.game.GameViewModel
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.CharacterSelectScreen
 import com.example.ui.auth.signOutFromValley
 import com.example.ui.game.GameScreen
 import com.example.ui.theme.LembahAgungTheme
@@ -103,31 +105,56 @@ fun AppContent() {
 
     if (!isFirebaseReady) {
         val offlineUid = "local_player"
-        key(offlineUid) {
-            val gameViewModel: GameViewModel = viewModel(
-                key = offlineUid,
-                factory = viewModelFactory {
-                    initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY]) {
-                            "APPLICATION_KEY missing from CreationExtras"
+        val offlineRepo = remember(context) {
+            GameRepository(db = null, auth = null, appContext = context.applicationContext)
+        }
+        var selectedOfflineSlot by remember { mutableStateOf<Pair<String, String>?>(null) }
+        val activeSlot = selectedOfflineSlot
+        if (activeSlot == null) {
+            CharacterSelectScreen(
+                repository = offlineRepo,
+                userId = offlineUid,
+                accountLabel = "Mode Offline",
+                defaultSuggestedName = "Perintis Lembah",
+                onSelectSlot = { slotId, name -> selectedOfflineSlot = slotId to name },
+                onSignOut = {},
+                showSignOut = false
+            )
+        } else {
+            val (slotId, initialName) = activeSlot
+            val vmKey = "$offlineUid:$slotId"
+            key(vmKey) {
+                val gameViewModel: GameViewModel = viewModel(
+                    key = vmKey,
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY]) {
+                                "APPLICATION_KEY missing from CreationExtras"
+                            }
+                            GameViewModel(
+                                repository = GameRepository(db = null, auth = null, appContext = app),
+                                currentUserId = offlineUid,
+                                initialDisplayName = initialName,
+                                slotId = slotId
+                            )
                         }
-                        GameViewModel(
-                            repository = GameRepository(db = null, auth = null, appContext = app),
-                            currentUserId = offlineUid,
-                            initialDisplayName = "Perintis Lembah"
-                        )
                     }
+                )
+                LaunchedEffect(vmKey, initialName) {
+                    gameViewModel.resumeSessionIfNeeded(initialName)
                 }
-            )
-            GameScreen(
-                viewModel = gameViewModel,
-                onSignOut = {}
-            )
+                GameScreen(
+                    viewModel = gameViewModel,
+                    onSwitchCharacter = { selectedOfflineSlot = null },
+                    onSignOut = {}
+                )
+            }
         }
         return
     }
 
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var skipAutoSignIn by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -142,44 +169,85 @@ fun AppContent() {
     val user = currentUser
     if (user == null) {
         AuthScreen(
+            skipAutoSignIn = skipAutoSignIn,
             onAuthSuccess = {
+                skipAutoSignIn = false
                 currentUser = Firebase.auth.currentUser
             }
         )
     } else {
         val uid = user.uid
         val defaultName = user.displayName?.takeIf { it.isNotBlank() } ?: "Perintis Lembah"
+        val accountLabel = user.email?.takeIf { it.isNotBlank() } ?: defaultName
         val scope = rememberCoroutineScope()
         val credentialManager = remember(context) { CredentialManager.create(context) }
 
-        key(uid) {
-            val gameViewModel: GameViewModel = viewModel(
-                key = uid,
-                factory = viewModelFactory {
-                    initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY]) {
-                            "APPLICATION_KEY missing from CreationExtras"
-                        }
-                        val databaseId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(databaseId)
-                        GameViewModel(
-                            repository = GameRepository(db = db, auth = Firebase.auth, appContext = app),
-                            currentUserId = uid,
-                            initialDisplayName = defaultName
-                        )
-                    }
-                }
-            )
+        var selectedSlot by remember(uid) { mutableStateOf<Pair<String, String>?>(null) }
+        val slotRepo = remember(uid, context) {
+            val app = context.applicationContext
+            val databaseId = app.getString(R.string.firestore_database_id)
+            val db = FirebaseFirestore.getInstance(databaseId)
+            GameRepository(db = db, auth = Firebase.auth, appContext = app)
+        }
 
-            GameScreen(
-                viewModel = gameViewModel,
-                onSignOut = {
-                    signOutFromValley(
-                        credentialManager = credentialManager,
-                        scope = scope
-                    )
+        val handleSignOut: () -> Unit = {
+            skipAutoSignIn = true
+            selectedSlot = null
+            signOutFromValley(
+                credentialManager = credentialManager,
+                scope = scope,
+                onSignOutComplete = {
+                    currentUser = null
                 }
             )
+        }
+
+        val activeSlot = selectedSlot
+        if (activeSlot == null) {
+            CharacterSelectScreen(
+                repository = slotRepo,
+                userId = uid,
+                accountLabel = accountLabel,
+                defaultSuggestedName = defaultName,
+                onSelectSlot = { slotId, name -> selectedSlot = slotId to name },
+                onSignOut = handleSignOut,
+                showSignOut = true
+            )
+        } else {
+            val (slotId, initialName) = activeSlot
+            val vmKey = "$uid:$slotId"
+            key(vmKey) {
+                val gameViewModel: GameViewModel = viewModel(
+                    key = vmKey,
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY]) {
+                                "APPLICATION_KEY missing from CreationExtras"
+                            }
+                            val databaseId = app.getString(R.string.firestore_database_id)
+                            val db = FirebaseFirestore.getInstance(databaseId)
+                            GameViewModel(
+                                repository = GameRepository(db = db, auth = Firebase.auth, appContext = app),
+                                currentUserId = uid,
+                                initialDisplayName = initialName,
+                                slotId = slotId
+                            )
+                        }
+                    }
+                )
+
+                LaunchedEffect(vmKey, initialName) {
+                    gameViewModel.resumeSessionIfNeeded(initialName)
+                }
+
+                GameScreen(
+                    viewModel = gameViewModel,
+                    onSwitchCharacter = {
+                        selectedSlot = null
+                    },
+                    onSignOut = handleSignOut
+                )
+            }
         }
     }
 }

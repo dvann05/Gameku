@@ -115,6 +115,7 @@ import com.example.ui.theme.SovereignGold
 @Composable
 fun GameScreen(
     viewModel: GameViewModel,
+    onSwitchCharacter: () -> Unit = {},
     onSignOut: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1239,8 +1240,12 @@ fun GameScreen(
                 onUpdateName = viewModel::updateDisplayName,
                 onAllocateStat = viewModel::allocateStat,
                 onManualSync = viewModel::saveImmediately,
+                onSwitchCharacter = {
+                    viewModel.prepareExitSession()
+                    onSwitchCharacter()
+                },
                 onSignOut = {
-                    viewModel.saveImmediately()
+                    viewModel.prepareExitSession()
                     onSignOut()
                 },
                 onClose = viewModel::closePanel

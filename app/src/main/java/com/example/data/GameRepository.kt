@@ -35,7 +35,9 @@ class GameRepository(
         appContext = context.applicationContext
     )
 
-    private var offlineSaveCache: PlayerSave? = null
+    private val slotSaveCache = HashMap<String, PlayerSave>(4)
+
+    private fun slotCacheKey(userId: String, slotId: String): String = "$userId:$slotId"
 
     private fun requireDb(): FirebaseFirestore =
         db ?: throw IllegalStateException("Mode Offline: Fitur multiplayer memerlukan koneksi Firebase.")
@@ -50,39 +52,160 @@ class GameRepository(
         return if (cleaned.isBlank()) "Perintis Lembah" else cleaned
     }
 
-    private fun saveDocRef(userId: String) =
-        requireDb().collection("users").document(userId).collection("game_saves").document("primary")
+    private fun saveDocRef(userId: String, slotId: String = DEFAULT_SLOT_ID) =
+        requireDb().collection("users").document(userId).collection("game_saves").document(slotId)
+
+    private fun saveCollectionRef(userId: String) =
+        requireDb().collection("users").document(userId).collection("game_saves")
 
     private fun profileDocRef(userId: String) =
         requireDb().collection("realm_profiles").document(userId)
 
-    // --- 1. LOAD OR INITIALIZE PRIVATE GAME SAVE ---
+    private fun localSaveKey(userId: String, slotId: String = DEFAULT_SLOT_ID): String =
+        if (slotId == DEFAULT_SLOT_ID) "save_$userId" else "save_${userId}_$slotId"
 
-    suspend fun loadOrCreateSave(userId: String, defaultName: String): Result<PlayerSave> {
-        if (db == null) {
-            val loaded = loadLocalSave(userId, defaultName)
-            offlineSaveCache = loaded
-            return Result.success(loaded)
+    private fun localFurnitureKey(userId: String, slotId: String = DEFAULT_SLOT_ID): String =
+        if (slotId == DEFAULT_SLOT_ID) "furniture_$userId" else "furniture_${userId}_$slotId"
+
+    // --- 0. MULTI-CHARACTER SLOTS (4 SLOTS PER GOOGLE ACCOUNT) ---
+
+    suspend fun loadCharacterSlots(userId: String): List<CharacterSlotInfo> {
+        val cloudBySlot = mutableMapOf<String, PlayerSave>()
+        if (db != null) {
+            try {
+                val uid = requireUserId()
+                if (uid == userId) {
+                    val snap = saveCollectionRef(userId).get().await()
+                    for (doc in snap.documents) {
+                        if (doc.id in CHARACTER_SLOT_IDS && doc.exists()) {
+                            runCatching { parsePlayerSave(doc, userId) }.getOrNull()?.let { parsed ->
+                                cloudBySlot[doc.id] = parsed
+                            }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.LIST, "users/$userId/game_saves")
+            }
         }
-        val path = "users/$userId/game_saves/primary"
-        val localBackup = loadLocalSaveOrNull(userId)
+
+        return CHARACTER_SLOT_IDS.mapIndexed { index, slotId ->
+            val cloud = cloudBySlot[slotId]
+            val local = loadLocalSaveOrNull(userId, slotId)
+            val chosen = when {
+                cloud != null && local != null ->
+                    if (isLocalMoreProgressed(local, cloud)) local else cloud
+                cloud != null -> cloud
+                local != null -> local
+                else -> null
+            }
+            if (chosen != null) {
+                persistLocalSave(chosen, sync = false, slotId = slotId)
+            }
+            CharacterSlotInfo(
+                slotIndex = index,
+                slotId = slotId,
+                save = chosen
+            )
+        }
+    }
+
+    suspend fun createCharacterInSlot(
+        userId: String,
+        slotId: String,
+        displayName: String,
+        gender: String = CharacterAppearance.GENDER_MALE
+    ): Result<PlayerSave> {
+        val cleanName = sanitizeName(displayName)
+        val safeGender = if (gender == CharacterAppearance.GENDER_FEMALE_SWORD) {
+            CharacterAppearance.GENDER_FEMALE_SWORD
+        } else {
+            CharacterAppearance.GENDER_MALE
+        }
+        val initial = PlayerSave(
+            userId = userId,
+            displayName = cleanName,
+            appearance = CharacterAppearance(
+                gender = safeGender,
+                characterCreated = true
+            )
+        ).let { it.copy(powerScore = it.computePowerScore()) }
+        slotSaveCache[slotCacheKey(userId, slotId)] = initial
+        persistLocalSave(initial, sync = true, slotId = slotId)
+        if (db == null) {
+            return Result.success(initial)
+        }
+        val path = "users/$userId/game_saves/$slotId"
         return try {
             val uid = requireUserId()
             check(uid == userId) { "Sesi pengguna tidak cocok." }
-            val snapshot = saveDocRef(userId).get().await()
+            saveDocRef(userId, slotId).set(buildSaveCreateMap(initial)).await()
+            runCatching { syncRealmProfile(initial) }
+            Result.success(initial)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            // Keep locally created character playable even if cloud write is temporarily offline
+            Result.success(initial)
+        }
+    }
+
+    suspend fun deleteCharacterSlot(userId: String, slotId: String): Result<Unit> {
+        val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE)
+        prefs?.edit()
+            ?.remove(localSaveKey(userId, slotId))
+            ?.remove(localFurnitureKey(userId, slotId))
+            ?.commit()
+        slotSaveCache.remove(slotCacheKey(userId, slotId))
+        if (db == null) return Result.success(Unit)
+        val path = "users/$userId/game_saves/$slotId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Sesi pengguna tidak cocok." }
+            saveDocRef(userId, slotId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- 1. LOAD OR INITIALIZE PRIVATE GAME SAVE ---
+
+    suspend fun loadOrCreateSave(
+        userId: String,
+        defaultName: String,
+        slotId: String = DEFAULT_SLOT_ID
+    ): Result<PlayerSave> {
+        if (db == null) {
+            val loaded = loadLocalSave(userId, defaultName, slotId)
+            slotSaveCache[slotCacheKey(userId, slotId)] = loaded
+            return Result.success(loaded)
+        }
+        val path = "users/$userId/game_saves/$slotId"
+        val localBackup = loadLocalSaveOrNull(userId, slotId)
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Sesi pengguna tidak cocok." }
+            val snapshot = saveDocRef(userId, slotId).get().await()
             if (snapshot.exists()) {
                 val cloudSave = parsePlayerSave(snapshot, userId)
                 val chosen = if (localBackup != null && isLocalMoreProgressed(localBackup, cloudSave)) {
                     runCatching {
-                        saveDocRef(userId).update(buildSaveUpdateMap(localBackup)).await()
+                        saveDocRef(userId, slotId).update(buildSaveUpdateMap(localBackup)).await()
                         syncRealmProfile(localBackup)
                     }
                     localBackup
                 } else {
                     cloudSave
                 }
-                offlineSaveCache = chosen
-                persistLocalSave(chosen)
+                slotSaveCache[slotCacheKey(userId, slotId)] = chosen
+                persistLocalSave(chosen, slotId = slotId)
                 Result.success(chosen)
             } else {
                 val cleanName = sanitizeName(defaultName)
@@ -90,11 +213,11 @@ class GameRepository(
                     userId = userId,
                     displayName = cleanName
                 )).let { it.copy(powerScore = it.computePowerScore()) }
-                offlineSaveCache = initial
-                persistLocalSave(initial)
+                slotSaveCache[slotCacheKey(userId, slotId)] = initial
+                persistLocalSave(initial, slotId = slotId)
                 runCatching {
                     val payload = buildSaveCreateMap(initial)
-                    saveDocRef(userId).set(payload).await()
+                    saveDocRef(userId, slotId).set(payload).await()
                     syncRealmProfile(initial)
                 }
                 Result.success(initial)
@@ -103,14 +226,17 @@ class GameRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.GET, path)
-            val fallback = localBackup ?: loadLocalSave(userId, defaultName)
-            offlineSaveCache = fallback
-            persistLocalSave(fallback)
+            val fallback = localBackup ?: loadLocalSave(userId, defaultName, slotId)
+            slotSaveCache[slotCacheKey(userId, slotId)] = fallback
+            persistLocalSave(fallback, slotId = slotId)
             Result.success(fallback)
         }
     }
 
-    suspend fun savePlayerProgress(save: PlayerSave): Result<Unit> {
+    suspend fun savePlayerProgress(
+        save: PlayerSave,
+        slotId: String = DEFAULT_SLOT_ID
+    ): Result<Unit> {
         val normalized = save.copy(
             displayName = sanitizeName(save.displayName),
             gold = save.gold.coerceIn(0L, 99999999L),
@@ -125,16 +251,16 @@ class GameRepository(
             powerScore = save.computePowerScore()
         )
         // Always persist locally first so progress is never lost on network/rules failure
-        offlineSaveCache = normalized
-        persistLocalSave(normalized)
+        slotSaveCache[slotCacheKey(save.userId, slotId)] = normalized
+        persistLocalSave(normalized, slotId = slotId)
         if (db == null) {
             return Result.success(Unit)
         }
-        val path = "users/${save.userId}/game_saves/primary"
+        val path = "users/${save.userId}/game_saves/$slotId"
         return try {
             val uid = requireUserId()
             check(uid == save.userId) { "Sesi pengguna tidak cocok." }
-            val docRef = saveDocRef(uid)
+            val docRef = saveDocRef(uid, slotId)
             val existing = docRef.get().await()
             if (existing.exists()) {
                 docRef.update(buildSaveUpdateMap(normalized)).await()
@@ -1077,9 +1203,9 @@ class GameRepository(
         )
     }
 
-    private fun loadLocalSaveOrNull(userId: String): PlayerSave? {
+    private fun loadLocalSaveOrNull(userId: String, slotId: String = DEFAULT_SLOT_ID): PlayerSave? {
         val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return null
-        val raw = prefs.getString("save_$userId", null)
+        val raw = prefs.getString(localSaveKey(userId, slotId), null)
         if (!raw.isNullOrBlank()) {
             try {
                 val map = jsonObjectToMap(JSONObject(raw))
@@ -1102,27 +1228,31 @@ class GameRepository(
         return local.inventory.values.sum() > cloud.inventory.values.sum()
     }
 
-    private fun loadLocalSave(userId: String, defaultName: String): PlayerSave {
-        offlineSaveCache?.takeIf { it.userId == userId }?.let { return it }
-        loadLocalSaveOrNull(userId)?.let { return it }
+    private fun loadLocalSave(userId: String, defaultName: String, slotId: String = DEFAULT_SLOT_ID): PlayerSave {
+        loadLocalSaveOrNull(userId, slotId)?.let { return it }
         return PlayerSave(
             userId = userId,
             displayName = sanitizeName(defaultName)
         ).let { it.copy(powerScore = it.computePowerScore()) }
     }
 
-    fun persistLocalSave(save: PlayerSave, sync: Boolean = true) {
+    fun persistLocalSave(save: PlayerSave, sync: Boolean = true, slotId: String = DEFAULT_SLOT_ID) {
         val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
         try {
             val map = buildSaveUpdateMap(save).filterKeys { it != "updatedAt" } + ("userId" to save.userId)
             val json = toJsonValue(map) as JSONObject
-            prefs.edit().putString("save_${save.userId}", json.toString()).also { if (sync) it.commit() else it.apply() }
+            prefs.edit().putString(localSaveKey(save.userId, slotId), json.toString())
+                .also { if (sync) it.commit() else it.apply() }
         } catch (_: Exception) {
             // Ignore local storage errors
         }
     }
 
-    fun persistLocalFurniture(userId: String, items: List<PlacedFurniture>) {
+    fun persistLocalFurniture(
+        userId: String,
+        items: List<PlacedFurniture>,
+        slotId: String = DEFAULT_SLOT_ID
+    ) {
         val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
         try {
             val arr = JSONArray()
@@ -1136,15 +1266,15 @@ class GameRepository(
                         .put("rotation", f.rotation.coerceIn(0, 3))
                 )
             }
-            prefs.edit().putString("furniture_$userId", arr.toString()).apply()
+            prefs.edit().putString(localFurnitureKey(userId, slotId), arr.toString()).apply()
         } catch (_: Exception) {
             // Ignore local storage errors
         }
     }
 
-    fun loadLocalFurniture(userId: String): List<PlacedFurniture> {
+    fun loadLocalFurniture(userId: String, slotId: String = DEFAULT_SLOT_ID): List<PlacedFurniture> {
         val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return emptyList()
-        val raw = prefs.getString("furniture_$userId", null) ?: return emptyList()
+        val raw = prefs.getString(localFurnitureKey(userId, slotId), null) ?: return emptyList()
         return try {
             val arr = JSONArray(raw)
             val list = ArrayList<PlacedFurniture>(arr.length())
@@ -1226,4 +1356,15 @@ class GameRepository(
         is JSONArray -> List(value.length()) { idx -> fromJsonValue(value.opt(idx)) }
         else -> value
     }
+
+    companion object {
+        const val DEFAULT_SLOT_ID = "primary"
+        val CHARACTER_SLOT_IDS = listOf("primary", "slot_2", "slot_3", "slot_4")
+    }
 }
+
+data class CharacterSlotInfo(
+    val slotIndex: Int,
+    val slotId: String,
+    val save: PlayerSave?
+)
