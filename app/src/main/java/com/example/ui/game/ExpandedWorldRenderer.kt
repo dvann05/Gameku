@@ -894,6 +894,8 @@ private fun DrawScope.drawContinentLake(
  */
 fun addExpandedContinentProps(
     depthQueue: MutableList<Pair<Float, DrawScope.() -> Unit>>,
+    visibleLamps: MutableList<LitLampLight>,
+    isNight: Boolean,
     t: Float,
     labelPaint: Paint,
     atlas: GameSpriteAtlas,
@@ -1002,33 +1004,37 @@ fun addExpandedContinentProps(
         })
     }
 
-    val lanterns = listOf(
-        // Taman Sakura Barat & Sungai Barat Bridge
-        Offset(2980f, 3130f), Offset(2640f, 3130f), Offset(2140f, 3130f), Offset(1880f, 3125f), Offset(1640f, 3125f),
-        // Bukit Kincir Utara & Telaga Embun
-        Offset(3960f, 2180f), Offset(4480f, 2180f), Offset(4040f, 1780f), Offset(4400f, 1780f),
-        Offset(4120f, 1620f), Offset(4320f, 1620f),
-        // Northern Alpine Highway & Bridges
-        Offset(1860f, 1165f), Offset(4360f, 1165f), Offset(8000f, 1165f), Offset(8260f, 1165f),
-        // Sungai Zamrud Bridges & Southern Coast Piers
-        Offset(7980f, 3115f), Offset(8260f, 3115f), Offset(7980f, 5525f), Offset(8260f, 5525f),
-        Offset(1355f, 8920f), Offset(1485f, 8920f), Offset(4970f, 8930f), Offset(5110f, 8930f)
+    // Biome-themed Street Lamps across ALL continent regions (0=Wood, 1=Stone, 2=Royal, 3=Crystal)
+    val continentLamps = listOf(
+        // Taman Sakura Barat & Sungai Barat Bridge (Wood & Royal)
+        Triple(2980f, 3130f, 0), Triple(2640f, 3130f, 0), Triple(2140f, 3130f, 2),
+        Triple(1880f, 3125f, 2), Triple(1640f, 3125f, 0), Triple(1120f, 3180f, 0),
+        // Bukit Kincir Utara & Telaga Embun (Wood & Royal)
+        Triple(3960f, 2180f, 2), Triple(4480f, 2180f, 2), Triple(4040f, 1780f, 0),
+        Triple(4400f, 1780f, 0), Triple(4120f, 1620f, 2), Triple(4320f, 1620f, 2),
+        // Northern Alpine Highway, Tambang Emas Purba & Glacier Peaks (Stone & Crystal)
+        Triple(1860f, 1165f, 1), Triple(4360f, 1165f, 1), Triple(4640f, 760f, 1),
+        Triple(6480f, 1165f, 1), Triple(8000f, 1165f, 3), Triple(8260f, 1165f, 3),
+        Triple(10200f, 1220f, 3), Triple(11520f, 1180f, 3), Triple(12650f, 1420f, 3),
+        // Sungai Zamrud Bridges, Dataran Kristal & Rawa Aether (Royal & Crystal)
+        Triple(6380f, 3120f, 2), Triple(7980f, 3115f, 2), Triple(8260f, 3115f, 2),
+        Triple(9080f, 4120f, 3), Triple(9260f, 4340f, 3),
+        // Sabana Oasis Surya, Ngarai Obsidian & Kawah Naga (Stone & Crystal)
+        Triple(7980f, 5525f, 1), Triple(8260f, 5525f, 1), Triple(9520f, 5560f, 0),
+        Triple(9920f, 5580f, 0), Triple(11620f, 5480f, 1), Triple(12240f, 5620f, 1),
+        Triple(11980f, 7420f, 3),
+        // Hutan Selatan, Pantai Zamrud & Teluk Senja Barat (Wood & Royal)
+        Triple(2680f, 6420f, 0), Triple(4880f, 6420f, 0), Triple(7120f, 7380f, 0),
+        Triple(1355f, 8920f, 0), Triple(1485f, 8920f, 0),
+        Triple(4970f, 8930f, 2), Triple(5110f, 8930f, 2),
+        Triple(9240f, 8640f, 1)
     )
-    val glowPulse = 0.22f + 0.10f * sin(t * 3.4f)
-    for (p in lanterns) {
-        if (!vis(p.x, p.y)) continue
-        depthQueue.add(p.y to {
-            drawGroundedShadow(p.x, p.y - 4f, 34f, 12f, alpha = 0.34f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFD56B).copy(alpha = glowPulse), Color.Transparent),
-                    center = Offset(p.x + 6f, p.y - 46f),
-                    radius = 52f
-                ),
-                radius = 52f,
-                center = Offset(p.x + 6f, p.y - 46f)
-            )
-            drawSprite(atlas.propLantern, cx = p.x, bottomY = p.y, targetHeight = 82f)
+    for ((lx, ly, style) in continentLamps) {
+        if (!vis(lx, ly)) continue
+        if (isNight) visibleLamps.add(LitLampLight(lx, ly, style))
+        depthQueue.add(ly to {
+            drawGroundedShadow(lx, ly - 4f, 34f, 11f, alpha = 0.28f)
+            drawSprite(atlas.lampBitmap(style, lit = isNight), cx = lx, bottomY = ly, targetHeight = 92f)
         })
     }
 

@@ -508,11 +508,10 @@ fun GameScreen(
                                 }
                             }
 
-                            // 2. Compact Day-Night & Rain Weather Indicator Pill
+                            // 2. Compact Day-Night & Rain Weather Indicator Pill (5m Siang, 1m Sore, 5m Malam)
                             val timeLabel = when {
-                                state.dayTimePhase < 0.18f -> "🌅 Fajar"
-                                state.dayTimePhase < 0.58f -> "☀️ Siang"
-                                state.dayTimePhase < 0.74f -> "🌇 Sore"
+                                state.dayTimePhase < 0.4545f -> "☀️ Siang"
+                                state.dayTimePhase < 0.5455f -> "🌇 Sore"
                                 else -> "🌙 Malam"
                             }
                             Surface(

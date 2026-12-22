@@ -216,7 +216,7 @@ data class GameWorldUiState(
     val teleportFxX: Float = 0f,
     val teleportFxY: Float = 0f,
     val teleportFxTier: Int = 1,
-    val dayTimePhase: Float = 0.28f, // 0..1 (300s full cycle; 0.28 = bright morning)
+    val dayTimePhase: Float = 0.12f, // 0..1 (660s full cycle: 5m Siang, 1m Sore, 5m Malam)
     val isRaining: Boolean = false,
     val weatherTimerSec: Float = 135f,
     val emoteBubbles: Map<String, ActiveEmoteBubble> = emptyMap(),
@@ -2569,7 +2569,7 @@ class GameViewModel(
                     }
 
                     // Day-Night Cycle (300s full cycle) & Light Rain Weather (auto-waters crops!)
-                    val nextDayPhase = (state.dayTimePhase + dt / 300f) % 1f
+                    val nextDayPhase = (state.dayTimePhase + dt / 660f) % 1f
                     var nextIsRaining = state.isRaining
                     var nextWeatherTimer = state.weatherTimerSec - dt
                     if (nextWeatherTimer <= 0f) {

@@ -299,6 +299,21 @@ class GameSpriteAtlas(private val resources: Resources) {
     val mineCrate: ImageBitmap = load(R.drawable.spr_mine_crate)
     val propWell: ImageBitmap = load(R.drawable.spr_prop_well)
     val propLantern: ImageBitmap = load(R.drawable.spr_prop_lantern)
+    val lampWoodOff: ImageBitmap = load(R.drawable.spr_lamp_wood_off)
+    val lampWoodOn: ImageBitmap = load(R.drawable.spr_lamp_wood_on)
+    val lampStoneOff: ImageBitmap = load(R.drawable.spr_lamp_stone_off)
+    val lampStoneOn: ImageBitmap = load(R.drawable.spr_lamp_stone_on)
+    val lampRoyalOff: ImageBitmap = load(R.drawable.spr_lamp_royal_off)
+    val lampRoyalOn: ImageBitmap = load(R.drawable.spr_lamp_royal_on)
+    val lampCrystalOff: ImageBitmap = load(R.drawable.spr_lamp_crystal_off)
+    val lampCrystalOn: ImageBitmap = load(R.drawable.spr_lamp_crystal_on)
+
+    fun lampBitmap(style: Int, lit: Boolean): ImageBitmap = when (style) {
+        1 -> if (lit) lampStoneOn else lampStoneOff
+        2 -> if (lit) lampRoyalOn else lampRoyalOff
+        3 -> if (lit) lampCrystalOn else lampCrystalOff
+        else -> if (lit) lampWoodOn else lampWoodOff
+    }
     val propSignpost: ImageBitmap = load(R.drawable.spr_prop_signpost)
     val propBerryBush: ImageBitmap = load(R.drawable.spr_prop_berry_bush)
     val propChest: ImageBitmap = load(R.drawable.spr_prop_chest)

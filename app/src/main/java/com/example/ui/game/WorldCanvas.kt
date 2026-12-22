@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -46,6 +47,12 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+data class LitLampLight(
+    val worldX: Float,
+    val worldY: Float,
+    val style: Int // 0=Wood, 1=Stone, 2=Royal, 3=Crystal
+)
+
 @Composable
 fun WorldCanvas(
     state: GameWorldUiState,
@@ -63,6 +70,7 @@ fun WorldCanvas(
     val atlas = rememberGameSpriteAtlas()
     val remoteVisuals = remember { HashMap<String, RemotePlayerVisualState>() }
     val lastRemoteAnimTime = remember { floatArrayOf(-1f) }
+    val visibleLamps = remember { ArrayList<LitLampLight>(64) }
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.parseColor("#FFF7F2E4")
@@ -380,6 +388,9 @@ fun WorldCanvas(
                 atlas = atlas
             )
 
+            val isNight = state.dayTimePhase >= 0.5455f
+            visibleLamps.clear()
+
             if (state.inEstate) {
                 // === WILAYAHKU (DEDICATED PRIVATE PLAYER ESTATE CANVAS — EXPANDS WITH HOUSE LEVEL) ===
                 drawEstateTerrain(houseLv, t, labelPaint, atlas)
@@ -439,6 +450,27 @@ fun WorldCanvas(
                             drawEstateStructureSingle(struct.id, struct.name, placed.x, placed.y, t, labelPaint, atlas)
                         })
                     }
+                }
+
+                // Cozy Street Lamps inside Wilayahku (Off during Siang/Sore, Lit at Malam!)
+                val gateY = EstateBounds.exitGateY(state.save.houseLevel.toInt())
+                val estateLamps = listOf(
+                    Triple(EstateBounds.HOUSE_X - 185f, EstateBounds.HOUSE_Y + 72f, 2),
+                    Triple(EstateBounds.HOUSE_X + 185f, EstateBounds.HOUSE_Y + 72f, 2),
+                    Triple(EstateBounds.NPC_X - 78f, EstateBounds.NPC_Y + 18f, 0),
+                    Triple(EstateBounds.EXIT_GATE_X - 108f, gateY - 22f, 0),
+                    Triple(EstateBounds.EXIT_GATE_X + 108f, gateY - 22f, 0),
+                    Triple(420f, 520f, 0),
+                    Triple(1780f, 520f, 1),
+                    Triple(1100f, 920f, 2)
+                )
+                for ((lx, ly, style) in estateLamps) {
+                    if (!inView(lx, ly)) continue
+                    if (isNight) visibleLamps.add(LitLampLight(lx, ly, style))
+                    depthQueue.add(ly to {
+                        drawGroundedShadow(lx, ly - 4f, 34f, 11f, alpha = 0.28f)
+                        drawSprite(atlas.lampBitmap(style, lit = isNight), cx = lx, bottomY = ly, targetHeight = 92f)
+                    })
                 }
 
                 // Coops, Barns & Front Fence inside each Placed Pasture Pen (Pigeon pen has NO fence!)
@@ -627,8 +659,8 @@ fun WorldCanvas(
             }
 
             // Interactive Kiosks & Atmospheric Village, Quarry & Expanded Continent Decor Props
-            addWorldDecorProps(depthQueue, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
-            addExpandedContinentProps(depthQueue, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
+            addWorldDecorProps(depthQueue, visibleLamps, isNight, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
+            addExpandedContinentProps(depthQueue, visibleLamps, isNight, t, labelPaint, atlas, cullMinX, cullMaxX, cullMinY, cullMaxY)
 
             // Resource Nodes (Trees & Crystal Quarry Rocks — culled off-screen)
             for (node in state.nodes) {
@@ -800,13 +832,17 @@ fun WorldCanvas(
             drawFrontierClouds(camX, camY, visibleW, visibleH, mapW, mapH, t)
         }
 
-        // 15. Screen-Space Day–Night Cycle Lighting, Night Fireflies & Light Rain Weather
+        // 15. Screen-Space Day–Night Cycle Lighting, Localized Lamp Glow, Fireflies & Light Rain
         drawDayNightAndWeatherOverlay(
             phase = state.dayTimePhase,
             isRaining = state.isRaining,
             t = state.worldTime,
             viewW = viewW,
-            viewH = viewH
+            viewH = viewH,
+            camX = camX,
+            camY = camY,
+            zoom = zoom,
+            litLamps = visibleLamps
         )
     }
 }
@@ -1551,6 +1587,8 @@ private fun DrawScope.drawTradeStall(labelPaint: Paint, atlas: GameSpriteAtlas) 
 
 private fun addWorldDecorProps(
     depthQueue: MutableList<Pair<Float, DrawScope.() -> Unit>>,
+    visibleLamps: MutableList<LitLampLight>,
+    isNight: Boolean,
     t: Float,
     labelPaint: Paint,
     atlas: GameSpriteAtlas,
@@ -1672,26 +1710,28 @@ private fun addWorldDecorProps(
         })
     }
 
-    // 5. Warm Glowing Street Lanterns framing the Expanded Plaza
-    val lanterns = listOf(
-        Offset(620f + ox, 540f + oy), Offset(905f + ox, 540f + oy), Offset(1280f + ox, 540f + oy),
-        Offset(620f + ox, 1110f + oy), Offset(1250f + ox, 1110f + oy)
+    // 5. Biome-Themed Street Lamps framing Alun-Alun, Workshops, Gate, Quarry & Pier
+    //    (OFF during Siang & Sore, LIT with localized illumination during Malam!)
+    val villageLamps = listOf(
+        // Royal Iron Lamps around Alun-Alun & Estate Gate
+        Triple(880f + ox, 405f + oy, 2), Triple(1165f + ox, 405f + oy, 2),
+        Triple(620f + ox, 540f + oy, 2), Triple(905f + ox, 540f + oy, 2), Triple(1285f + ox, 540f + oy, 2),
+        Triple(620f + ox, 1110f + oy, 2), Triple(1255f + ox, 1110f + oy, 2),
+        Triple(1570f + ox, 635f + oy, 2), Triple(1560f + ox, 1215f + oy, 2),
+        // Wood Lamps beside Pondok Tukang Kayu & Fishing Pier
+        Triple(790f + ox, 1520f + oy, 0), Triple(1140f + ox, 1520f + oy, 0),
+        Triple(1625f + ox, 965f + oy, 0),
+        // Stone Lamp beside Pondok Tukang Batu
+        Triple(1545f + ox, 1520f + oy, 1),
+        // Crystal Lamps at Crystal Quarry & Sovereign Monument
+        Triple(1680f + ox, 265f + oy, 3), Triple(615f + ox, 905f + oy, 3)
     )
-    val glowPulse = 0.22f + 0.10f * sin(t * 3.4f)
-    for (p in lanterns) {
-        if (!vis(p.x, p.y)) continue
-        depthQueue.add(p.y to {
-            drawGroundedShadow(p.x, p.y - 4f, 36f, 12f, alpha = 0.36f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFD56B).copy(alpha = glowPulse), Color.Transparent),
-                    center = Offset(p.x + 8f, p.y - 48f),
-                    radius = 52f
-                ),
-                radius = 52f,
-                center = Offset(p.x + 8f, p.y - 48f)
-            )
-            drawSprite(atlas.propLantern, cx = p.x, bottomY = p.y, targetHeight = 82f)
+    for ((lx, ly, style) in villageLamps) {
+        if (!vis(lx, ly)) continue
+        if (isNight) visibleLamps.add(LitLampLight(lx, ly, style))
+        depthQueue.add(ly to {
+            drawGroundedShadow(lx, ly - 4f, 34f, 11f, alpha = 0.28f)
+            drawSprite(atlas.lampBitmap(style, lit = isNight), cx = lx, bottomY = ly, targetHeight = 92f)
         })
     }
 
@@ -2370,30 +2410,32 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
     isRaining: Boolean,
     t: Float,
     viewW: Float,
-    viewH: Float
+    viewH: Float,
+    camX: Float,
+    camY: Float,
+    zoom: Float,
+    litLamps: List<LitLampLight>
 ) {
-    // 0.00..0.18 Dawn | 0.18..0.58 Day | 0.58..0.74 Sunset | 0.74..0.94 Night | 0.94..1.00 Pre-dawn
+    // 11-Minute Cycle (660s):
+    // 0.0000..0.4545 = Siang (5 min) | 0.4545..0.5455 = Sore (1 min) | 0.5455..1.0000 = Malam (5 min)
     val (tintColor, nightFactor) = when {
-        phase < 0.18f -> {
-            val f = 1f - (phase / 0.18f)
-            Color(0xFFFFA04D).copy(alpha = f * 0.12f) to (f * 0.35f)
-        }
-        phase < 0.58f -> {
+        phase < 0.4545f -> {
             Color.Transparent to 0f
         }
-        phase < 0.74f -> {
-            val f = (phase - 0.58f) / 0.16f
+        phase < 0.5455f -> {
+            val f = (phase - 0.4545f) / 0.0910f
             val peak = sin(f * PI.toFloat())
-            Color(0xFFE67E22).copy(alpha = peak * 0.17f) to (f * 0.45f)
-        }
-        phase < 0.94f -> {
-            val f = (phase - 0.74f) / 0.20f
-            val bell = sin(f * PI.toFloat()).coerceIn(0.45f, 1f)
-            Color(0xFF0A1633).copy(alpha = bell * 0.33f) to bell
+            Color(0xFFE07420).copy(alpha = peak * 0.20f) to 0f
         }
         else -> {
-            val f = (phase - 0.94f) / 0.06f
-            Color(0xFF162447).copy(alpha = (1f - f) * 0.20f) to ((1f - f) * 0.5f)
+            val nf = (phase - 0.5455f) / 0.4545f
+            val ramp = when {
+                nf < 0.06f -> (nf / 0.06f).coerceIn(0f, 1f)
+                nf > 0.94f -> ((1f - nf) / 0.06f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+            // Slightly darker, atmospheric midnight blue so street lamps shine clearly!
+            Color(0xFF050B1E).copy(alpha = ramp * 0.52f) to ramp
         }
     }
 
@@ -2401,19 +2443,66 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
         drawRect(color = tintColor, topLeft = Offset.Zero, size = Size(viewW, viewH))
     }
 
-    // Warm player lantern halo & drifting fireflies during dusk/night
-    if (nightFactor > 0.20f) {
+    // Localized Street Lamp Illumination + Subtle Player Aura & Fireflies during Night
+    if (nightFactor > 0.05f) {
+        val flicker = 0.94f + 0.06f * sin(t * 4.2f)
+        val outerRadius = 142f * zoom * flicker
+        val innerRadius = 38f * zoom * flicker
+
+        for (i in litLamps.indices) {
+            val lamp = litLamps[i]
+            val sx = (lamp.worldX - camX) * zoom
+            val sy = (lamp.worldY - 58f - camY) * zoom
+            if (sx < -outerRadius || sx > viewW + outerRadius || sy < -outerRadius || sy > viewH + outerRadius) continue
+
+            val isCrystal = lamp.style == 3
+            val coreCol = if (isCrystal) Color(0xFF8CF2FF) else Color(0xFFFFDE7A)
+            val midCol = if (isCrystal) Color(0xFF47B5FF) else Color(0xFFFFA73B)
+
+            // Localized surrounding light pool (compact radius so it illuminates nearby area only!)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        coreCol.copy(alpha = 0.36f * nightFactor),
+                        midCol.copy(alpha = 0.16f * nightFactor),
+                        Color.Transparent
+                    ),
+                    center = Offset(sx, sy),
+                    radius = outerRadius
+                ),
+                radius = outerRadius,
+                center = Offset(sx, sy),
+                blendMode = BlendMode.Screen
+            )
+            // Crisp warm/crystal bulb glow right around lantern glass
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        coreCol.copy(alpha = 0.45f * nightFactor),
+                        Color.Transparent
+                    ),
+                    center = Offset(sx, sy),
+                    radius = innerRadius
+                ),
+                radius = innerRadius,
+                center = Offset(sx, sy),
+                blendMode = BlendMode.Screen
+            )
+        }
+
+        // Gentle personal player visibility aura (compact so night still feels dark away from lamps)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFE082).copy(alpha = 0.14f * nightFactor),
+                    Color(0xFFFFE082).copy(alpha = 0.12f * nightFactor),
                     Color.Transparent
                 ),
                 center = Offset(viewW * 0.5f, viewH * 0.5f),
-                radius = minOf(viewW, viewH) * 0.34f
+                radius = minOf(viewW, viewH) * 0.22f
             ),
-            radius = minOf(viewW, viewH) * 0.34f,
-            center = Offset(viewW * 0.5f, viewH * 0.5f)
+            radius = minOf(viewW, viewH) * 0.22f,
+            center = Offset(viewW * 0.5f, viewH * 0.5f),
+            blendMode = BlendMode.Screen
         )
         for (i in 0..17) {
             val fx = ((i * 173f + t * (18f + (i % 4) * 7f)) % (viewW + 40f)) - 20f
