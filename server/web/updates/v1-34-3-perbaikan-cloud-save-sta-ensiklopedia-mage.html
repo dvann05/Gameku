@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lembah Agung v1.34.3 — Perbaikan Cloud Save STA &gt; 100 &amp; Ensiklopedia 30 Tongkat Sihir Mage</title>
+  <meta name="description" content="Update Lembah Agung v1.34.3: perbaikan error Cloud Save PERMISSION_DENIED saat STA melebihi 100 dengan encoding persentase otomatis 0-100%, serta pembaruan Ensiklopedia resmi dengan 30 Tongkat Sihir Mage dan 6 Potion HP/MP.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://lembahagung.my.id/updates/v1-34-3-perbaikan-cloud-save-sta-ensiklopedia-mage">
+  <meta property="og:title" content="Lembah Agung v1.34.3 — Perbaikan Cloud Save STA &gt; 100 &amp; Ensiklopedia 30 Tongkat Sihir Mage">
+  <meta property="og:description" content="Cloud Save Firestore kini 100% mulus untuk ruang STA di atas 100, lengkap dengan pembaruan Ensiklopedia 30 Tongkat Sihir Mage dan 6 Potion HP/MP!">
+  <meta property="og:image" content="https://lembahagung.my.id/assets/catalog/ico_staff_30.webp">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://lembahagung.my.id/updates/v1-34-3-perbaikan-cloud-save-sta-ensiklopedia-mage">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#11241B">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Perbaikan Cloud Save Bebas PERMISSION_DENIED Saat STA > 100 & Ensiklopedia 30 Tongkat Sihir Mage","description":"Perbaikan Cloud Save Firestore agar mulus saat STA > 100 serta pembaruan Ensiklopedia resmi lembahagung.my.id dengan 30 Tongkat Sihir Mage dan 6 Potion HP/MP.","image":"https://lembahagung.my.id/assets/catalog/ico_staff_30.webp","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"id","mainEntityOfPage":{"@type":"WebPage","@id":"https://lembahagung.my.id/updates/v1-34-3-perbaikan-cloud-save-sta-ensiklopedia-mage"},"author":{"@type":"Organization","name":"Lembah Agung"},"publisher":{"@type":"Organization","name":"Lembah Agung","logo":{"@type":"ImageObject","url":"https://lembahagung.my.id/assets/icon.png"}}}</script>
+  <style>
+    :root {
+      --canopy: #11241B; --canopy-mid: #1B3729; --parchment: #F7EEDB;
+      --parchment-bright: #FFFBF2; --parchment-shade: #EDE0C2;
+      --gold: #D49B35; --gold-bright: #E8B857; --gold-deep: #966412;
+      --oak: #C7A267; --ink: #2C1D11; --ink-muted: #5F4733;
+      --cream-text: #F6EEDB; --cream-muted: rgba(246, 238, 219, 0.78);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--parchment); color: var(--ink); line-height: 1.72; }
+    h1, h2, h3 { font-family: "Cinzel", Georgia, serif; font-weight: 700; }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 0 22px; }
+    .site-header { position: sticky; top: 0; z-index: 40; background: rgba(17, 36, 27, 0.95); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(212, 155, 53, 0.35); color: var(--cream-text); }
+    .nav-bar { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 14px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 1.1rem; }
+    .brand img { width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--gold); }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 0.9rem; font-weight: 600; }
+    .nav-links a { color: var(--cream-muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--gold-bright); }
+    .nav-cta { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 10px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1408 !important; font-weight: 800; font-size: 0.86rem; border: 1px solid #F2CE7A; }
+    .crumb { padding: 20px 0 8px; font-size: 0.86rem; color: var(--ink-muted); font-weight: 600; }
+    .crumb a { color: var(--gold-deep); }
+    .article-shell { background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 20px; overflow: hidden; margin-top: 10px; box-shadow: 0 12px 30px rgba(44, 29, 17, 0.08); }
+    .article-hero { background: radial-gradient(circle at 75% 40%, rgba(167, 123, 255, 0.28), transparent 60%), linear-gradient(160deg, #071024, var(--canopy)); color: var(--cream-text); padding: 36px 34px; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; align-items: center; border-bottom: 2px solid var(--gold); }
+    .article-hero img { max-height: 142px; margin: 0 auto; object-fit: contain; filter: drop-shadow(0 0 18px rgba(255, 110, 180, 0.6)); }
+    .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 0.84rem; color: var(--cream-muted); }
+    .ver-pill { padding: 4px 12px; border-radius: 999px; font-weight: 800; font-size: 0.8rem; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306; }
+    .article-hero h1 { font-size: clamp(1.5rem, 3.2vw, 2.2rem); color: #FFF9EB; line-height: 1.22; margin-bottom: 10px; }
+    .article-hero p { color: var(--cream-muted); font-size: 0.98rem; }
+    .article-content { padding: 34px; }
+    .article-content p.intro { font-size: 1.02rem; color: var(--ink); margin-bottom: 22px; }
+    .article-content h2 { font-size: 1.28rem; color: var(--canopy); margin-bottom: 14px; }
+    .detail-list { list-style: none; display: grid; gap: 14px; margin-bottom: 28px; }
+    .detail-list li { padding: 16px 18px; border-radius: 12px; background: var(--parchment); border-left: 4px solid var(--gold); font-size: 0.95rem; }
+    .detail-list strong { color: var(--canopy); }
+    .cta-box { background: var(--canopy); color: var(--cream-text); border-radius: 14px; padding: 22px 24px; border: 1.5px solid var(--gold); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .cta-box strong { display: block; font-family: "Cinzel", Georgia, serif; font-size: 1.1rem; color: var(--gold-bright); }
+    .cta-box span { font-size: 0.9rem; color: var(--cream-muted); }
+    .btn-dl { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 11px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306; font-weight: 800; font-size: 0.92rem; }
+    .pager { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 24px; }
+    .pager-link { background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 14px; padding: 16px 18px; display: block; }
+    .pager-link small { display: block; color: var(--gold-deep); font-weight: 700; margin-bottom: 4px; }
+    .pager-link strong { color: var(--canopy); font-size: 0.94rem; }
+    .site-footer { background: var(--canopy); color: var(--cream-muted); padding: 32px 0; border-top: 2px solid var(--gold); font-size: 0.9rem; margin-top: 48px; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-weight: 600; }
+    @media (max-width: 740px) { .nav-links a:not(.nav-cta) { display: none; } .article-hero { grid-template-columns: 1fr; padding: 24px 20px; } .article-content { padding: 22px 20px; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="/" class="brand">
+        <img src="/assets/icon.png" alt="Logo Lembah Agung">
+        <span>Lembah Agung</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/">Beranda</a>
+        <a href="/updates" class="active">Apa yang Baru?</a>
+        <a href="/status">Status Server</a>
+        <a href="/download/LembahAgung-v1.34.3.apk" download class="nav-cta">Unduh v1.34.3</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="crumb"><a href="/">Beranda</a> &rsaquo; <a href="/updates">Apa yang Baru?</a> &rsaquo; v1.34.3</div>
+    <article class="article-shell">
+      <div class="article-hero">
+        <div>
+          <div class="meta-row">
+            <span class="ver-pill">v1.34.3 · Build 62</span>
+            <span>23 Desember 2026</span>
+            <span>Cloud Save &amp; Ensiklopedia</span>
+          </div>
+          <h1>Perbaikan Cloud Save Bebas <code>PERMISSION_DENIED</code> Saat STA &gt; 100 &amp; Ensiklopedia 30 Tongkat Sihir Mage</h1>
+          <p>Hotfix cepat agar tombol Simpan Cloud kembali 100% mulus bagi pemain yang menaikkan stat STA di atas 100, lengkap dengan pembaruan Ensiklopedia resmi lembahagung.my.id!</p>
+        </div>
+        <img src="/assets/catalog/ico_staff_30.webp" alt="Tongkat Mahkota Abyssal Lembah Agung v1.34.3">
+      </div>
+      <div class="article-content">
+        <p class="intro">Update <strong>v1.34.3</strong> memperbaiki kendala <code>Tersimpan lokal (Cloud: PERMISSION_DENIED)</code> yang sempat muncul pada pemain dengan ruang STA di atas 100, sekaligus memperbarui halaman Ensiklopedia Visual di website resmi dengan seluruh <strong>30 Tongkat Sihir Mage</strong> dan <strong>6 Potion HP/MP</strong>.</p>
+        <h2>Rincian Pembaruan v1.34.3</h2>
+        <ul class="detail-list">
+          <li><strong>Cloud Save Firestore 100% Kompatibel untuk STA &gt; 100:</strong> Nilai <code>energy</code> kini otomatis di-encode sebagai persentase <code>0..100%</code> saat dikirim ke Cloud Firestore, dan otomatis dikembalikan ke kapasitas penuh <code>0..Max STA</code> saat dimuat ulang (Cloud Load). Save lokal dan permainan tetap menyimpan angka presisi penuh tanpa kehilangan kapasitas!</li>
+          <li><strong>Sinkronisasi Stat RPG &amp; Suara Basic Attack Mage Tetap Aktif:</strong> Semua peningkatan dari v1.34.2 &mdash; INT Mage (+1,5% DMG Sihir &amp; +8 Max MP/poin), STR Pedang (+1,2% DMG Pedang &amp; Skill, +4 Max HP, +2 Max STA/poin), STA (+8 Max STA &amp; hemat 3%/poin), DEF/Hindar di Bos Raid, HUD <code>isi/maks</code>, serta suara basic attack Mage baru &mdash; berjalan mulus bersama Cloud Save.</li>
+          <li><strong>Ensiklopedia Web Diperbarui ke 209 Item Asli:</strong> Halaman utama <a href="/#ensiklopedia" style="color: var(--gold-deep); text-decoration: underline;">Ensiklopedia Visual Lembah Agung</a> kini memiliki tab baru <strong>Tongkat Sihir Mage (30)</strong> lengkap dengan bonus MATK &amp; elemen dari <em>Tongkat Ranting Kunang</em> hingga <em>Tongkat Mahkota Abyssal</em>, serta daftar <strong>6 Potion HP &amp; MP</strong> (Dasar, Menengah, Tinggi).</li>
+        </ul>
+
+        <div class="cta-box">
+          <div>
+            <strong>Pasang Lembah Agung v1.34.3 Sekarang!</strong>
+            <span>Unduh APK resmi Android terbaru (54,0 MB) langsung dari server lembahagung.my.id &mdash; cukup timpa tanpa uninstall.</span>
+          </div>
+          <a href="/download/LembahAgung-v1.34.3.apk" download class="btn-dl">Unduh APK v1.34.3</a>
+        </div>
+
+        <div class="pager">
+          <a href="/updates/v1-34-2-sinkronisasi-stat-ruang-hp-mp-sta-suara-mage" class="pager-link">
+            <small>&larr; Artikel Sebelumnya</small>
+            <strong>v1.34.2 &mdash; Sinkronisasi Penuh Stat Karakter (INT Mage, STR Pedang, STA) &amp; Suara Basic Attack Mage</strong>
+          </a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2026 Lembah Agung.</div>
+      <div class="footer-links">
+        <a href="/">Beranda</a>
+        <a href="/updates">Apa yang Baru?</a>
+        <a href="/status">Status</a>
+        <a href="/privacy">Privasi</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

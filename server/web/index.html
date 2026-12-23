@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="R1WMmInJbHXovHk4WWuqLHeoXovT6KedeHGLSKvYLE0" />
   <title>Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android</title>
-  <meta name="description" content="Unduh Lembah Agung v1.34.2 untuk Android! Sinkronisasi penuh seluruh stat RPG (INT Mage DMG Sihir &amp; Max MP +8/poin, STR Pedang DMG &amp; ruang HP/STA, STA bebas batas 100), HUD isi/maks, suara basic attack Mage baru, karakter Mage Tier 1-5 &amp; 30 Tongkat Sihir.">
+  <meta name="description" content="Unduh Lembah Agung v1.34.3 untuk Android! Cloud Save Firestore bebas PERMISSION_DENIED saat STA &gt; 100, sinkronisasi penuh stat RPG (INT Mage Max MP +8, STR Pedang, STA tanpa batas 100), suara basic attack Mage baru, 30 Tongkat Sihir Mage &amp; 6 Potion HP/MP.">
   <meta property="og:title" content="Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android">
   <meta property="og:description" content="Jelajahi dunia luas, bangun Wilayahku hingga Istana Lv.12, koleksi 30 pedang, tumbangkan Boss Raid, dan bermain live bersama pemain lain.">
   <meta property="og:image" content="https://lembahagung.my.id/assets/icon.png">
@@ -14,7 +14,7 @@
   <meta property="og:locale" content="id_ID">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Lembah Agung — Game RPG Petualangan &amp; Multiplayer Android">
-  <meta name="twitter:description" content="Unduh Lembah Agung v1.34.2 untuk Android! Sinkronisasi penuh stat RPG (INT Mage Max MP +8, STR Pedang, STA tanpa cap 100), HUD isi/maks, suara basic attack Mage baru, Mage Tier 1-5 &amp; 30 Tongkat Sihir.">
+  <meta name="twitter:description" content="Unduh Lembah Agung v1.34.3 untuk Android! Perbaikan Cloud Save STA &gt; 100, sinkronisasi stat RPG penuh, suara basic attack Mage baru, 30 Tongkat Sihir Mage &amp; 6 Potion HP/MP.">
   <meta name="twitter:image" content="https://lembahagung.my.id/assets/icon.png">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://lembahagung.my.id/">
@@ -29,7 +29,7 @@
     "image": "https://lembahagung.my.id/assets/icon.png",
     "applicationCategory": "Game",
     "operatingSystem": "Android 7.0+",
-    "softwareVersion": "1.34.2",
+    "softwareVersion": "1.34.3",
     "fileSize": "54.0MB",
     "inLanguage": "id",
     "genre": ["RPG", "Adventure", "Multiplayer"],
@@ -39,7 +39,7 @@
       "price": "0",
       "priceCurrency": "IDR",
       "availability": "https://schema.org/InStock",
-      "url": "https://lembahagung.my.id/download/LembahAgung-v1.34.2.apk"
+      "url": "https://lembahagung.my.id/download/LembahAgung-v1.34.3.apk"
     }
   }
   </script>
@@ -903,7 +903,7 @@
         <a href="/updates">Apa yang Baru?</a>
         <a href="/status">Status</a>
         <a href="#unduh">Panduan</a>
-        <a href="/download/LembahAgung-v1.34.2.apk" download class="nav-cta">
+        <a href="/download/LembahAgung-v1.34.3.apk" download class="nav-cta">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Unduh APK
         </a>
@@ -925,10 +925,10 @@
             Game RPG 2D Android bernuansa kerajaan Nusantara. Miliki Wilayahku hingga Istana Lv.12, koleksi 30 pedang dan 5 Tier kostum karakter, panen 32 buah dan sayur, kalahkan Boss Raid, dan bermain live bersama pemain lain.
           </p>
           <div class="hero-actions">
-            <a href="/download/LembahAgung-v1.34.2.apk" download class="btn-download">
+            <a href="/download/LembahAgung-v1.34.3.apk" download class="btn-download">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>
-                Unduh APK v1.34.2
+                Unduh APK v1.34.3
                 <small>Android 7.0+ (54,0 MB) — Gratis</small>
               </span>
             </a>
@@ -941,8 +941,8 @@
               <div class="fact-label">Kostum Karakter</div>
             </div>
             <div>
-              <div class="fact-num">30</div>
-              <div class="fact-label">Senjata Pedang</div>
+              <div class="fact-num">60</div>
+              <div class="fact-label">Pedang &amp; Tongkat</div>
             </div>
             <div>
               <div class="fact-num">12 Lv</div>
@@ -1039,10 +1039,11 @@
           <button type="button" class="cat-tab" role="tab" aria-selected="true" data-cat="houses">Istana Wilayahku <span class="cat-count">12</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="interior">Dalam Rumah &amp; Furnitur <span class="cat-count">18</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="swords">Senjata Pedang <span class="cat-count">30</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="staves">Tongkat Sihir Mage <span class="cat-count">30</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="crops">Buah &amp; Sayur <span class="cat-count">32</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="monsters">Monster &amp; Boss <span class="cat-count">38</span></button>
           <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="world">Bangunan, NPC &amp; Ternak <span class="cat-count">19</span></button>
-          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="items">Material, Ikan &amp; Dapur <span class="cat-count">25</span></button>
+          <button type="button" class="cat-tab" role="tab" aria-selected="false" data-cat="items">Material, Potion &amp; Dapur <span class="cat-count">30</span></button>
         </div>
 
         <div class="cat-meta" id="cat-meta"></div>
@@ -1095,21 +1096,21 @@
 
         <div class="download-box">
           <div>
-            <h3 style="font-size: 1.45rem; color: var(--canopy); margin-bottom: 6px;">Lembah Agung v1.34.2</h3>
+            <h3 style="font-size: 1.45rem; color: var(--canopy); margin-bottom: 6px;">Lembah Agung v1.34.3</h3>
             <p style="color: var(--ink-muted); font-size: 0.94rem;">Paket pemasangan resmi Android (signed release APK).</p>
 
             <table class="spec-table">
-              <tr><td>Versi Terbaru</td><td>v1.34.2 (Build 61)</td></tr>
+              <tr><td>Versi Terbaru</td><td>v1.34.3 (Build 62)</td></tr>
               <tr><td>Ukuran File</td><td>54,0 MB</td></tr>
               <tr><td>Sistem Operasi</td><td>Android 7.0 (Nougat) atau lebih baru</td></tr>
               <tr><td>Koneksi</td><td>Internet (Login Google &amp; Multiplayer)</td></tr>
               <tr><td>Server Resmi</td><td>lembahagung.my.id (HTTPS / WSS)</td></tr>
             </table>
 
-            <a href="/download/LembahAgung-v1.34.2.apk" download class="btn-download" style="width: 100%; justify-content: center;">
+            <a href="/download/LembahAgung-v1.34.3.apk" download class="btn-download" style="width: 100%; justify-content: center;">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>
-                Unduh LembahAgung-v1.34.2.apk
+                Unduh LembahAgung-v1.34.3.apk
                 <small>Unduhan langsung &amp; aman via HTTPS</small>
               </span>
             </a>
@@ -1146,13 +1147,13 @@
     <section class="band band-shaded">
       <div class="container bottom-grid">
         <div class="changelog-card">
-          <h3>Pembaruan Terbaru (v1.34.2)</h3>
+          <h3>Pembaruan Terbaru (v1.34.3)</h3>
           <div class="changelog-meta">Dirilis 23 Desember 2026</div>
           <ul>
-            <li><strong>Sinkronisasi Penuh Stat Karakter &amp; Ruang HP/MP/STA</strong>: Untuk <strong>Mage</strong>, stat <strong>INT</strong> menaikkan Damage Sihir &amp; Skill (+1,5%/poin) sekaligus menambah ruang <strong>Max MP +8/poin</strong> (tanpa mentok 450); untuk <strong>Pedang</strong>, stat <strong>STR</strong> menaikkan Damage Pedang &amp; Skill (+1,2%/poin) plus ruang Max HP &amp; Max STA; dan stat <strong>STA</strong> benar-benar menambah ruang Max STA +8/poin tanpa lagi terpotong batas 100!</li>
-            <li><strong>Ringkasan Stat Aktif &amp; HUD Bar <code>isi/maks</code></strong>: Bar HP, MP, dan STA di HUD kiri atas kini menampilkan kapasitas maksimal secara langsung, ditambah kartu Ringkasan Stat Aktif di Panel Profil serta perlindungan DEF (VIT) &amp; Hindar (AGI) yang kini berlaku juga saat melawan Bos Raid.</li>
-            <li><strong>Suara Basic Attack Mage Baru</strong>: Efek suara serangan dasar sihir api Mage khusus yang jernih dan responsif tanpa jeda hening.</li>
-            <li><strong>Karakter Mage Tier 1&ndash;5, 30 Tongkat Sihir &amp; 4 Slot Karakter 9:16</strong>: Semua fitur kelas Mage jarak jauh, Perempuan Pedang Tier 1&ndash;5, serta 6 Potion HP/MP dari v1.34.1 ikut disempurnakan.</li>
+            <li><strong>Perbaikan Cloud Save Bebas <code>PERMISSION_DENIED</code> Saat STA &gt; 100</strong>: Saat menyimpan progres ke Cloud Firestore, nilai <code>STA (energy)</code> otomatis di-encode dalam persentase <code>0..100%</code> lalu dikembalikan utuh ke <code>0..Max STA</code> saat dimuat ulang &mdash; Cloud Save mulus untuk seluruh level STA!</li>
+            <li><strong>Sinkronisasi Penuh Stat Karakter &amp; Ruang HP/MP/STA</strong>: <strong>INT Mage</strong> (+1,5% DMG Sihir &amp; Skill, Max MP +8/poin), <strong>STR Pedang</strong> (+1,2% DMG Pedang &amp; Skill, Max HP +4, Max STA +2/poin), <strong>STA</strong> (+8 Max STA &amp; hemat 3%/poin), <strong>VIT</strong> &amp; <strong>AGI</strong> aktif di Bos Raid, plus HUD <code>isi/maks</code> &amp; Ringkasan Stat Aktif di Profil.</li>
+            <li><strong>Suara Basic Attack Mage Baru</strong>: Efek suara serangan dasar sihir api khusus Mage yang bersih tanpa jeda hening.</li>
+            <li><strong>Ensiklopedia Web Diperbarui (209 Item Asli!)</strong>: Kini menampilkan tab baru <strong>30 Tongkat Sihir Mage</strong> serta <strong>6 Potion HP &amp; MP</strong> (Dasar, Menengah, Tinggi).</li>
           </ul>
           <p style="margin-top: 16px;">
             <a href="/updates" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px; background: var(--canopy); color: var(--gold-bright); font-weight: 700; font-size: 0.88rem;">Baca Semua Artikel Update (Apa yang Baru?) &rarr;</a>
@@ -1186,7 +1187,7 @@
       <div class="footer-links">
         <a href="/">Beranda</a>
         <a href="/updates">Apa yang Baru?</a>
-        <a href="/download/LembahAgung-v1.34.2.apk" download>Unduh APK</a>
+        <a href="/download/LembahAgung-v1.34.3.apk" download>Unduh APK</a>
         <a href="/privacy">Kebijakan Privasi</a>
         <a href="/status">Status Server</a>
       </div>
@@ -1294,6 +1295,48 @@
             sub: id === '01' ? 'Gratis untuk Pemula' : 'Tempa di Kios Senjata (Bahan + Koin)'
           }))
         },
+        staves: {
+          wide: false,
+          meta: '<strong>30 Tongkat Sihir Mage (Tab Khusus Bengkel Senjata)</strong> — Tongkat Ranting Kunang #01 gratis untuk Mage baru, 29 tongkat berikutnya ditempa di tab Tongkat Mage dengan bonus MATK &amp; elemen!',
+          items: [
+            ['01','Tongkat Ranting Kunang','Biasa','r-biasa','+3 MATK · Sihir Dasar (+4% Crit) · Gratis Mage'],
+            ['02','Tongkat Cincin Kayu','Biasa','r-biasa','+5 MATK · Fokus Aether (+6% Crit)'],
+            ['03','Tongkat Akar Lilit','Biasa','r-biasa','+8 MATK · Bara Rimba (+5% DMG Api)'],
+            ['04','Tongkat Batu Ambar','Biasa','r-biasa','+12 MATK · Sinar Ambar (+8% Crit)'],
+            ['05','Tongkat Sabit Bulan','Biasa','r-biasa','+16 MATK · Angin Malam (+6% DMG, +6% Crit)'],
+            ['06','Tongkat Pengelana','Langka','r-langka','+21 MATK · Fokus Cepat (+6% DMG, +10% Crit)'],
+            ['07','Tongkat Lentera Malam','Langka','r-langka','+27 MATK · Cahaya Lentera (+10% DMG, +10% Crit)'],
+            ['08','Tongkat Kompas Waktu','Langka','r-langka','+33 MATK · Beku Waktu (+12% DMG Es)'],
+            ['09','Tongkat Kunci Sihir','Langka','r-langka','+40 MATK · Segel Racun (+12% DMG Racun)'],
+            ['10','Tongkat Harpa Melodi','Langka','r-langka','+49 MATK · Harmoni Bos (+15% DMG Bos)'],
+            ['11','Tongkat Kristal Ametis','Epik','r-epik','+60 MATK · Bisa Ametis (+16% DMG, +6% Crit)'],
+            ['12','Tongkat Pena Aether','Epik','r-epik','+71 MATK · Embun Aether (+18% Es, +8% Crit)'],
+            ['13','Tombak Api Crimson','Epik','r-epik','+85 MATK · Kobaran Api (+20% DMG Api)'],
+            ['14','Tongkat Sayap Peri','Epik','r-epik','+99 MATK · Embun Peri (+22% Es, +8% Crit)'],
+            ['15','Trisula Petir Langit','Epik','r-epik','+115 MATK · Kilat Langit (+22% Petir, +10% Crit)'],
+            ['16','Tongkat Lonceng Roh','Epik','r-epik','+132 MATK · Pemanggil Roh (+16% DMG, +22% Bos)'],
+            ['17','Tongkat Sarang Madu','Epik','r-epik','+152 MATK · Nektar Kritis (+15% DMG, +18% Crit)'],
+            ['18','Tongkat Gerbang Kuil','Legendaris','r-legendaris','+175 MATK · Mantra Kuil (+26% DMG, +10% Crit)'],
+            ['19','Tongkat Kaca Patri','Legendaris','r-legendaris','+199 MATK · Prisma Cahaya (+22% DMG, +18% Crit)'],
+            ['20','Sabit Darah Bulan','Legendaris','r-legendaris','+225 MATK · Darah Crimson (+28% Api, +12% Crit)'],
+            ['21','Tongkat Ombak Samudra','Legendaris','r-legendaris','+255 MATK · Badai Samudra (+24% DMG, +30% Bos)'],
+            ['22','Tongkat Singa Surya','Legendaris','r-legendaris','+287 MATK · Raungan Surya (+32% Api, +14% Crit)'],
+            ['23','Tongkat Roh Serigala','Legendaris','r-legendaris','+322 MATK · Roh Beku (+28% DMG, +35% Bos)'],
+            ['24','Tongkat Astrolab Bintang','Legendaris','r-legendaris','+360 MATK · Orbit Petir (+32% Petir, +18% Crit)'],
+            ['25','Tongkat Sayap Serafim','Mitologi','r-mitologi','+400 MATK · Cahaya Serafim (+38% Petir, +20% Crit)'],
+            ['26','Tongkat Mahkota Es Abadi','Mitologi','r-mitologi','+435 MATK · Badai Es Abadi (+40% DMG, +20% Crit)'],
+            ['27','Tongkat Naga Zamrud','Mitologi','r-mitologi','+470 MATK · Nafas Naga (+40% DMG, +45% Bos)'],
+            ['28','Tongkat Sayap Feniks','Mitologi','r-mitologi','+500 MATK · Api Feniks (+45% Api, +24% Crit)'],
+            ['29','Tongkat Bulan Kosmik','Mitologi','r-mitologi','+525 MATK · Gerhana Kosmik (+48% DMG, +55% Bos)'],
+            ['30','Tongkat Mahkota Abyssal','Mitologi','r-mitologi','+550 MATK · Aether Abyssal (+55% DMG, +30% Crit, +65% Bos)']
+          ].map(([id, name, rar, cls, desc]) => ({
+            img: 'ico_staff_' + id + '.webp',
+            badge: rar + ' · #' + id,
+            cls,
+            title: name,
+            sub: desc
+          }))
+        },
         crops: {
           wide: false,
           meta: '<strong>32 Bibit &amp; Hasil Panen</strong> — Tanam di grid Wilayahku dengan timer tumbuh langsung di ladang, lalu jual atau masak di Dapur.',
@@ -1374,9 +1417,9 @@
             { img: 'spr_bldg_forge_f0.webp', badge: 'Bangunan Animasi', cls: 'r-epik', title: 'Pandai Besi Lembah', sub: 'Tungku menyala di dekat Alun-Alun' },
             { img: 'spr_bldg_watchtower_f0.webp', badge: 'Bangunan Animasi', cls: 'r-epik', title: 'Menara Penjaga', sub: 'Pos pengawas batas zona monster' },
             { img: 'spr_candi_altar.webp', badge: 'Landmark Raid', cls: 'r-mitologi', title: 'Altar Candi Nusantara', sub: 'Gerbang pemanggilan Boss Raid bersama' },
-            { img: 'spr_stall_weapon.webp', badge: 'Bengkel Tempa', cls: 'r-legendaris', title: 'Kios Senjata (Tempa)', sub: 'Bengkel tempa 29 Pedang dengan bahan buruan + koin kelipatan 2' },
+            { img: 'spr_stall_weapon.webp', badge: 'Bengkel Tempa', cls: 'r-legendaris', title: 'Kios Senjata (Tempa)', sub: 'Bengkel tempa 29 Pedang &amp; 29 Tongkat Mage (2 tab terpisah)' },
             { img: 'spr_stall_produce.webp', badge: 'Kios Pasar', cls: 'r-langka', title: 'Kios Benih ∞', sub: 'Menjual 32 Bibit buah & sayur unlimited' },
-            { img: 'spr_stall_magic.webp', badge: 'Kios Sihir', cls: 'r-epik', title: 'Kios Ramuan & Teleport', sub: 'Menjual Roti, Potion HP, Eliksir & 3 Efek Teleportasi (10K–40K G)' },
+            { img: 'spr_stall_magic.webp', badge: 'Kios Sihir', cls: 'r-epik', title: 'Kios Ramuan & Teleport', sub: 'Menjual Roti, 6 Potion HP/MP, Eliksir & 3 Efek Teleportasi (10K–40K G)' },
             { img: 'spr_mine_entrance.webp', badge: 'Zona Tambang', cls: 'r-epik', title: 'Pintu Tambang Kristal', sub: 'Area penambangan batu, besi, emas, & kristal' },
             { img: 'spr_farm_barn.webp', badge: 'Wilayahku', cls: 'r-langka', title: 'Lumbung & Kandang', sub: 'Tempat menampung ternak dan hasil panen' },
             { img: 'spr_struct_monument.webp', badge: 'Alun-Alun', cls: 'r-legendaris', title: 'Tugu Lembah Agung', sub: 'Monumen bersejarah di jantung desa' },
@@ -1393,7 +1436,7 @@
         },
         items: {
           wide: false,
-          meta: '<strong>6 Material Alam, 2 Hasil Ternak, 4 Ikan Pancing &amp; 13 Masakan Dapur Kerajaan</strong> — Tebang, tambang, pancing 360°, lalu masak untuk buff tempur live.',
+          meta: '<strong>6 Material Alam, 2 Hasil Ternak, 4 Ikan Pancing, 6 Potion HP/MP &amp; 12 Masakan Dapur Kerajaan</strong> — Tebang, tambang, pancing 360°, beli Potion di Kios Ramuan, lalu masak untuk buff tempur live.',
           items: [
             { img: 'ico_wood.webp', badge: 'Penebangan', cls: 'r-biasa', title: 'Kayu Pinus', sub: 'Bahan utama membangun rumah & kandang' },
             { img: 'ico_wood.webp', badge: 'Penebangan Langka', cls: 'r-langka', title: 'Kayu Jati', sub: 'Kayu keras untuk vila, puri, & istana' },
@@ -1407,8 +1450,13 @@
             { img: 'ico_golden_koi.webp', badge: 'Ikan · 7,5 dtk', cls: 'r-langka', title: 'Koi Emas', sub: 'Ikan keberuntungan bernilai jual tinggi' },
             { img: 'ico_tilapia.webp', badge: 'Ikan · 10,5 dtk', cls: 'r-epik', title: 'Belut Kilat', sub: 'Ikan eksotis pemulih energi besar' },
             { img: 'ico_golden_koi.webp', badge: 'Ikan · 14 dtk', cls: 'r-mitologi', title: 'Karper Aether', sub: 'Ikan legendaris paling dicari pemancing' },
+            { img: 'ico_health_potion.webp', badge: 'Potion HP · 75G', cls: 'r-biasa', title: 'Potion HP Dasar', sub: 'Stok ∞ di Kios Ramuan • Memulihkan +120 HP' },
+            { img: 'ico_health_potion_mid.webp', badge: 'Potion HP · 180G', cls: 'r-langka', title: 'Potion HP Menengah', sub: 'Stok ∞ di Kios Ramuan • Memulihkan +300 HP' },
+            { img: 'ico_health_potion_high.webp', badge: 'Potion HP · 420G', cls: 'r-epik', title: 'Potion HP Tinggi', sub: 'Stok ∞ di Kios Ramuan • Memulihkan +750 HP' },
+            { img: 'ico_mana_potion.webp', badge: 'Potion MP · 70G', cls: 'r-biasa', title: 'Potion MP Dasar', sub: 'Stok ∞ di Kios Ramuan • Memulihkan +35 MP' },
+            { img: 'ico_mana_potion_mid.webp', badge: 'Potion MP · 165G', cls: 'r-langka', title: 'Potion MP Menengah', sub: 'Stok ∞ di Kios Ramuan • Memulihkan +80 MP' },
+            { img: 'ico_mana_potion_high.webp', badge: 'Potion MP · 380G', cls: 'r-epik', title: 'Potion MP Tinggi', sub: 'Stok ∞ di Kios Ramuan • Memulihkan +180 MP' },
             { img: 'ico_bread.webp', badge: 'Dapur · 2 mnt', cls: 'r-biasa', title: 'Roti Hangat', sub: 'Memulihkan +55 STA (Tenaga)' },
-            { img: 'ico_health_potion.webp', badge: 'Dapur · 2 mnt', cls: 'r-langka', title: 'Potion HP', sub: 'Ramuan merah khusus pemulih +120 HP' },
             { img: 'ico_crop_lettuce.webp', badge: 'Dapur · 2 mnt', cls: 'r-langka', title: 'Salad Sayur Segar', sub: '+60 STA • Buff +20% Speed (2,5 mnt)' },
             { img: 'ico_crop_pumpkin.webp', badge: 'Dapur · 2,5 mnt', cls: 'r-langka', title: 'Sup Labu Hangat', sub: '+70 STA • Buff +15% ATK (3 mnt)' },
             { img: 'ico_crop_chili.webp', badge: 'Dapur · 2,5 mnt', cls: 'r-epik', title: 'Sate Cabai Pedas', sub: '+55 STA • Buff +22% ATK (3 mnt)' },
