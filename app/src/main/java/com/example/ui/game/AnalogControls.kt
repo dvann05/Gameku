@@ -203,7 +203,9 @@ fun ActionButtonsCluster(
         nearbyTarget is NearbyTarget.RaidBoss -> Icons.Filled.LocalFireDepartment
         nearbyTarget is NearbyTarget.RaidAltar -> Icons.Filled.LocalFireDepartment
         nearbyTarget is NearbyTarget.TreeNode -> Icons.Filled.Forest
-        nearbyTarget is NearbyTarget.MineNode -> Icons.Filled.Hardware
+        nearbyTarget is NearbyTarget.MineNode ||
+            nearbyTarget is NearbyTarget.MiningCaveEntrance ||
+            nearbyTarget is NearbyTarget.MiningCaveExit -> Icons.Filled.Hardware
         nearbyTarget is NearbyTarget.FarmPlot -> Icons.Filled.Agriculture
         nearbyTarget is NearbyTarget.Animal -> Icons.Filled.Pets
         nearbyTarget is NearbyTarget.FishingPier -> Icons.Filled.Phishing

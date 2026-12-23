@@ -246,6 +246,7 @@ fun GameScreen(
         !state.save.claimedQuests.contains(q.id) && viewModel.questCurrentProgress(q.id) >= q.target
     } + if (com.example.data.RetentionCatalog.canClaimDailyLogin(state.save)) 1 else 0
     var missionTrackerHidden by remember { mutableStateOf(false) }
+    var showEventAnnouncement by remember(viewModel) { mutableStateOf(com.example.data.ChristmasEvent.isActive()) }
     val claimableTradeCount = (myTradesState as? UiState.Success)?.data?.count {
         it.status == "SOLD" && !it.sellerClaimed
     } ?: 0
@@ -257,25 +258,29 @@ fun GameScreen(
             mpLiveParty.members.forEach { add(it.uid) }
         }
     }
-    val partyTeammates = remember(myParty, partyMemberUidSet, mpRemotePlayers, viewModel.currentUserId, state.inEstate) {
+    val partyTeammates = remember(myParty, partyMemberUidSet, mpRemotePlayers, viewModel.currentUserId, state.inEstate, state.inHouseInterior, state.inMiningCave) {
         val merged = LinkedHashMap<String, com.example.data.PartyMemberInfo>()
-        // 1. Party members from Firestore (only show in same room: Lembah Agung vs Wilayahku)
+        // 1. Party members from Firestore (only show in same room: Lembah Agung vs Wilayahku vs Gua Tambang)
         myParty?.members?.values
             ?.filter { it.uid != viewModel.currentUserId }
             ?.filter { member ->
                 val mateInEstate = member.zone.startsWith("Wilayahku", ignoreCase = true)
-                mateInEstate == state.inEstate
+                val mateInCave = member.zone.startsWith("Gua Tambang", ignoreCase = true)
+                mateInEstate == state.inEstate && mateInCave == state.inMiningCave
             }
             ?.forEach { member ->
                 merged[member.uid] = member.copy(isPartyMember = true)
             }
         // 2. Live WebSocket multiplayer players (authoritative real-time position, facing, action, weapon & tier)
-        val expectedEstateRoom = "estate:${viewModel.currentUserId}"
+        val expectedRoom = when {
+            state.inHouseInterior -> "house:${viewModel.currentUserId}"
+            state.inEstate -> "estate:${viewModel.currentUserId}"
+            state.inMiningCave -> "mining_cave"
+            else -> "valley"
+        }
         mpRemotePlayers
             .filter { it.uid != viewModel.currentUserId }
-            .filter { remote ->
-                if (state.inEstate) remote.roomId == expectedEstateRoom else !remote.roomId.startsWith("estate:")
-            }
+            .filter { remote -> remote.roomId == expectedRoom }
             .forEach { remote ->
                 val existing = merged[remote.uid]
                 val isMate = existing?.isPartyMember == true || partyMemberUidSet.contains(remote.uid)
@@ -563,17 +568,25 @@ fun GameScreen(
                                 }
                             }
 
-                            if (state.inHouseInterior || state.inEstate) {
+                            if (state.inHouseInterior || state.inEstate || state.inMiningCave) {
                                 Surface(
                                     onClick = {
-                                        if (state.inHouseInterior) viewModel.exitHouseInterior() else viewModel.exitEstate()
+                                        when {
+                                            state.inHouseInterior -> viewModel.exitHouseInterior()
+                                            state.inMiningCave -> viewModel.exitMiningCave()
+                                            else -> viewModel.exitEstate()
+                                        }
                                     },
                                     shape = RoundedCornerShape(10.dp),
                                     color = SovereignGold,
                                     border = BorderStroke(1.dp, DeepForestBg)
                                 ) {
                                     Text(
-                                        text = if (state.inHouseInterior) "← Keluar Rumah" else "← Keluar",
+                                        text = when {
+                                            state.inHouseInterior -> "← Keluar Rumah"
+                                            state.inMiningCave -> "← Keluar Gua"
+                                            else -> "← Keluar"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = DeepForestBg,
                                         fontWeight = FontWeight.Bold,
@@ -976,7 +989,7 @@ fun GameScreen(
                     mpPotionIconRes = mpPotIcon,
                     sprinting = state.sprinting,
                     inCombatZone = state.inCombatZone,
-                    inPeacefulEstate = state.inEstate || state.inHouseInterior,
+                    inPeacefulEstate = state.inEstate || state.inHouseInterior || state.inMiningCave,
                     equippedTier = state.save.appearance.equippedTier,
                     skillCooldown = state.skillCooldown,
                     skill2Cooldown = state.skill2Cooldown,
@@ -1333,6 +1346,18 @@ fun GameScreen(
                     onSignOut()
                 },
                 onClose = viewModel::closePanel
+            )
+        }
+        // Active Event Announcement Popup (shown every time player enters game after choosing character; auto-hides starting 3 Jan 2027!)
+        if (showEventAnnouncement &&
+            com.example.data.ChristmasEvent.isActive() &&
+            state.activePanel == ActivePanel.NONE &&
+            state.save.appearance.characterCreated
+        ) {
+            com.example.ui.panels.EventAnnouncementPopup(
+                playerName = state.save.displayName,
+                giftCount = state.save.countOf(com.example.data.ChristmasEvent.GIFT_ITEM_ID),
+                onDismiss = { showEventAnnouncement = false }
             )
         }
         if (selectedRemotePlayer != null && state.activePanel == ActivePanel.NONE && activeDirectTrade == null && activeDmPartner == null) {

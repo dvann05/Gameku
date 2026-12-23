@@ -192,6 +192,10 @@ data class GameWorldUiState(
     val save: PlayerSave = PlayerSave(),
     val inEstate: Boolean = false,
     val inHouseInterior: Boolean = false,
+    val inMiningCave: Boolean = false,
+    val caveReturnX: Float = WorldBounds.STARTER_MINE_CAVE_X,
+    val caveReturnY: Float = WorldBounds.STARTER_MINE_CAVE_Y + 70f,
+    val caveNodes: List<ResourceNode> = WorldLayout.createMiningCaveNodes(),
     val houseFurniture: List<com.example.data.PlacedFurniture> = emptyList(),
     val houseNpc: HouseNpcState = HouseNpcState(),
     val houseNpcDialog: HouseNpcDialogState? = null,
@@ -805,6 +809,7 @@ class GameViewModel(
                             activeNpc = null,
                             inEstate = false,
                             inHouseInterior = false,
+                            inMiningCave = false,
                             heldItemId = null,
                             useMageClass = loaded.appearance.isMage,
                             mageProjectiles = emptyList(),
@@ -1117,6 +1122,7 @@ class GameViewModel(
             state.copy(
                 inEstate = false,
                 inHouseInterior = false,
+                inMiningCave = false,
                 playerX = targetX,
                 playerY = targetY,
                 waypoint = null,
@@ -1355,6 +1361,51 @@ class GameViewModel(
                 currentZone = "Wilayahku (Rumah Lv.${cur.save.houseLevel})",
                 inCombatZone = false,
                 popups = cur.popups + createPopup("Keluar ke Wilayahku", outX, outY - 46f, 0xFF3CCB7F)
+            )
+        }
+    }
+
+    fun enterMiningCave(entranceX: Float = WorldBounds.STARTER_MINE_CAVE_X, entranceY: Float = WorldBounds.STARTER_MINE_CAVE_Y) {
+        emitSfx(SfxType.UI_CLICK, volume = 0.74f)
+        autoGatherNodeId = null
+        lastPartySyncMs = 0L
+        _uiState.update { cur ->
+            cur.copy(
+                inEstate = false,
+                inHouseInterior = false,
+                inMiningCave = true,
+                caveReturnX = entranceX,
+                caveReturnY = entranceY + 68f,
+                playerX = MiningCaveBounds.SPAWN_X,
+                playerY = MiningCaveBounds.SPAWN_Y,
+                facingX = 0f,
+                facingY = -1f,
+                fishing = FishingMinigameState(),
+                activePanel = ActivePanel.NONE,
+                currentZone = "Gua Tambang",
+                inCombatZone = false,
+                popups = cur.popups + createPopup("Memasuki Gua Tambang!", MiningCaveBounds.SPAWN_X, MiningCaveBounds.SPAWN_Y - 46f, 0xFF64E3FF)
+            )
+        }
+    }
+
+    fun exitMiningCave() {
+        emitSfx(SfxType.UI_CLICK, volume = 0.70f)
+        autoGatherNodeId = null
+        lastPartySyncMs = 0L
+        _uiState.update { cur ->
+            val outX = cur.caveReturnX
+            val outY = cur.caveReturnY
+            cur.copy(
+                inMiningCave = false,
+                playerX = outX,
+                playerY = outY,
+                facingX = 0f,
+                facingY = 1f,
+                activePanel = ActivePanel.NONE,
+                currentZone = WorldLayout.zoneNameFor(outX, outY),
+                inCombatZone = WorldLayout.isCombatZone(outX, outY),
+                popups = cur.popups + createPopup("Keluar dari Gua Tambang", outX, outY - 46f, 0xFFF2C14E)
             )
         }
     }
@@ -1911,6 +1962,19 @@ class GameViewModel(
                             } else if (!isBlockedInHouse(px, nextY, furn)) {
                                 py = nextY
                             }
+                        } else if (state.inMiningCave) {
+                            val nextX = (px + ax * speed * dt).coerceIn(MiningCaveBounds.FLOOR_LEFT, MiningCaveBounds.FLOOR_RIGHT)
+                            val nextY = (py + ay * speed * dt).coerceIn(MiningCaveBounds.FLOOR_TOP, MiningCaveBounds.FLOOR_BOTTOM)
+                            val cNodes = state.caveNodes
+                            val currentlyStuck = WorldLayout.isBlockedInMiningCave(px, py, cNodes)
+                            if (currentlyStuck || !WorldLayout.isBlockedInMiningCave(nextX, nextY, cNodes)) {
+                                px = nextX
+                                py = nextY
+                            } else if (!WorldLayout.isBlockedInMiningCave(nextX, py, cNodes)) {
+                                px = nextX
+                            } else if (!WorldLayout.isBlockedInMiningCave(px, nextY, cNodes)) {
+                                py = nextY
+                            }
                         } else if (state.inEstate) {
                             val houseLv = state.save.houseLevel.toInt()
                             val estW = EstateBounds.widthForHouseLevel(houseLv)
@@ -2090,6 +2154,26 @@ class GameViewModel(
                             } else node
                         }
                     } else state.nodes
+
+                    // Mining Cave resource node respawn & shake decay
+                    var caveNodesDirty = false
+                    for (i in state.caveNodes.indices) {
+                        val n = state.caveNodes[i]
+                        if (n.shakeTimer > 0f || (n.isDepleted && n.respawnAtMs > 0L && nowMs >= n.respawnAtMs)) {
+                            caveNodesDirty = true
+                            break
+                        }
+                    }
+                    val updatedCaveNodes = if (caveNodesDirty) {
+                        state.caveNodes.map { node ->
+                            val nextShake = max(0f, node.shakeTimer - dt)
+                            if (node.isDepleted && node.respawnAtMs > 0L && nowMs >= node.respawnAtMs) {
+                                node.copy(hp = node.maxHp, respawnAtMs = 0L, shakeTimer = 0f)
+                            } else if (nextShake != node.shakeTimer) {
+                                node.copy(shakeTimer = nextShake)
+                            } else node
+                        }
+                    } else state.caveNodes
 
                     // Event Natal: auto-clean unspent Kado Natal & Santa panel if event ended (>= 3 Jan 2027)
                     val christmasActiveNow = ChristmasEvent.isActive(nowMs)
@@ -2745,7 +2829,8 @@ class GameViewModel(
                     }
                     val activeGatherId = autoGatherNodeId
                     if (activeGatherId != null) {
-                        val targetNode = updatedNodes.firstOrNull { it.id == activeGatherId && !it.isDepleted }
+                        val activeNodePool = if (state.inMiningCave) updatedCaveNodes else updatedNodes
+                        val targetNode = activeNodePool.firstOrNull { it.id == activeGatherId && !it.isDepleted }
                         if (targetNode == null || WorldLayout.distance(px, py, targetNode.x, targetNode.y) > 130f) {
                             autoGatherNodeId = null
                         } else {
@@ -2897,13 +2982,14 @@ class GameViewModel(
                         lastPartySyncMs = nowMs
                         lastSyncedX = px
                         lastSyncedY = py
-                        syncMyPartyLocationAsync(myParty.id, updatedSave, px, py, WorldLayout.zoneNameFor(px, py))
+                        syncMyPartyLocationAsync(myParty.id, updatedSave, px, py, if (state.inMiningCave) "Gua Tambang" else WorldLayout.zoneNameFor(px, py))
                     }
 
                     // Companion VPS real-time multiplayer room & position sync (~12 Hz throttled)
                     val mpRoom = when {
                         state.inHouseInterior -> "house:$currentUserId"
                         state.inEstate -> "estate:$currentUserId"
+                        state.inMiningCave -> "mining_cave"
                         else -> "valley"
                     }
                     val mpFacing = when {
@@ -2953,6 +3039,7 @@ class GameViewModel(
                         state.inHouseInterior -> findNearestTargetInHouseInterior(
                             px, py, fx, fy, state.heldItemId, state.heldFurnitureRotation, updatedSave, state.houseFurniture
                         )
+                        state.inMiningCave -> findNearestTargetInMiningCave(px, py, updatedCaveNodes)
                         state.inEstate -> findNearestTargetInEstate(
                             px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals
                         )
@@ -2961,6 +3048,7 @@ class GameViewModel(
 
                     val zoneLabel = when {
                         state.inHouseInterior -> "Dalam Rumah (Lv.${updatedSave.houseLevel})"
+                        state.inMiningCave -> "Gua Tambang"
                         state.inEstate -> "Wilayahku (Rumah Lv.${updatedSave.houseLevel})"
                         else -> WorldLayout.zoneNameFor(px, py)
                     }
@@ -3068,6 +3156,7 @@ class GameViewModel(
                         worldTime = state.worldTime + dt,
                         activePanel = if (!christmasActiveNow && state.activePanel == ActivePanel.SANTA_EXCHANGE) ActivePanel.NONE else state.activePanel,
                         nodes = updatedNodes,
+                        caveNodes = updatedCaveNodes,
                         monsters = updatedMonsters,
                         animalPositions = updatedAnimals,
                         popups = updatedPopups,
@@ -3181,6 +3270,8 @@ class GameViewModel(
             is NearbyTarget.PasturePen -> if (target.readyCount > 0) collectPen(target.penId) else pickupPasturePen(target.penId)
             is NearbyTarget.FishingPier -> startFishingMinigame(target.worldX, target.worldY)
             is NearbyTarget.HousePortal -> openPanel(ActivePanel.BUILD)
+            is NearbyTarget.MiningCaveEntrance -> enterMiningCave(target.worldX, target.worldY)
+            is NearbyTarget.MiningCaveExit -> exitMiningCave()
             is NearbyTarget.EstateGate -> if (target.unlocked) enterEstate() else openPanel(ActivePanel.ESTATE_GATE)
             is NearbyTarget.EstateExitGate -> exitEstate()
             is NearbyTarget.EstateHouse -> openPanel(ActivePanel.HOUSE_ACTION)
@@ -3740,7 +3831,9 @@ class GameViewModel(
 
     private fun hitResourceNode(nodeId: String) {
         val state = _uiState.value
-        val node = state.nodes.firstOrNull { it.id == nodeId } ?: return
+        val inCave = state.inMiningCave
+        val nodePool = if (inCave) state.caveNodes else state.nodes
+        val node = nodePool.firstOrNull { it.id == nodeId } ?: return
         if (node.isDepleted) return
         val energyCost = 1L
         val actualEnergyCost = state.save.staminaCost(energyCost)
@@ -3804,7 +3897,7 @@ class GameViewModel(
             newPopups += createPopup("-$toolPower", node.x, node.y - 32f, 0xFFF7F2E4)
         }
 
-        val updatedNodes = state.nodes.map {
+        val updatedNodes = nodePool.map {
             if (it.id == nodeId) it.copy(hp = newHp, respawnAtMs = respawnMs, shakeTimer = 0.25f) else it
         }
 
@@ -3824,7 +3917,8 @@ class GameViewModel(
         _uiState.update {
             it.copy(
                 save = updatedSave.withRecomputedPower(),
-                nodes = updatedNodes,
+                nodes = if (inCave) it.nodes else updatedNodes,
+                caveNodes = if (inCave) updatedNodes else it.caveNodes,
                 facingX = dx / dist,
                 facingY = dy / dist,
                 swingTimer = 0.44f,
@@ -5906,6 +6000,31 @@ class GameViewModel(
         return best
     }
 
+    private fun findNearestTargetInMiningCave(
+        px: Float,
+        py: Float,
+        caveNodes: List<ResourceNode>
+    ): NearbyTarget? {
+        var bestDist = 115f
+        var best: NearbyTarget? = null
+
+        val exitDist = WorldLayout.distance(px, py, MiningCaveBounds.EXIT_X, MiningCaveBounds.EXIT_Y)
+        if (exitDist < 120f) {
+            bestDist = exitDist
+            best = NearbyTarget.MiningCaveExit()
+        }
+
+        for (node in caveNodes) {
+            if (node.isDepleted) continue
+            val d = WorldLayout.distance(px, py, node.x, node.y)
+            if (d < bestDist) {
+                bestDist = d
+                best = NearbyTarget.MineNode(node)
+            }
+        }
+        return best
+    }
+
     private fun findNearestTarget(
         px: Float,
         py: Float,
@@ -5998,6 +6117,14 @@ class GameViewModel(
         if (houseDist < 130f && houseDist < bestDist) {
             bestDist = houseDist
             best = NearbyTarget.EstateGate(save.estateUnlocked)
+        }
+        // 3b. Mining Cave Entrances (all 5 caves across the continent lead to shared Gua Tambang!)
+        for ((mx, my) in WorldBounds.mineCaveEntrances) {
+            val md = WorldLayout.distance(px, py, mx, my + 24f)
+            if (md < 128f && md < bestDist) {
+                bestDist = md
+                best = NearbyTarget.MiningCaveEntrance(mx, my)
+            }
         }
         // 6. Villagers & Event Natal Santa Claus
         if (xmasActive) {

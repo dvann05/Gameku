@@ -56,6 +56,8 @@ import com.example.data.PartyMemberInfo
 import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
 import com.example.game.HouseInteriorBounds
+import com.example.game.MiningCaveBounds
+import com.example.game.ResourceNodeKind
 import com.example.game.WorldBounds
 import com.example.game.WorldLayout
 import com.example.ui.theme.CrimsonAlert
@@ -110,13 +112,14 @@ fun MinimapHud(
 ) {
     val zoneLabel = when {
         state.inHouseInterior -> "Dalam Rumah"
+        state.inMiningCave -> "Gua Tambang"
         state.inEstate -> "Wilayahku"
         else -> state.currentZone
     }
-    val isSafeZone = state.inHouseInterior || state.inEstate || !state.inCombatZone
-    val waypointDistanceMeters = remember(state.playerX, state.playerY, state.waypoint, state.inEstate, state.inHouseInterior) {
+    val isSafeZone = state.inHouseInterior || state.inMiningCave || state.inEstate || !state.inCombatZone
+    val waypointDistanceMeters = remember(state.playerX, state.playerY, state.waypoint, state.inEstate, state.inHouseInterior, state.inMiningCave) {
         val wp = state.waypoint
-        if (wp != null && !state.inEstate && !state.inHouseInterior) {
+        if (wp != null && !state.inEstate && !state.inHouseInterior && !state.inMiningCave) {
             (hypot(wp.worldX - state.playerX, wp.worldY - state.playerY) / 14f).roundToInt().coerceAtLeast(1)
         } else null
     }
@@ -151,6 +154,7 @@ fun MinimapHud(
                 clipPath(clipShape) {
                     when {
                         state.inHouseInterior -> drawHouseInteriorMinimap(state)
+                        state.inMiningCave -> drawMiningCaveMinimap(state, partyTeammates)
                         state.inEstate -> drawEstateMinimap(state)
                         else -> drawOverworldRadarMinimap(
                             state = state,
@@ -767,6 +771,72 @@ private fun DrawScope.drawEstateMinimap(state: GameWorldUiState) {
     )
 }
 
+private fun DrawScope.drawMiningCaveMinimap(
+    state: GameWorldUiState,
+    partyTeammates: List<PartyMemberInfo>
+) {
+    val sx = size.width / MiningCaveBounds.WIDTH
+    val sy = size.height / MiningCaveBounds.HEIGHT
+
+    // Dark rocky cavern wall + subterranean slate floor
+    drawRect(color = Color(0xFF171820), size = size)
+    drawRoundRect(
+        color = Color(0xFF34313C),
+        topLeft = Offset(MiningCaveBounds.FLOOR_LEFT * sx, MiningCaveBounds.FLOOR_TOP * sy),
+        size = Size(
+            (MiningCaveBounds.FLOOR_RIGHT - MiningCaveBounds.FLOOR_LEFT) * sx,
+            (MiningCaveBounds.FLOOR_BOTTOM - MiningCaveBounds.FLOOR_TOP) * sy
+        ),
+        cornerRadius = CornerRadius(10f, 10f)
+    )
+
+    // Main dirt mining shafts
+    val trailColor = Color(0xFF6B5B4D).copy(alpha = 0.80f)
+    drawLine(trailColor, Offset(1200f * sx, 1545f * sy), Offset(1200f * sx, 380f * sy), strokeWidth = 4.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 1220f * sy), Offset(420f * sx, 1020f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 1220f * sy), Offset(1980f * sx, 1020f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 760f * sy), Offset(450f * sx, 520f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 760f * sy), Offset(1950f * sx, 520f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+
+    // Alive Mining Resource Veins (color-coded: Stone gray, Iron orange-bronze, Gold yellow, Crystal cyan!)
+    for (node in state.caveNodes) {
+        if (node.isDepleted) continue
+        val col = when (node.kind) {
+            ResourceNodeKind.CRYSTAL_VEIN -> Color(0xFF64E3FF)
+            ResourceNodeKind.GOLD_VEIN -> SovereignGold
+            ResourceNodeKind.IRON_VEIN -> Color(0xFFD98A54)
+            else -> Color(0xFF9EA6B2)
+        }
+        val pt = Offset(node.x * sx, node.y * sy)
+        drawCircle(Color(0xFF101218), radius = 3.6f, center = pt)
+        drawCircle(col, radius = 2.5f, center = pt)
+    }
+
+    // South Cave Exit Arch (bright gold-turquoise bar)
+    drawRoundRect(
+        color = SovereignGold,
+        topLeft = Offset(MiningCaveBounds.EXIT_X * sx - 12f, MiningCaveBounds.EXIT_Y * sy - 3f),
+        size = Size(24f, 5.5f),
+        cornerRadius = CornerRadius(2.5f, 2.5f)
+    )
+
+    // Other Online Players mining inside the cave!
+    for (mate in partyTeammates) {
+        val pt = Offset(mate.posX * sx, mate.posY * sy)
+        drawCircle(Color.White, radius = 4.2f, center = pt)
+        drawCircle(if (mate.isPartyMember) LakeTurquoise else Color(0xFF4BE08A), radius = 2.9f, center = pt)
+    }
+
+    // Ultra-Clear Player Marker
+    drawPlayerBeacon(
+        center = Offset(state.playerX * sx, state.playerY * sy),
+        facingX = state.facingX,
+        facingY = state.facingY,
+        worldTime = state.worldTime,
+        scale = 0.92f
+    )
+}
+
 private fun DrawScope.drawHouseInteriorMinimap(state: GameWorldUiState) {
     val sx = size.width / HouseInteriorBounds.WIDTH
     val sy = size.height / HouseInteriorBounds.HEIGHT
@@ -808,6 +878,72 @@ private fun DrawScope.drawHouseInteriorMinimap(state: GameWorldUiState) {
     val lunaPt = Offset(state.houseNpc.x * sx, state.houseNpc.y * sy)
     drawCircle(Color(0xFF141008), radius = 4.6f, center = lunaPt)
     drawCircle(Color(0xFFFFB74D), radius = 3.2f, center = lunaPt)
+
+    // Ultra-Clear Player Marker
+    drawPlayerBeacon(
+        center = Offset(state.playerX * sx, state.playerY * sy),
+        facingX = state.facingX,
+        facingY = state.facingY,
+        worldTime = state.worldTime,
+        scale = 0.92f
+    )
+}
+
+private fun DrawScope.drawMiningCaveMinimap(
+    state: GameWorldUiState,
+    partyTeammates: List<PartyMemberInfo>
+) {
+    val sx = size.width / MiningCaveBounds.WIDTH
+    val sy = size.height / MiningCaveBounds.HEIGHT
+
+    // Dark rocky cavern wall + subterranean slate floor
+    drawRect(color = Color(0xFF171820), size = size)
+    drawRoundRect(
+        color = Color(0xFF34313C),
+        topLeft = Offset(MiningCaveBounds.FLOOR_LEFT * sx, MiningCaveBounds.FLOOR_TOP * sy),
+        size = Size(
+            (MiningCaveBounds.FLOOR_RIGHT - MiningCaveBounds.FLOOR_LEFT) * sx,
+            (MiningCaveBounds.FLOOR_BOTTOM - MiningCaveBounds.FLOOR_TOP) * sy
+        ),
+        cornerRadius = CornerRadius(10f, 10f)
+    )
+
+    // Main dirt mining shafts
+    val trailColor = Color(0xFF6B5B4D).copy(alpha = 0.80f)
+    drawLine(trailColor, Offset(1200f * sx, 1545f * sy), Offset(1200f * sx, 380f * sy), strokeWidth = 4.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 1220f * sy), Offset(420f * sx, 1020f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 1220f * sy), Offset(1980f * sx, 1020f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 760f * sy), Offset(450f * sx, 520f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+    drawLine(trailColor, Offset(1200f * sx, 760f * sy), Offset(1950f * sx, 520f * sy), strokeWidth = 3.5f, cap = StrokeCap.Round)
+
+    // Alive Mining Resource Veins (color-coded: Stone gray, Iron orange-bronze, Gold yellow, Crystal cyan!)
+    for (node in state.caveNodes) {
+        if (node.isDepleted) continue
+        val col = when (node.kind) {
+            ResourceNodeKind.CRYSTAL_VEIN -> Color(0xFF64E3FF)
+            ResourceNodeKind.GOLD_VEIN -> SovereignGold
+            ResourceNodeKind.IRON_VEIN -> Color(0xFFD98A54)
+            else -> Color(0xFF9EA6B2)
+        }
+        val pt = Offset(node.x * sx, node.y * sy)
+        drawCircle(Color(0xFF101218), radius = 3.6f, center = pt)
+        drawCircle(col, radius = 2.5f, center = pt)
+    }
+
+    // South Cave Exit Arch (bright gold-turquoise bar)
+    drawRoundRect(
+        color = SovereignGold,
+        topLeft = Offset(MiningCaveBounds.EXIT_X * sx - 12f, MiningCaveBounds.EXIT_Y * sy - 3f),
+        size = Size(24f, 5.5f),
+        cornerRadius = CornerRadius(2.5f, 2.5f)
+    )
+
+    // Other Online Players mining inside the cave!
+    for (mate in partyTeammates) {
+        val pt = Offset(mate.posX * sx, mate.posY * sy)
+        drawCircle(Color.White, radius = 4.2f, center = pt)
+        drawCircle(if (mate.isPartyMember) LakeTurquoise else Color(0xFF4BE08A), radius = 2.9f, center = pt)
+    }
 
     // Ultra-Clear Player Marker
     drawPlayerBeacon(

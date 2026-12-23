@@ -163,6 +163,18 @@ object WorldBounds {
 
     fun raidArenaFor(bossId: String?): RaidArenaSpec =
         raidArenas.firstOrNull { it.bossId == bossId } ?: raidArenas[1]
+
+    // Shared Mining Cave Entrances across the continent (all enter the same multiplayer Gua Tambang!)
+    const val STARTER_MINE_CAVE_X = 1760f + OX
+    const val STARTER_MINE_CAVE_Y = 185f + OY
+
+    val mineCaveEntrances: List<Pair<Float, Float>> = listOf(
+        STARTER_MINE_CAVE_X to STARTER_MINE_CAVE_Y, // Starter Quarry (dekat Alun-Alun Desa)
+        4480f to 340f,                              // Tambang Emas Purba (Timur)
+        3960f to 390f,                              // Tambang Emas Purba (Barat)
+        9560f to 2740f,                             // Dataran Kristal
+        12240f to 5240f                             // Ngarai Obsidian
+    )
 }
 
 data class RaidArenaSpec(
@@ -304,6 +316,52 @@ object HouseInteriorBounds {
         2 -> "Kiri"
         else -> "Kanan"
     }
+}
+
+/**
+ * Spacious shared multiplayer subterranean Mining Cave ("Gua Tambang").
+ * Accessible by ALL players from any Mine Cave Entrance across the continent.
+ */
+object MiningCaveBounds {
+    const val WIDTH = 2400f
+    const val HEIGHT = 1700f
+    const val FLOOR_LEFT = 155f
+    const val FLOOR_RIGHT = 2245f
+    const val FLOOR_TOP = 190f
+    const val FLOOR_BOTTOM = 1565f
+    const val EXIT_X = 1200f
+    const val EXIT_Y = 1545f
+    const val SPAWN_X = 1200f
+    const val SPAWN_Y = 1415f
+
+    val stoneLamps: List<Pair<Float, Float>> = listOf(
+        1045f to 1470f,
+        1355f to 1470f,
+        920f to 1120f,
+        1480f to 1120f,
+        520f to 1050f,
+        1880f to 1050f,
+        620f to 640f,
+        1780f to 640f,
+        1020f to 760f,
+        1380f to 760f
+    )
+
+    val crystalLamps: List<Pair<Float, Float>> = listOf(
+        820f to 340f,
+        1580f to 340f,
+        1200f to 430f,
+        1200f to 245f
+    )
+
+    val mineCrates: List<Pair<Float, Float>> = listOf(
+        1010f to 1505f,
+        1390f to 1505f,
+        245f to 1360f,
+        2155f to 1360f,
+        260f to 480f,
+        2140f to 480f
+    )
 }
 
 enum class ResourceNodeKind {
@@ -619,6 +677,22 @@ sealed interface NearbyTarget {
     data class HousePortal(val currentLevel: Int, override val worldX: Float = WorldBounds.HOUSE_X, override val worldY: Float = WorldBounds.HOUSE_Y + 60f) : NearbyTarget {
         override val label = "Rumah Lv.$currentLevel"
         override val actionVerb = "Bangun"
+    }
+
+    data class MiningCaveEntrance(
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = "Gua Tambang"
+        override val actionVerb = "Masuk Gua"
+    }
+
+    data class MiningCaveExit(
+        override val worldX: Float = MiningCaveBounds.EXIT_X,
+        override val worldY: Float = MiningCaveBounds.EXIT_Y
+    ) : NearbyTarget {
+        override val label = "Pintu Keluar Gua"
+        override val actionVerb = "Keluar Gua"
     }
 
     data class EstateGate(val unlocked: Boolean, override val worldX: Float = WorldBounds.HOUSE_X, override val worldY: Float = WorldBounds.HOUSE_Y + 60f) : NearbyTarget {
@@ -1884,4 +1958,58 @@ object WorldLayout {
     }
 
     fun distance(x1: Float, y1: Float, x2: Float, y2: Float): Float = hypot(x2 - x1, y2 - y1)
+
+    /**
+     * Balanced 26 mining nodes inside the shared subterranean Gua Tambang (rich but not overcrowded).
+     */
+    fun createMiningCaveNodes(): List<ResourceNode> {
+        fun cNode(id: String, kind: ResourceNodeKind, x: Float, y: Float, hp: Int) =
+            ResourceNode(id, kind, x, y, hp, hp)
+        return listOf(
+            // South-West & South-East Entry Galleries (Batu & Besi)
+            cNode("cave_stone_1", ResourceNodeKind.STONE_ROCK, 740f, 1380f, 3),
+            cNode("cave_stone_2", ResourceNodeKind.STONE_ROCK, 480f, 1340f, 3),
+            cNode("cave_stone_3", ResourceNodeKind.STONE_ROCK, 1660f, 1380f, 3),
+            cNode("cave_stone_4", ResourceNodeKind.STONE_ROCK, 1920f, 1340f, 3),
+            cNode("cave_stone_5", ResourceNodeKind.STONE_ROCK, 330f, 1140f, 3),
+            cNode("cave_stone_6", ResourceNodeKind.STONE_ROCK, 2070f, 1140f, 3),
+            cNode("cave_stone_7", ResourceNodeKind.STONE_ROCK, 1200f, 1150f, 3),
+            // West & East Ore Galleries (Bijih Besi)
+            cNode("cave_iron_1", ResourceNodeKind.IRON_VEIN, 360f, 890f, 4),
+            cNode("cave_iron_2", ResourceNodeKind.IRON_VEIN, 620f, 940f, 4),
+            cNode("cave_iron_3", ResourceNodeKind.IRON_VEIN, 810f, 820f, 4),
+            cNode("cave_iron_4", ResourceNodeKind.IRON_VEIN, 410f, 660f, 4),
+            cNode("cave_iron_5", ResourceNodeKind.IRON_VEIN, 2040f, 890f, 4),
+            cNode("cave_iron_6", ResourceNodeKind.IRON_VEIN, 1780f, 940f, 4),
+            cNode("cave_iron_7", ResourceNodeKind.IRON_VEIN, 1590f, 820f, 4),
+            cNode("cave_iron_8", ResourceNodeKind.IRON_VEIN, 1990f, 660f, 4),
+            // Central-North Gold Veins (Bijih Emas)
+            cNode("cave_gold_1", ResourceNodeKind.GOLD_VEIN, 970f, 950f, 5),
+            cNode("cave_gold_2", ResourceNodeKind.GOLD_VEIN, 1430f, 950f, 5),
+            cNode("cave_gold_3", ResourceNodeKind.GOLD_VEIN, 860f, 590f, 5),
+            cNode("cave_gold_4", ResourceNodeKind.GOLD_VEIN, 1540f, 590f, 5),
+            cNode("cave_gold_5", ResourceNodeKind.GOLD_VEIN, 470f, 420f, 5),
+            cNode("cave_gold_6", ResourceNodeKind.GOLD_VEIN, 1930f, 420f, 5),
+            // Deep North Crystal Vault (Kristal Murni)
+            cNode("cave_crys_1", ResourceNodeKind.CRYSTAL_VEIN, 1200f, 610f, 6),
+            cNode("cave_crys_2", ResourceNodeKind.CRYSTAL_VEIN, 990f, 380f, 6),
+            cNode("cave_crys_3", ResourceNodeKind.CRYSTAL_VEIN, 1410f, 380f, 6),
+            cNode("cave_crys_4", ResourceNodeKind.CRYSTAL_VEIN, 690f, 300f, 6),
+            cNode("cave_crys_5", ResourceNodeKind.CRYSTAL_VEIN, 1710f, 300f, 6)
+        )
+    }
+
+    fun isBlockedInMiningCave(x: Float, y: Float, caveNodes: List<ResourceNode>): Boolean {
+        if (x < MiningCaveBounds.FLOOR_LEFT || x > MiningCaveBounds.FLOOR_RIGHT ||
+            y < MiningCaveBounds.FLOOR_TOP || y > MiningCaveBounds.FLOOR_BOTTOM
+        ) return true
+        for (n in caveNodes) {
+            if (n.isDepleted) continue
+            if (hitCircle(x, y, n.x, n.y - 10f, 34f)) return true
+        }
+        for ((cx, cy) in MiningCaveBounds.mineCrates) {
+            if (hitBox(x, y, cx, cy - 38f, 30f, cy + 8f)) return true
+        }
+        return false
+    }
 }

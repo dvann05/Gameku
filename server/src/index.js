@@ -166,7 +166,7 @@ function sanitizeText(input, maxLen) {
 
 function sanitizeRoomId(raw) {
   const clean = sanitizeText(raw || 'valley', 64);
-  if (/^(valley|estate:[a-zA-Z0-9_-]{4,48}|house:[a-zA-Z0-9_-]{4,48}|raid:[a-zA-Z0-9_-]{4,48})$/.test(clean)) {
+  if (/^(valley|mining_cave|estate:[a-zA-Z0-9_-]{4,48}|house:[a-zA-Z0-9_-]{4,48}|raid:[a-zA-Z0-9_-]{4,48})$/.test(clean)) {
     return clean;
   }
   return 'valley';

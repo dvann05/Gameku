@@ -41,6 +41,7 @@ import com.example.game.EstateBounds
 import com.example.game.GameWorldUiState
 import com.example.game.HeroActionKind
 import com.example.game.HouseInteriorBounds
+import com.example.game.MiningCaveBounds
 import com.example.game.NearbyTarget
 import com.example.game.ResourceNode
 import com.example.game.ResourceNodeKind
@@ -164,11 +165,13 @@ fun WorldCanvas(
         val houseLv = state.save.houseLevel.toInt()
         val mapW = when {
             state.inHouseInterior -> HouseInteriorBounds.WIDTH
+            state.inMiningCave -> MiningCaveBounds.WIDTH
             state.inEstate -> EstateBounds.widthForHouseLevel(houseLv)
             else -> WorldBounds.WIDTH
         }
         val mapH = when {
             state.inHouseInterior -> HouseInteriorBounds.HEIGHT
+            state.inMiningCave -> MiningCaveBounds.HEIGHT
             state.inEstate -> EstateBounds.heightForHouseLevel(houseLv)
             else -> WorldBounds.HEIGHT
         }
@@ -368,6 +371,320 @@ fun WorldCanvas(
                 }
 
                 // Floating Popups inside House
+                for (pop in state.popups) {
+                    val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)
+                    val alpha = ((1f - progress) * 255).toInt().coerceIn(0, 255)
+                    val rise = progress * 55f
+                    popupPaint.color = pop.colorHex.toInt()
+                    popupPaint.alpha = alpha
+                    drawContext.canvas.nativeCanvas.drawText(pop.text, pop.worldX, pop.worldY - rise, popupPaint)
+                }
+                return@withTransform
+            }
+
+            if (state.inMiningCave) {
+                // === GUA TAMBANG (SHARED MULTIPLAYER SUBTERRANEAN MINING CAVERN) ===
+                val cW = MiningCaveBounds.WIDTH
+                val cH = MiningCaveBounds.HEIGHT
+
+                // 1. Deep dark bedrock outside cave walls
+                drawRect(
+                    color = Color(0xFF101218),
+                    topLeft = Offset(camX - 240f, camY - 240f),
+                    size = Size(visibleW + 480f, visibleH + 480f)
+                )
+
+                // 2. Carved Cavern Perimeter Rock Walls & Ledge Rim
+                drawRoundRect(
+                    color = Color(0xFF222129),
+                    topLeft = Offset(45f, 55f),
+                    size = Size(cW - 90f, cH - 80f),
+                    cornerRadius = CornerRadius(110f, 110f)
+                )
+                drawRoundRect(
+                    color = Color(0xFF393640),
+                    topLeft = Offset(95f, 110f),
+                    size = Size(cW - 190f, cH - 170f),
+                    cornerRadius = CornerRadius(90f, 90f),
+                    style = Stroke(width = 24f)
+                )
+
+                // 3. Subterranean Slate & Earth Cavern Floor
+                drawRoundRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF423E48), Color(0xFF333039), Color(0xFF26242C)),
+                        center = Offset(cW * 0.5f, cH * 0.48f),
+                        radius = cW * 0.62f
+                    ),
+                    topLeft = Offset(115f, 130f),
+                    size = Size(cW - 230f, cH - 210f),
+                    cornerRadius = CornerRadius(82f, 82f)
+                )
+
+                // Deep North Crystal Vault Floor Tint (subtle cool cyan-violet mineral glow)
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF3DA5C4).copy(alpha = 0.28f), Color(0xFF5D4696).copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(1200f, 360f),
+                        radius = 580f
+                    ),
+                    topLeft = Offset(620f, 110f),
+                    size = Size(1160f, 500f)
+                )
+
+                // Shimmering mineral cracks embedded in cavern floor (gold in central-north, crystal cyan in deep north)
+                val mineralPulse = 0.55f + 0.35f * sin(t * 2.4f)
+                drawLine(Color(0xFFF2C14E).copy(alpha = 0.32f * mineralPulse), Offset(860f, 650f), Offset(960f, 610f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                drawLine(Color(0xFFF2C14E).copy(alpha = 0.32f * mineralPulse), Offset(1460f, 620f), Offset(1555f, 660f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                drawLine(Color(0xFF64E3FF).copy(alpha = 0.42f * mineralPulse), Offset(1040f, 330f), Offset(1150f, 300f), strokeWidth = 3.8f, cap = StrokeCap.Round)
+                drawLine(Color(0xFF64E3FF).copy(alpha = 0.42f * mineralPulse), Offset(1260f, 305f), Offset(1370f, 345f), strokeWidth = 3.8f, cap = StrokeCap.Round)
+                drawLine(Color(0xFFA77BFF).copy(alpha = 0.36f * mineralPulse), Offset(1160f, 430f), Offset(1245f, 410f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+
+                // 4. Dirt Mining Trails & Mine-Cart Wooden Planks radiating from South Entrance
+                val trailOutline = Color(0xFF25201D).copy(alpha = 0.70f)
+                val trailFill = Color(0xFF5A4C40).copy(alpha = 0.85f)
+                val caveTrails = listOf(
+                    Offset(1200f, 1560f) to Offset(1200f, 380f),   // Main Central Shaft
+                    Offset(1200f, 1220f) to Offset(420f, 1020f),   // South-West Gallery
+                    Offset(1200f, 1220f) to Offset(1980f, 1020f),  // South-East Gallery
+                    Offset(1200f, 760f) to Offset(450f, 520f),     // North-West Gold Gallery
+                    Offset(1200f, 760f) to Offset(1950f, 520f)     // North-East Gold Gallery
+                )
+                for ((a, b) in caveTrails) {
+                    drawLine(trailOutline, a, b, strokeWidth = 96f, cap = StrokeCap.Round)
+                    drawLine(trailFill, a, b, strokeWidth = 76f, cap = StrokeCap.Round)
+                }
+                // Wooden mine-cart rail sleepers along main central shaft
+                var railY = 1480f
+                while (railY >= 480f) {
+                    drawLine(Color(0xFF3B281B).copy(alpha = 0.72f), Offset(1168f, railY), Offset(1232f, railY), strokeWidth = 6f, cap = StrokeCap.Round)
+                    railY -= 44f
+                }
+                drawLine(Color(0xFF7D8590).copy(alpha = 0.65f), Offset(1180f, 1490f), Offset(1180f, 470f), strokeWidth = 3.2f)
+                drawLine(Color(0xFF7D8590).copy(alpha = 0.65f), Offset(1220f, 1490f), Offset(1220f, 470f), strokeWidth = 3.2f)
+
+                // Subtle rocky floor pebbles & mineral glints
+                for (i in 0 until 42) {
+                    val px = 210f + ((i * 211) % 1980)
+                    val py = 230f + ((i * 157) % 1260)
+                    val isGlint = i % 5 == 0
+                    drawOval(
+                        color = if (isGlint) Color(0xFF7CE8FF).copy(alpha = 0.25f + 0.15f * sin(t * 2.5f + i)) else Color(0xFF1F1D24).copy(alpha = 0.45f),
+                        topLeft = Offset(px, py),
+                        size = Size(if (isGlint) 10f else 18f, if (isGlint) 6f else 10f)
+                    )
+                }
+
+                // 5. Warm & Crystal Floor Light Pools under Cave Lamps
+                for ((lx, ly) in MiningCaveBounds.stoneLamps) {
+                    val flick = 0.92f + 0.08f * sin(t * 5.2f + lx * 0.03f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFFFC15E).copy(alpha = 0.34f * flick), Color(0xFFFF9800).copy(alpha = 0.10f), Color.Transparent),
+                            center = Offset(lx, ly - 16f),
+                            radius = 190f
+                        ),
+                        radius = 190f,
+                        center = Offset(lx, ly - 16f)
+                    )
+                }
+                for ((lx, ly) in MiningCaveBounds.crystalLamps) {
+                    val pulse = 0.88f + 0.12f * sin(t * 3.6f + lx * 0.02f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFF64E3FF).copy(alpha = 0.36f * pulse), Color(0xFF9B6BFF).copy(alpha = 0.12f), Color.Transparent),
+                            center = Offset(lx, ly - 16f),
+                            radius = 210f
+                        ),
+                        radius = 210f,
+                        center = Offset(lx, ly - 16f)
+                    )
+                }
+
+                // 6. Sunlit South Cave Exit Tunnel + Pulsing "KELUAR GUA" Indicator
+                val exitPulse = 0.55f + 0.30f * sin(t * 3.0f)
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFF0B8).copy(alpha = 0.48f), Color(0xFFF2C14E).copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(MiningCaveBounds.EXIT_X, MiningCaveBounds.EXIT_Y + 25f),
+                        radius = 165f
+                    ),
+                    topLeft = Offset(MiningCaveBounds.EXIT_X - 165f, MiningCaveBounds.EXIT_Y - 120f),
+                    size = Size(330f, 220f)
+                )
+                drawRoundRect(
+                    color = Color(0xFF14181F).copy(alpha = 0.82f),
+                    topLeft = Offset(MiningCaveBounds.EXIT_X - 72f, MiningCaveBounds.EXIT_Y - 10f),
+                    size = Size(144f, 30f),
+                    cornerRadius = CornerRadius(11f, 11f)
+                )
+                drawRoundRect(
+                    color = Color(0xFFF2C14E).copy(alpha = exitPulse),
+                    topLeft = Offset(MiningCaveBounds.EXIT_X - 72f, MiningCaveBounds.EXIT_Y - 10f),
+                    size = Size(144f, 30f),
+                    cornerRadius = CornerRadius(11f, 11f),
+                    style = Stroke(width = 2.2f)
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    "▼ KELUAR GUA ▼",
+                    MiningCaveBounds.EXIT_X,
+                    MiningCaveBounds.EXIT_Y + 11f,
+                    labelPaint
+                )
+
+                // Active Target Ring
+                state.nearbyTarget?.let { drawTargetRing(it, t) }
+
+                // 7. Y-Depth Sorted Entities inside Gua Tambang (Rocks, Lamps, Crates, Online Players & Local Player!)
+                depthQueue.clear()
+                val cullMinX = camX - 240f
+                val cullMaxX = camX + visibleW + 240f
+                val cullMinY = camY - 260f
+                val cullMaxY = camY + visibleH + 260f
+                fun inCaveView(wx: Float, wy: Float): Boolean =
+                    wx in cullMinX..cullMaxX && wy in cullMinY..cullMaxY
+
+                // Rocky border boulders along North, West & East cavern walls (natural carved cave feel using existing spr_rock_stone!)
+                for (bx in 170..2230 step 190) {
+                    val fx = bx.toFloat()
+                    if (inCaveView(fx, 145f)) {
+                        depthQueue.add(145f to {
+                            drawSprite(atlas.rockStone, cx = fx, bottomY = 162f, targetHeight = 104f)
+                        })
+                    }
+                }
+                for (by in 260..1460 step 200) {
+                    val fy = by.toFloat()
+                    if (inCaveView(118f, fy)) {
+                        depthQueue.add(fy to {
+                            drawSprite(atlas.rockStone, cx = 118f, bottomY = fy, targetHeight = 96f)
+                        })
+                    }
+                    if (inCaveView(cW - 118f, fy)) {
+                        depthQueue.add(fy to {
+                            drawSprite(atlas.rockStone, cx = cW - 118f, bottomY = fy, targetHeight = 96f)
+                        })
+                    }
+                }
+                // South Exit Tunnel framing boulders beside the sunlit exit
+                for (bx in listOf(260f, 480f, 700f, 920f, 1480f, 1700f, 1920f, 2140f)) {
+                    if (inCaveView(bx, cH - 72f)) {
+                        depthQueue.add((cH - 60f) to {
+                            drawSprite(atlas.rockStone, cx = bx, bottomY = cH - 58f, targetHeight = 98f)
+                        })
+                    }
+                }
+
+                // 26 Balanced Mining Resource Nodes (Stone, Iron, Gold, Crystal — existing assets!)
+                for (node in state.caveNodes) {
+                    if (node.isDepleted || !inCaveView(node.x, node.y)) continue
+                    depthQueue.add((node.y + 24f) to { drawResourceNode(node, t, atlas) })
+                }
+
+                // Mining Supply Crates (existing spr_mine_crate)
+                for ((cxC, cyC) in MiningCaveBounds.mineCrates) {
+                    if (!inCaveView(cxC, cyC)) continue
+                    depthQueue.add((cyC + 10f) to {
+                        drawGroundedShadow(cxC, cyC, 60f, 18f, alpha = 0.48f)
+                        drawSprite(atlas.mineCrate, cx = cxC, bottomY = cyC, targetHeight = 64f)
+                    })
+                }
+
+                // Stone & Crystal Cave Lamps (existing spr_lamp_stone_on / spr_lamp_crystal_on)
+                for ((lx, ly) in MiningCaveBounds.stoneLamps) {
+                    if (!inCaveView(lx, ly)) continue
+                    depthQueue.add((ly + 8f) to {
+                        drawGroundedShadow(lx, ly, 36f, 12f, alpha = 0.42f)
+                        drawSprite(atlas.lampStoneOn, cx = lx, bottomY = ly, targetHeight = 86f)
+                    })
+                }
+                for ((lx, ly) in MiningCaveBounds.crystalLamps) {
+                    if (!inCaveView(lx, ly)) continue
+                    depthQueue.add((ly + 8f) to {
+                        drawGroundedShadow(lx, ly, 38f, 12f, alpha = 0.42f)
+                        drawSprite(atlas.lampCrystalOn, cx = lx, bottomY = ly, targetHeight = 92f)
+                    })
+                }
+
+                // Shared Multiplayer Online Players inside Gua Tambang!
+                val prevRemoteT = lastRemoteAnimTime[0]
+                val remoteDt = if (prevRemoteT < 0f) 0.016f else (t - prevRemoteT).coerceIn(0.001f, 0.1f)
+                lastRemoteAnimTime[0] = t
+                val activeRemoteUids = partyTeammates.map { it.uid }.toHashSet()
+                remoteVisuals.keys.retainAll(activeRemoteUids)
+                for (mate in partyTeammates) {
+                    val vis = remoteVisuals.getOrPut(mate.uid) {
+                        RemotePlayerVisualState(
+                            renderX = mate.posX,
+                            renderY = mate.posY,
+                            facing = mate.facing.ifBlank { "down" }
+                        )
+                    }
+                    val dx = mate.posX - vis.renderX
+                    val dy = mate.posY - vis.renderY
+                    val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    if (dist > 280f) {
+                        vis.renderX = mate.posX
+                        vis.renderY = mate.posY
+                        vis.isMoving = false
+                    } else {
+                        val blend = (1f - kotlin.math.exp(-11f * remoteDt)).coerceIn(0.08f, 1f)
+                        vis.renderX += dx * blend
+                        vis.renderY += dy * blend
+                        vis.isMoving = dist > 2.2f || mate.action == "walk"
+                        if (vis.isMoving) vis.walkPhase += remoteDt * 7.8f
+                    }
+                    if (mate.facing.isNotBlank()) vis.facing = mate.facing
+                    val isActionLoop = mate.action == "mine" || mate.action == "swing" || mate.action == "sword" || mate.action == "skill"
+                    if (isActionLoop) {
+                        vis.activeAction = mate.action
+                        if (vis.swingTimer <= 0f) vis.swingTimer = 0.44f
+                    }
+                    if (vis.swingTimer > 0f) {
+                        vis.swingTimer = (vis.swingTimer - remoteDt).coerceAtLeast(0f)
+                    } else if (!isActionLoop) {
+                        vis.activeAction = mate.action
+                    }
+                    if (!inCaveView(vis.renderX, vis.renderY)) continue
+                    val mateEmote = state.emoteBubbles[mate.uid]?.text
+                    val isSel = selectedRemotePlayerUid == mate.uid
+                    depthQueue.add((vis.renderY + 24f) to {
+                        drawPartyTeammate(mate, vis, t, labelPaint, subPaint, atlas, mateEmote, isSel)
+                    })
+                }
+
+                // Local Player Character
+                depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
+                depthQueue.sortBy { it.first }
+                for ((_, drawEntity) in depthQueue) {
+                    drawEntity()
+                }
+
+                // Action Particles (ore sparks!)
+                for (pt in state.particles) {
+                    val alpha = (1f - pt.age / pt.lifetime).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = Color(pt.colorHex).copy(alpha = alpha),
+                        radius = pt.size * (0.6f + 0.4f * alpha),
+                        center = Offset(pt.x, pt.y)
+                    )
+                }
+
+                // Ambient subterranean crystal & gold dust motes drifting softly in cave air
+                for (i in 0 until 24) {
+                    val mx = 220f + ((i * 239) % 1960) + sin(t * 0.9f + i * 1.3f) * 28f
+                    val my = 240f + ((i * 181) % 1200) + cos(t * 0.7f + i * 0.9f) * 22f
+                    if (!inCaveView(mx, my)) continue
+                    val isCrystalZone = my < 620f
+                    val moteAlpha = 0.22f + 0.25f * (0.5f + 0.5f * sin(t * 2.8f + i * 1.7f))
+                    drawCircle(
+                        color = (if (isCrystalZone) Color(0xFF7BE8FF) else Color(0xFFFFD97D)).copy(alpha = moteAlpha),
+                        radius = if (i % 3 == 0) 3.2f else 2.2f,
+                        center = Offset(mx, my)
+                    )
+                }
+
+                // Floating Popups inside Cave
                 for (pop in state.popups) {
                     val progress = (pop.ageSeconds / 1.45f).coerceIn(0f, 1f)
                     val alpha = ((1f - progress) * 255).toInt().coerceIn(0, 255)
@@ -1691,6 +2008,18 @@ private fun addWorldDecorProps(
         depthQueue.add((185f + oy) to {
             drawBuildingFoundation(1760f + ox, 170f + oy, width = 148f, height = 48f)
             drawSprite(atlas.mineEntrance, cx = 1760f + ox, bottomY = 185f + oy, targetHeight = 148f)
+            val caveGlow = 0.45f + 0.30f * sin(t * 3.0f)
+            drawOval(
+                color = Color(0xFF64E3FF).copy(alpha = 0.24f * caveGlow),
+                topLeft = Offset(1760f + ox - 36f, 185f + oy - 14f),
+                size = Size(72f, 24f)
+            )
+            drawContext.canvas.nativeCanvas.drawText(
+                "Gua Tambang",
+                1760f + ox,
+                185f + oy - 154f,
+                labelPaint
+            )
         })
     }
     if (vis(1655f + ox, 228f + oy)) {
