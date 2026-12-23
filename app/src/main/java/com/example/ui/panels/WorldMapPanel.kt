@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -80,8 +81,11 @@ import com.example.ui.theme.MeadowEmerald
 import com.example.ui.theme.MutedSageText
 import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.SovereignGold
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun WorldMapPanel(
@@ -386,11 +390,45 @@ fun WorldMapPanel(
                                     )
                                 }
 
-                                // Player Position Marker
+                                // Player Position Marker (Ultra-Clear Pulsing Beacon + Directional Arrow + "KAMU" Label)
                                 val pPt = Offset(state.playerX * sx, state.playerY * sy)
-                                drawCircle(color = Color.White.copy(alpha = 0.35f), radius = 12.5f / mapZoom, center = pPt)
-                                drawCircle(color = Color.White, radius = 6.8f / mapZoom, center = pPt)
-                                drawCircle(color = SovereignGold, radius = 4.6f / mapZoom, center = pPt)
+                                val pPulse = 0.5f + 0.5f * sin(state.worldTime * 4.5f)
+                                val pAngle = atan2(state.facingY, state.facingX)
+                                val pScale = 1f / mapZoom
+                                drawCircle(
+                                    color = SovereignGold.copy(alpha = 0.25f + pPulse * 0.25f),
+                                    radius = (15f + pPulse * 6f) * pScale,
+                                    center = pPt
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.68f - pPulse * 0.30f),
+                                    radius = (15f + pPulse * 6.5f) * pScale,
+                                    center = pPt,
+                                    style = Stroke(width = 2.0f * pScale)
+                                )
+                                val pTip = Offset(pPt.x + cos(pAngle) * 12.5f * pScale, pPt.y + sin(pAngle) * 12.5f * pScale)
+                                val pLeft = Offset(pPt.x + cos(pAngle + 2.38f) * 9.5f * pScale, pPt.y + sin(pAngle + 2.38f) * 9.5f * pScale)
+                                val pNotch = Offset(pPt.x - cos(pAngle) * 3.5f * pScale, pPt.y - sin(pAngle) * 3.5f * pScale)
+                                val pRight = Offset(pPt.x + cos(pAngle - 2.38f) * 9.5f * pScale, pPt.y + sin(pAngle - 2.38f) * 9.5f * pScale)
+                                val pArrow = Path().apply {
+                                    moveTo(pTip.x, pTip.y)
+                                    lineTo(pLeft.x, pLeft.y)
+                                    lineTo(pNotch.x, pNotch.y)
+                                    lineTo(pRight.x, pRight.y)
+                                    close()
+                                }
+                                drawPath(pArrow, Color(0xFF09120D), style = Stroke(width = 4.2f * pScale, join = StrokeJoin.Round))
+                                drawPath(pArrow, Color.White)
+                                drawCircle(color = SovereignGold, radius = 3.6f * pScale, center = pPt)
+                                mapLabelPaint.textSize = (15f / mapZoom).coerceIn(9f, 16f)
+                                mapLabelPaint.color = android.graphics.Color.parseColor("#FFFFE082")
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    "KAMU",
+                                    pPt.x,
+                                    pPt.y + 22f * pScale,
+                                    mapLabelPaint
+                                )
+                                mapLabelPaint.color = android.graphics.Color.parseColor("#FFF7F2E4")
                             }
                         }
 

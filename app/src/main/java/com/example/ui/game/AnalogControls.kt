@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -182,6 +183,7 @@ fun ActionButtonsCluster(
     skillCooldown: Float,
     skill2Cooldown: Float = 0f,
     onPrimaryAction: () -> Unit,
+    onFishingReelChanged: (Boolean) -> Unit = {},
     onSpecialSkill: () -> Unit,
     onSkill2: () -> Unit = {},
     onSprintChanged: (Boolean) -> Unit,
@@ -227,7 +229,7 @@ fun ActionButtonsCluster(
 
     val actionLabel = when {
         fishing.isWaitingForBite -> "Pancing"
-        fishing.active -> "TARIK!"
+        fishing.active -> if (fishing.isReeling) "TARIK!" else "TAHAN!"
         nearbyTarget != null -> nearbyTarget.actionVerb
         else -> "Aksi"
     }
@@ -636,11 +638,29 @@ fun ActionButtonsCluster(
 
                 // A: Primary Tactile Action Button (Ornate Gold Gauntlet Button)
                 val highlighted = nearbyTarget != null || fishing.active
+                val isBitingFish = fishing.active && !fishing.isWaitingForBite
                 Box(
                     modifier = Modifier
                         .size(88.dp)
-                        .alpha(if (highlighted) 0.88f else 0.76f)
-                        .clickable(onClick = onPrimaryAction)
+                        .alpha(if (highlighted) 0.90f else 0.76f)
+                        .then(
+                            if (isBitingFish) {
+                                Modifier.pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            onFishingReelChanged(true)
+                                            try {
+                                                tryAwaitRelease()
+                                            } finally {
+                                                onFishingReelChanged(false)
+                                            }
+                                        }
+                                    )
+                                }
+                            } else {
+                                Modifier.clickable(onClick = onPrimaryAction)
+                            }
+                        )
                         .testTag("action_primary_button"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -673,17 +693,50 @@ fun ActionButtonsCluster(
 @Composable
 fun FishingMinigameOverlay(
     fishing: FishingMinigameState,
+    onReelChanged: (Boolean) -> Unit = {},
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val fishName = GameCatalog.itemById[fishing.targetFishId]?.name ?: "Ikan"
+    val fishDef = GameCatalog.itemById[fishing.targetFishId]
+    val fishName = fishDef?.name ?: "Ikan"
+    val (rarityLabel, rarityColor) = when (fishing.targetFishId) {
+        "aether_carp" -> "Legendaris" to Color(0xFFD0A8FF)
+        "spark_eel" -> "Epik" to Color(0xFF69D4F5)
+        "golden_koi" -> "Langka" to SovereignGold
+        else -> "Biasa" to Color(0xFF81E6B5)
+    }
+    val inGreen = fishing.isInGreenZone
+    val progressPct = (fishing.catchProgressFraction * 100f).toInt().coerceIn(0, 100)
+    val holdSecText = String.format(java.util.Locale.US, "%.1f", fishing.holdProgressSec)
+    val reqSecText = String.format(java.util.Locale.US, "%.1f", fishing.requiredHoldSec)
+
     Surface(
-        modifier = modifier.width(310.dp),
+        modifier = modifier
+            .width(332.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        onReelChanged(true)
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            onReelChanged(false)
+                        }
+                    }
+                )
+            },
         shape = RoundedCornerShape(18.dp),
-        color = DeepForestBg.copy(alpha = 0.92f),
-        border = BorderStroke(1.5.dp, LakeTurquoise)
+        color = DeepForestBg.copy(alpha = 0.94f),
+        border = BorderStroke(
+            width = 1.8.dp,
+            color = when {
+                inGreen -> MeadowEmerald
+                fishing.escapeFraction > 0.55f -> CrimsonAlert
+                else -> LakeTurquoise
+            }
+        )
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -692,54 +745,135 @@ fun FishingMinigameOverlay(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Filled.Phishing, contentDescription = null, tint = LakeTurquoise, modifier = Modifier.size(18.dp))
                     Text(
-                        text = "Memancing: $fishName?",
+                        text = "$fishName",
                         style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
                         color = ParchmentText
                     )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = rarityColor.copy(alpha = 0.18f),
+                        border = BorderStroke(0.8.dp, rarityColor.copy(alpha = 0.65f))
+                    ) {
+                        Text(
+                            text = "$rarityLabel • ${reqSecText}d",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = rarityColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
                 }
-                IconButton(onClick = onCancel) {
-                    Icon(Icons.Filled.Close, contentDescription = "Batal Memancing", tint = CrimsonAlert, modifier = Modifier.size(18.dp))
+                IconButton(onClick = onCancel, modifier = Modifier.size(26.dp)) {
+                    Icon(Icons.Filled.Close, contentDescription = "Batal Memancing", tint = CrimsonAlert, modifier = Modifier.size(17.dp))
                 }
             }
 
             Text(
-                text = "IKAN MENYAMBAR! Tekan TARIK saat garis di zona hijau!",
-                style = MaterialTheme.typography.bodySmall,
-                color = MeadowEmerald,
+                text = when {
+                    fishing.escapeFraction > 0.60f && !inGreen -> "AWAS IKAN LEPAS! Segera jaga garis di zona HIJAU!"
+                    inGreen -> "BAGUS! Pertahankan garis tetap di dalam zona HIJAU!"
+                    else -> "TAHAN tombol TARIK (atau tahan bar ini) agar garis masuk HIJAU!"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    fishing.escapeFraction > 0.60f && !inGreen -> CrimsonAlert
+                    inGreen -> MeadowEmerald
+                    else -> SovereignGold
+                },
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(7.dp))
 
+            // Main Tension Bar (Green Safe Zone + Player Line)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(26.dp)
+                    .height(28.dp)
             ) {
                 // Track
                 drawRoundRect(
                     color = ForestPanelSurface,
                     topLeft = Offset.Zero,
                     size = size,
-                    cornerRadius = CornerRadius(12f, 12f)
+                    cornerRadius = CornerRadius(14f, 14f)
                 )
-                // Catch Zone (Green)
+                // Green Safe Zone
                 val zStart = size.width * fishing.zoneStart
                 val zWidth = size.width * fishing.zoneWidth
                 drawRoundRect(
-                    color = MeadowEmerald,
+                    color = if (inGreen) Color(0xFF2FE088) else MeadowEmerald.copy(alpha = 0.72f),
                     topLeft = Offset(zStart, 3f),
                     size = Size(zWidth, size.height - 6f),
                     cornerRadius = CornerRadius(10f, 10f)
                 )
-                // Moving Cursor (Gold)
-                val cx = (size.width * fishing.cursorPos).coerceIn(6f, size.width - 6f)
                 drawRoundRect(
-                    color = SovereignGold,
-                    topLeft = Offset(cx - 5f, 0f),
-                    size = Size(10f, size.height),
-                    cornerRadius = CornerRadius(5f, 5f)
+                    color = Color.White.copy(alpha = if (inGreen) 0.65f else 0.28f),
+                    topLeft = Offset(zStart, 3f),
+                    size = Size(zWidth, size.height - 6f),
+                    cornerRadius = CornerRadius(10f, 10f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f)
                 )
+
+                // Player Tension Line (High-contrast vertical bar)
+                val cx = (size.width * fishing.cursorPos).coerceIn(7f, size.width - 7f)
+                drawRoundRect(
+                    color = Color(0xFF0A1410),
+                    topLeft = Offset(cx - 5.5f, 0f),
+                    size = Size(11f, size.height),
+                    cornerRadius = CornerRadius(5.5f, 5.5f)
+                )
+                drawRoundRect(
+                    color = if (inGreen) SovereignGold else Color.White,
+                    topLeft = Offset(cx - 3.6f, 2f),
+                    size = Size(7.2f, size.height - 4f),
+                    cornerRadius = CornerRadius(3.6f, 3.6f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Catch Hold Progress Bar (fills while line stays inside green zone!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Progres Tarik: $holdSecText / $reqSecText dtk",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ParchmentText
+                )
+                Text(
+                    text = "$progressPct%",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (inGreen) MeadowEmerald else SovereignGold
+                )
+            }
+            Spacer(modifier = Modifier.height(3.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+            ) {
+                drawRoundRect(
+                    color = ForestPanelSurface,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = CornerRadius(4f, 4f)
+                )
+                val fillW = (size.width * fishing.catchProgressFraction).coerceIn(0f, size.width)
+                if (fillW > 0f) {
+                    drawRoundRect(
+                        color = if (inGreen) Color(0xFF39E68C) else SovereignGold,
+                        topLeft = Offset.Zero,
+                        size = Size(fillW, size.height),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                }
             }
         }
     }

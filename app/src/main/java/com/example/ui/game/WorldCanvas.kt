@@ -47,6 +47,7 @@ import com.example.game.ResourceNodeKind
 import com.example.game.WorldBounds
 import com.example.game.WorldLayout
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -2379,12 +2380,8 @@ private fun DrawScope.drawPlayerCharacter(
                 sixFrames.skill.forFacing()[castIdx]
             }
             state.fishing.active -> {
-                val fishFrames = sixFrames.fish.forFacing()
-                val fishIdx = when {
-                    state.fishing.isWaitingForBite -> ((state.worldTime * 2.2f).toInt() % 3).coerceIn(0, 2)
-                    else -> 4 + ((state.worldTime * 6.5f).toInt() % 3).coerceIn(0, 2)
-                }
-                fishFrames[fishIdx]
+                // Clean standing pose for ALL characters (no baked-in sprite fishing line or fish!)
+                sixFrames.run.forFacing()[0]
             }
             swingActive -> {
                 val actionIdx6 = (swingProgress * 6f).toInt().coerceIn(0, 5)
@@ -2394,7 +2391,7 @@ private fun DrawScope.drawPlayerCharacter(
                     HeroActionKind.CHOP -> sixFrames.chop.forFacing()[actionIdx6]
                     HeroActionKind.FARM_HOE -> sixFrames.hoe.forFacing()[actionIdx6]
                     HeroActionKind.FARM_WATER, HeroActionKind.FARM_HARVEST -> sixFrames.harvest.forFacing()[actionIdx6]
-                    HeroActionKind.FISH_CATCH -> sixFrames.fish.forFacing()[7]
+                    HeroActionKind.FISH_CATCH -> sixFrames.run.forFacing()[0]
                     else -> sixFrames.fight.forFacing()[actionIdx6]
                 }
             }
@@ -2435,7 +2432,12 @@ private fun DrawScope.drawPlayerCharacter(
                     HeroActionKind.CHOP -> atlas.getTierActionSheet(equippedTier, TierActionKind.CHOP).forFacing()[actionIdx]
                     HeroActionKind.FARM_HOE, HeroActionKind.FARM_HARVEST -> atlas.getTierActionSheet(equippedTier, TierActionKind.HOE).forFacing()[actionIdx]
                     HeroActionKind.FARM_WATER -> atlas.getTierActionSheet(equippedTier, TierActionKind.WATER).forFacing()[actionIdx]
-                    HeroActionKind.FISH_CATCH -> atlas.getTierActionSheet(equippedTier, TierActionKind.FISH).forFacing()[3]
+                    HeroActionKind.FISH_CATCH -> when {
+                        facingUp -> tf.up[0]
+                        facingDown -> tf.down[0]
+                        facingLeft -> tf.left[1]
+                        else -> tf.right[1]
+                    }
                     else -> {
                         when {
                             facingDown -> tf.attackDown[actionIdx]
@@ -2485,34 +2487,165 @@ private fun DrawScope.drawPlayerCharacter(
     // Grounded contact shadow right under feet
     drawGroundedShadow(cx, cy + 20f, 52f, 16f, alpha = 0.46f)
 
-    // Single fishing rod, single fishing line & bobber cast directly into the water
+    // Unified custom Fishing Rod, Curved Line (Tali), Detailed Bobber (Kumbul) & Animated Fish (Ikan) for ALL characters!
+    val isFishCatchLeap = swingActive && state.heroAction == HeroActionKind.FISH_CATCH && state.fishing.lastCaughtFishId != null
     if (state.fishing.active) {
+        val f = state.fishing
+        val t = state.worldTime
+        val isBiting = !f.isWaitingForBite
+        val bobDx = f.castX - cx
+        val bobDy = f.castY - cy
+        val castDist = kotlin.math.hypot(bobDx, bobDy).coerceAtLeast(1f)
+        val castUx = bobDx / castDist
+        val castUy = bobDy / castDist
+
         val (handX, handY) = when {
             facingUp -> (cx + 10f) to (cy - 22f)
             facingDown -> (cx - 10f) to (cy - 14f)
             facingLeft -> (cx - 14f) to (cy - 18f)
             else -> (cx + 14f) to (cy - 18f)
         }
-        val (rodTipX, rodTipY) = when {
-            facingUp -> (cx + 22f) to (cy - 60f)
-            facingDown -> (cx - 22f) to (cy - 44f)
-            facingLeft -> (cx - 46f) to (cy - 50f)
-            else -> (cx + 46f) to (cy - 50f)
+        // Rod bends dynamically toward the water when fish strikes or player reels!
+        val bendFlex = if (isBiting) (if (f.isReeling) 14f else 8f) + sin(t * 16f) * 3.5f else sin(t * 2.2f) * 1.4f
+        val rodTipX = handX + castUx * 50f
+        val rodTipY = handY + castUy * 16f - 44f + bendFlex
+
+        // Bobber motion: calm bob while waiting, lively dance + splashes during strike!
+        val strikeShakeX = if (isBiting) sin(t * 15f) * 7.5f + cos(t * 9.5f) * 4.5f else sin(t * 1.8f) * 1.5f
+        val strikeShakeY = if (isBiting) cos(t * 13f) * 4.5f + (if (f.isReeling) -2.5f else 3.5f) else sin(t * 3.2f) * 2.6f
+        val bobX = f.castX + strikeShakeX
+        val bobY = f.castY + strikeShakeY
+
+        // 1. Expanding Water Ripples around Bobber
+        val ripSpeed = if (isBiting) 32f else 15f
+        for (ring in 0..1) {
+            val phase = ((t * ripSpeed + ring * 11f) % 22f)
+            val ripR = 8f + phase
+            val ripA = (1f - phase / 22f).coerceIn(0f, 1f) * (if (isBiting) 0.72f else 0.48f)
+            drawOval(
+                color = Color.White.copy(alpha = ripA),
+                topLeft = Offset(bobX - ripR, bobY - ripR * 0.42f),
+                size = Size(ripR * 2f, ripR * 0.84f),
+                style = Stroke(width = if (isBiting) 2.2f else 1.6f)
+            )
         }
-        val bobY = state.fishing.castY + sin(state.worldTime * (if (state.fishing.isWaitingForBite) 3.2f else 14f)) * (if (state.fishing.isWaitingForBite) 3f else 6f)
-        val bobX = state.fishing.castX
-        // Water ripple around bobber
-        val ripR = 10f + ((state.worldTime * 16f) % 18f)
-        val ripA = (1f - (ripR - 10f) / 18f).coerceIn(0f, 1f) * 0.55f
-        drawOval(Color.White.copy(alpha = ripA), Offset(bobX - ripR, bobY - ripR * 0.42f), Size(ripR * 2f, ripR * 0.84f), style = Stroke(2f))
-        // Wooden fishing rod & line (skip for female sword & mage sprites which already have drawn rod)
-        if (!isSixFrameHero) {
-            drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4.2f)
-            drawLine(Color(0xFFEAF7FF).copy(alpha = 0.90f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
+
+        // 2. Underwater Fish (Circling shadow while waiting -> Thrashing colored fish during strike!)
+        val fishAccent = when (f.targetFishId) {
+            "aether_carp" -> Color(0xFFB888FF)
+            "spark_eel" -> Color(0xFF69D4F5)
+            "golden_koi" -> Color(0xFFF49C36)
+            else -> Color(0xFF4FB3D9)
         }
-        // Red & white bobber
-        drawCircle(Color(0xFFE84848), 5.5f, Offset(bobX, bobY - 2f))
-        drawCircle(Color.White, 3f, Offset(bobX, bobY + 2f))
+        if (!isBiting) {
+            val waitFrac = (1f - (f.waitRemainingSec / f.totalWaitSec.coerceAtLeast(1f))).coerceIn(0f, 1f)
+            val orbitR = 32f - waitFrac * 18f
+            val orbitA = t * (1.4f + waitFrac * 1.2f)
+            val fx = f.castX + cos(orbitA) * orbitR
+            val fy = f.castY + sin(orbitA) * orbitR * 0.55f
+            val swimAngle = orbitA + 1.57f
+            drawProceduralFish(
+                center = Offset(fx, fy),
+                angleRad = swimAngle,
+                bodyColor = Color(0xFF0A3342).copy(alpha = 0.42f + waitFrac * 0.22f),
+                finColor = Color(0xFF06202B).copy(alpha = 0.35f),
+                sizeScale = 0.85f,
+                tailWag = sin(t * 7f) * 0.35f
+            )
+        } else {
+            val dartAngle = t * 5.8f
+            val fx = bobX + cos(dartAngle) * 14f
+            val fy = bobY + sin(dartAngle * 1.3f) * 7f + 4f
+            val heading = atan2(cos(dartAngle * 1.3f) * 9f, -sin(dartAngle) * 14f)
+            drawProceduralFish(
+                center = Offset(fx, fy),
+                angleRad = heading,
+                bodyColor = fishAccent.copy(alpha = 0.92f),
+                finColor = Color.White.copy(alpha = 0.85f),
+                sizeScale = 1.05f,
+                tailWag = sin(t * 22f) * 0.55f
+            )
+            // White splash droplets around thrashing fish
+            for (s in 0..3) {
+                val sa = t * 9f + s * 1.57f
+                val sr = 10f + ((t * 24f + s * 5f) % 14f)
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.72f),
+                    radius = 2.4f,
+                    center = Offset(bobX + cos(sa) * sr, bobY - kotlin.math.abs(sin(sa)) * sr * 0.7f)
+                )
+            }
+        }
+
+        // 3. Crafted Wooden Fishing Rod (curved bamboo rod + reel spool)
+        val rodCtrlX = (handX + rodTipX) * 0.5f - castUy * (if (isBiting) 6f else 2f)
+        val rodCtrlY = (handY + rodTipY) * 0.5f - (if (isBiting) 14f else 6f)
+        val rodPath = Path().apply {
+            moveTo(handX, handY)
+            quadraticTo(rodCtrlX, rodCtrlY, rodTipX, rodTipY)
+        }
+        drawPath(rodPath, Color(0xFF3E2312), style = Stroke(width = 6.0f, cap = StrokeCap.Round))
+        drawPath(rodPath, Color(0xFF9E6B3B), style = Stroke(width = 3.6f, cap = StrokeCap.Round))
+        // Small metallic fishing reel near handle
+        val reelX = handX + (rodTipX - handX) * 0.22f
+        val reelY = handY + (rodTipY - handY) * 0.22f + 3f
+        drawCircle(Color(0xFF2B2D30), 4.2f, Offset(reelX, reelY))
+        drawCircle(Color(0xFFD9C382), 2.4f, Offset(reelX, reelY))
+
+        // 4. Curved Fishing Line (Tali Pancing) from Rod Tip to Bobber
+        val lineSag = if (isBiting) (if (f.isReeling) 4f else 12f) else 22f
+        val lineMidX = (rodTipX + bobX) * 0.5f
+        val lineMidY = (rodTipY + bobY) * 0.5f + lineSag
+        val linePath = Path().apply {
+            moveTo(rodTipX, rodTipY)
+            quadraticTo(lineMidX, lineMidY, bobX, bobY - 5f)
+        }
+        val lineColor = when {
+            isBiting && f.isInGreenZone -> Color(0xFFFFF5B8)
+            isBiting -> Color(0xFFFFD0CC)
+            else -> Color(0xFFEAF7FF).copy(alpha = 0.88f)
+        }
+        drawPath(linePath, Color(0xFF0A1E28).copy(alpha = 0.45f), style = Stroke(width = 3.2f))
+        drawPath(linePath, lineColor, style = Stroke(width = 1.9f))
+
+        // 5. Detailed Classic Red-and-White Bobber (Kumbul) with antenna tip
+        drawOval(
+            color = Color(0xFF082430).copy(alpha = 0.42f),
+            topLeft = Offset(bobX - 7f, bobY + 1f),
+            size = Size(14f, 6f)
+        )
+        // Thin antenna stem on top of bobber
+        drawLine(Color(0xFF2B1810), Offset(bobX, bobY - 12f), Offset(bobX, bobY - 4f), strokeWidth = 2.0f, cap = StrokeCap.Round)
+        drawCircle(Color(0xFFFFEB3B), 2.2f, Offset(bobX, bobY - 12f))
+        // Bobber dark outline + red upper dome + white lower belly
+        drawCircle(Color(0xFF241111), 6.6f, Offset(bobX, bobY - 1.5f))
+        drawCircle(Color(0xFFE63946), 5.3f, Offset(bobX, bobY - 2.6f))
+        drawCircle(Color.White, 4.2f, Offset(bobX, bobY + 0.8f))
+        drawCircle(Color.White.copy(alpha = 0.75f), 1.6f, Offset(bobX - 1.8f, bobY - 3.6f))
+    } else if (isFishCatchLeap) {
+        // Leaping caught fish arcing out of the water toward the hero!
+        val p = swingProgress.coerceIn(0f, 1f)
+        val startX = state.fishing.lastCastX
+        val startY = state.fishing.lastCastY
+        val endX = cx + state.facingX * 26f
+        val endY = cy - 26f
+        val fx = startX + (endX - startX) * p
+        val fy = startY + (endY - startY) * p - sin(p * Math.PI.toFloat()) * 78f
+        val fishColor = when (state.fishing.lastCaughtFishId) {
+            "aether_carp" -> Color(0xFFB888FF)
+            "spark_eel" -> Color(0xFF69D4F5)
+            "golden_koi" -> Color(0xFFF49C36)
+            else -> Color(0xFF4FB3D9)
+        }
+        val leapAngle = atan2(endY - startY - cos(p * Math.PI.toFloat()) * 110f, endX - startX)
+        drawProceduralFish(
+            center = Offset(fx, fy),
+            angleRad = leapAngle,
+            bodyColor = fishColor,
+            finColor = Color.White,
+            sizeScale = 1.25f,
+            tailWag = sin(state.worldTime * 28f) * 0.5f
+        )
     }
 
     // Cosmetic Aura Ring underneath hero
@@ -3268,4 +3401,64 @@ private fun DrawScope.drawAmbientBird(
         targetHeight = 36f,
         flipX = !b.facingRight
     )
+}
+
+private fun DrawScope.drawProceduralFish(
+    center: Offset,
+    angleRad: Float,
+    bodyColor: Color,
+    finColor: Color,
+    sizeScale: Float = 1f,
+    tailWag: Float = 0f
+) {
+    val c = cos(angleRad)
+    val s = sin(angleRad)
+    fun pt(lx: Float, ly: Float): Offset =
+        Offset(center.x + (lx * c - ly * s) * sizeScale, center.y + (lx * s + ly * c) * sizeScale)
+
+    // Wagging forked tail fin
+    val wagY = tailWag * 5.5f
+    val tail = Path().apply {
+        val base = pt(-9f, 0f)
+        val topTip = pt(-18f, -6.5f + wagY)
+        val midNotch = pt(-14.5f, wagY * 0.5f)
+        val botTip = pt(-18f, 6.5f + wagY)
+        moveTo(base.x, base.y)
+        lineTo(topTip.x, topTip.y)
+        lineTo(midNotch.x, midNotch.y)
+        lineTo(botTip.x, botTip.y)
+        close()
+    }
+    drawPath(tail, finColor)
+
+    // Dorsal & pectoral fins
+    val dorsal = Path().apply {
+        val a = pt(-4f, -4.5f)
+        val b = pt(2f, -9.5f)
+        val d = pt(5f, -4f)
+        moveTo(a.x, a.y)
+        lineTo(b.x, b.y)
+        lineTo(d.x, d.y)
+        close()
+    }
+    drawPath(dorsal, finColor)
+
+    // Streamlined fish body
+    val body = Path().apply {
+        val nose = pt(12f, 0f)
+        val topMid = pt(2f, -6.2f)
+        val tailRoot = pt(-10f, 0f)
+        val botMid = pt(2f, 6.2f)
+        moveTo(nose.x, nose.y)
+        quadraticTo(topMid.x, topMid.y, tailRoot.x, tailRoot.y)
+        quadraticTo(botMid.x, botMid.y, nose.x, nose.y)
+        close()
+    }
+    drawPath(body, Color(0xFF0A1D26).copy(alpha = 0.65f), style = Stroke(width = 2.4f * sizeScale))
+    drawPath(body, bodyColor)
+
+    // Bright eye near nose
+    val eye = pt(6.5f, -1.6f)
+    drawCircle(Color.White.copy(alpha = 0.92f), 2.1f * sizeScale, eye)
+    drawCircle(Color(0xFF0A1418), 1.1f * sizeScale, eye)
 }

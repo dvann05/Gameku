@@ -501,16 +501,32 @@ data class FishingMinigameState(
     val active: Boolean = false,
     val waitRemainingSec: Float = 0f,
     val totalWaitSec: Float = 5f,
-    val cursorPos: Float = 0.1f,
+    val cursorPos: Float = 0.5f,
     val cursorDir: Float = 1f,
+    val cursorVel: Float = 0f,
     val zoneStart: Float = 0.36f,
     val zoneWidth: Float = 0.28f,
+    val zoneDir: Float = 1f,
+    val zoneSpeed: Float = 0.14f,
+    val zoneChangeTimer: Float = 1.4f,
     val speed: Float = 1.05f,
+    val holdProgressSec: Float = 0f,
+    val requiredHoldSec: Float = 4.0f,
+    val escapeSec: Float = 0f,
+    val maxEscapeSec: Float = 7.0f,
+    val graceSec: Float = 0.55f,
+    val isReeling: Boolean = false,
     val targetFishId: String = "tilapia",
     val castX: Float = WorldBounds.PIER_X,
-    val castY: Float = WorldBounds.PIER_Y
+    val castY: Float = WorldBounds.PIER_Y,
+    val lastCaughtFishId: String? = null,
+    val lastCastX: Float = WorldBounds.PIER_X,
+    val lastCastY: Float = WorldBounds.PIER_Y
 ) {
     val isWaitingForBite: Boolean get() = active && waitRemainingSec > 0f
+    val isInGreenZone: Boolean get() = cursorPos in zoneStart..(zoneStart + zoneWidth)
+    val catchProgressFraction: Float get() = (holdProgressSec / requiredHoldSec.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+    val escapeFraction: Float get() = (escapeSec / maxEscapeSec.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
 }
 
 sealed interface NearbyTarget {
@@ -1562,6 +1578,62 @@ object WorldLayout {
             }
         }
         return null
+    }
+
+    /**
+     * Finds a deep cast point comfortably toward the middle of the water body (not hugging the shore edge!).
+     * Works for lakes, ponds, oases, ocean, fishing pier, and narrower rivers (lands near river center).
+     */
+    fun findDeepCastPoint(px: Float, py: Float, hintX: Float, hintY: Float): Pair<Float, Float> {
+        var dirX = hintX - px
+        var dirY = hintY - py
+        // If casting from the wooden fishing pier, aim cleanly out toward the center of the starter lake
+        val distToPier = hypot(hintX - WorldBounds.PIER_X, hintY - WorldBounds.PIER_Y)
+        if (distToPier < 45f) {
+            dirX = WorldBounds.LAKE_CENTER_X - px
+            dirY = WorldBounds.LAKE_CENTER_Y - py
+        }
+        val len = hypot(dirX, dirY).coerceAtLeast(1f)
+        val ux = dirX / len
+        val uy = dirY / len
+
+        var dEnter = -1f
+        var dExit = -1f
+        var r = 36f
+        while (r <= 252f) {
+            val wx = px + ux * r
+            val wy = py + uy * r
+            val inWater = isBlockedByLake(wx, wy)
+            if (inWater && dEnter < 0f) {
+                dEnter = r
+            } else if (!inWater && dEnter >= 0f) {
+                dExit = r - 12f
+                break
+            }
+            r += 12f
+        }
+
+        val targetDist = when {
+            dEnter < 0f -> 150f
+            dExit > 0f && dExit < 225f -> {
+                // Narrower water body (e.g. river): aim right for the center of the channel
+                ((dEnter + dExit) * 0.5f).coerceIn(dEnter + 20f, 195f)
+            }
+            else -> {
+                // Wide lake, pond, oasis, or ocean: cast well into the middle of the water!
+                (dEnter + 110f).coerceIn(140f, 205f)
+            }
+        }
+
+        // Verify final point is guaranteed in water; step back slightly if needed
+        var checkDist = targetDist
+        while (checkDist >= 48f) {
+            val cx = px + ux * checkDist
+            val cy = py + uy * checkDist
+            if (isBlockedByLake(cx, cy)) return cx to cy
+            checkDist -= 12f
+        }
+        return hintX to hintY
     }
 
     private fun hitBox(x: Float, y: Float, cx: Float, minY: Float, halfW: Float, maxY: Float): Boolean =

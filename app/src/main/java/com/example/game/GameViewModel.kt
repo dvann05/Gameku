@@ -435,6 +435,9 @@ class GameViewModel(
     @Volatile
     private var analogY: Float = 0f
 
+    @Volatile
+    private var fishingReelHeld: Boolean = false
+
     private var popupIdCounter = 1L
     private var cookJobIdCounter = 1L
     private var saveJob: Job? = null
@@ -854,6 +857,10 @@ class GameViewModel(
 
     fun setSprinting(active: Boolean) {
         _uiState.update { it.copy(sprinting = active) }
+    }
+
+    fun setFishingReeling(reeling: Boolean) {
+        fishingReelHeld = reeling
     }
 
     fun openPanel(panel: ActivePanel) {
@@ -1859,6 +1866,7 @@ class GameViewModel(
                 var wasDefeatedThisTick = false
                 var rainWateredBanner = false
                 var triggerAutoGatherId: String? = null
+                var fishingAutoResolve: Boolean? = null
                 var finishedCookingBanner: String? = null
                 _uiState.update { state ->
                     if (state.loading) return@update state
@@ -2749,28 +2757,89 @@ class GameViewModel(
                         }
                     }
 
-                    // Fishing minigame: 5s-14s wait phase based on fish tier/price, then active catch bar!
+                    // Fishing minigame: 5s-14s wait phase based on fish tier/price, then hold-in-green-zone reel phase!
                     val nextFishing = if (workingFishing.active && !tookDamageThisTick) {
                         if (workingFishing.waitRemainingSec > 0f) {
                             val nextWait = max(0f, workingFishing.waitRemainingSec - dt)
                             if (nextWait <= 0f) {
                                 emitSfx(SfxType.WATER, volume = 0.85f)
-                                newPopups += createPopup("IKAN MENYAMBAR!", workingFishing.castX, workingFishing.castY - 40f, 0xFF3BB8D8)
+                                newPopups += createPopup("IKAN MENYAMBAR! TAHAN!", workingFishing.castX, workingFishing.castY - 40f, 0xFF3BB8D8)
                             }
-                            workingFishing.copy(waitRemainingSec = nextWait)
+                            workingFishing.copy(waitRemainingSec = nextWait, isReeling = false)
                         } else {
-                            var c = workingFishing.cursorPos + workingFishing.cursorDir * workingFishing.speed * dt
-                            var dir = workingFishing.cursorDir
-                            if (c >= 1f) {
-                                c = 1f
-                                dir = -1f
-                            } else if (c <= 0f) {
-                                c = 0f
-                                dir = 1f
+                            val reeling = fishingReelHeld
+                            // Smooth tension physics: holding TARIK pulls cursor right, releasing lets it drift left
+                            var vel = workingFishing.cursorVel + (if (reeling) 1.68f else -1.32f) * dt
+                            vel *= (1f - 2.65f * dt).coerceIn(0.65f, 1f)
+                            vel = vel.coerceIn(-0.92f, 0.92f)
+                            var c = workingFishing.cursorPos + vel * dt
+                            if (c <= 0.02f) {
+                                c = 0.02f
+                                if (vel < 0f) vel = -vel * 0.22f
+                            } else if (c >= 0.98f) {
+                                c = 0.98f
+                                if (vel > 0f) vel = -vel * 0.22f
                             }
-                            workingFishing.copy(cursorPos = c, cursorDir = dir)
+
+                            // Green safe zone glides smoothly like a struggling fish (rarer fish = livelier!)
+                            var zTimer = workingFishing.zoneChangeTimer - dt
+                            var zDir = workingFishing.zoneDir
+                            if (zTimer <= 0f) {
+                                zDir = if (Random.nextFloat() < 0.62f) -zDir else zDir
+                                zTimer = when (workingFishing.targetFishId) {
+                                    "aether_carp" -> 0.75f + Random.nextFloat() * 0.75f
+                                    "spark_eel" -> 0.95f + Random.nextFloat() * 0.85f
+                                    "golden_koi" -> 1.15f + Random.nextFloat() * 0.95f
+                                    else -> 1.45f + Random.nextFloat() * 1.15f
+                                }
+                            }
+                            var zStart = workingFishing.zoneStart + zDir * workingFishing.zoneSpeed * dt
+                            val maxZStart = (0.94f - workingFishing.zoneWidth).coerceAtLeast(0.06f)
+                            if (zStart <= 0.06f) {
+                                zStart = 0.06f
+                                zDir = 1f
+                            } else if (zStart >= maxZStart) {
+                                zStart = maxZStart
+                                zDir = -1f
+                            }
+
+                            val nextGrace = max(0f, workingFishing.graceSec - dt)
+                            val inGreen = c in zStart..(zStart + workingFishing.zoneWidth)
+                            val nextHold = if (inGreen) {
+                                (workingFishing.holdProgressSec + dt).coerceAtMost(workingFishing.requiredHoldSec)
+                            } else if (nextGrace <= 0f) {
+                                max(0f, workingFishing.holdProgressSec - dt * 0.30f)
+                            } else {
+                                workingFishing.holdProgressSec
+                            }
+                            val nextEscape = if (inGreen) {
+                                max(0f, workingFishing.escapeSec - dt * 0.45f)
+                            } else if (nextGrace <= 0f) {
+                                workingFishing.escapeSec + dt
+                            } else {
+                                workingFishing.escapeSec
+                            }
+
+                            if (nextHold >= workingFishing.requiredHoldSec) {
+                                fishingAutoResolve = true
+                            } else if (nextEscape >= workingFishing.maxEscapeSec) {
+                                fishingAutoResolve = false
+                            }
+
+                            workingFishing.copy(
+                                cursorPos = c,
+                                cursorVel = vel,
+                                zoneStart = zStart,
+                                zoneDir = zDir,
+                                zoneChangeTimer = zTimer,
+                                holdProgressSec = nextHold,
+                                escapeSec = nextEscape,
+                                graceSec = nextGrace,
+                                isReeling = reeling
+                            )
                         }
                     } else if (workingFishing.active && tookDamageThisTick) {
+                        fishingReelHeld = false
                         showBanner("Memancing dibatalkan karena diserang monster!")
                         FishingMinigameState()
                     } else workingFishing
@@ -3042,6 +3111,9 @@ class GameViewModel(
                 if (triggerAutoGatherId != null) {
                     hitResourceNode(triggerAutoGatherId!!)
                 }
+                if (fishingAutoResolve != null) {
+                    resolveFishingCatch(success = fishingAutoResolve!!)
+                }
             }
         }
     }
@@ -3052,11 +3124,8 @@ class GameViewModel(
         val state = _uiState.value
         if (state.loading || state.activePanel != ActivePanel.NONE) return
 
-        // If fishing minigame is running, stay quiet while waiting for bite or attempt catch when biting!
+        // If fishing minigame is running, holding TARIK controls the reel (no instant fail on tap)
         if (state.fishing.active) {
-            if (!state.fishing.isWaitingForBite) {
-                resolveFishingCatch()
-            }
             return
         }
 
@@ -4000,6 +4069,8 @@ class GameViewModel(
             showBanner("STA (Tenaga) terlalu rendah untuk memancing! Makan terlebih dahulu.")
             return
         }
+        fishingReelHeld = false
+        val (deepX, deepY) = WorldLayout.findDeepCastPoint(state.playerX, state.playerY, castX, castY)
         val rodLv = state.save.rodLevel.toInt()
         val roll = Random.nextFloat() + (rodLv - 1) * 0.11f
         val fishId = when {
@@ -4008,25 +4079,38 @@ class GameViewModel(
             roll > 0.45f -> "golden_koi"
             else -> "tilapia"
         }
-        val zoneWidth = (0.24f + rodLv * 0.03f).coerceAtMost(0.38f)
-        val zoneStart = Random.nextFloat() * (0.88f - zoneWidth) + 0.06f
-        val speed = when (fishId) {
-            "aether_carp" -> 1.55f
-            "spark_eel" -> 1.32f
-            "golden_koi" -> 1.15f
-            else -> 0.95f
+        // Rarer fish have slightly tighter zone, livelier movement, and longer hold time (min 4.0s!)
+        val baseZone = when (fishId) {
+            "aether_carp" -> 0.24f
+            "spark_eel" -> 0.27f
+            "golden_koi" -> 0.30f
+            else -> 0.34f
+        }
+        val zoneWidth = (baseZone + (rodLv - 1) * 0.025f).coerceAtMost(0.44f)
+        val zoneStart = (0.5f - zoneWidth * 0.5f).coerceIn(0.14f, 0.86f - zoneWidth)
+        val zoneSpeed = when (fishId) {
+            "aether_carp" -> 0.25f
+            "spark_eel" -> 0.20f
+            "golden_koi" -> 0.15f
+            else -> 0.10f
+        }
+        val requiredHoldSec = when (fishId) {
+            "aether_carp" -> 9.0f   // Legendaris
+            "spark_eel" -> 7.0f     // Epik
+            "golden_koi" -> 5.5f    // Langka
+            else -> 4.0f            // Biasa (minimal 4 detik!)
         }
         val waitSec = when (fishId) {
-            "aether_carp" -> 14.0f   // Elite / Legendaris (180G)
-            "spark_eel" -> 10.5f     // Epik (95G)
-            "golden_koi" -> 7.5f     // Langka (65G)
-            else -> 5.0f             // Ikan Nila Biasa (28G) — minimal 5 detik!
+            "aether_carp" -> 11.5f
+            "spark_eel" -> 9.0f
+            "golden_koi" -> 6.8f
+            else -> 4.8f
         }
         emitSfx(SfxType.FISH_CAST, volume = 0.80f)
-        val dx = castX - state.playerX
-        val dy = castY - state.playerY
+        val dx = deepX - state.playerX
+        val dy = deepY - state.playerY
         val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-        val splashParticles = spawnActionParticles("water", castX, castY, 8)
+        val splashParticles = spawnActionParticles("water", deepX, deepY, 10)
         _uiState.update {
             it.copy(
                 facingX = dx / dist,
@@ -4036,28 +4120,40 @@ class GameViewModel(
                     active = true,
                     waitRemainingSec = waitSec,
                     totalWaitSec = waitSec,
-                    cursorPos = 0.08f,
+                    cursorPos = zoneStart + zoneWidth * 0.5f,
                     cursorDir = 1f,
+                    cursorVel = 0f,
                     zoneStart = zoneStart,
                     zoneWidth = zoneWidth,
-                    speed = speed,
+                    zoneDir = if (Random.nextBoolean()) 1f else -1f,
+                    zoneSpeed = zoneSpeed,
+                    zoneChangeTimer = 1.2f,
+                    speed = zoneSpeed,
+                    holdProgressSec = 0.25f,
+                    requiredHoldSec = requiredHoldSec,
+                    escapeSec = 0f,
+                    maxEscapeSec = 7.0f,
+                    graceSec = 0.55f,
+                    isReeling = false,
                     targetFishId = fishId,
-                    castX = castX,
-                    castY = castY
+                    castX = deepX,
+                    castY = deepY
                 )
             )
         }
     }
 
     fun cancelFishing() {
+        fishingReelHeld = false
         _uiState.update { it.copy(fishing = FishingMinigameState()) }
     }
 
-    private fun resolveFishingCatch() {
+    private fun resolveFishingCatch(success: Boolean) {
+        fishingReelHeld = false
         val state = _uiState.value
         val f = state.fishing
-        val hit = f.cursorPos in f.zoneStart..(f.zoneStart + f.zoneWidth)
-        if (hit) {
+        if (!f.active) return
+        if (success) {
             val fishDef = GameCatalog.itemById[f.targetFishId]
             val baseXp = when (f.targetFishId) {
                 "aether_carp" -> 48L
@@ -4073,12 +4169,16 @@ class GameViewModel(
                 .addXp(xp)
                 .withRecomputedPower()
             emitSfx(SfxType.FISH_CATCH, volume = 0.86f, pitchJitter = 0.03f)
-            val catchSplash = spawnActionParticles("water", f.castX, f.castY, 13)
+            val catchSplash = spawnActionParticles("water", f.castX, f.castY, 16)
             _uiState.update {
                 it.copy(
                     save = updated,
-                    fishing = FishingMinigameState(),
-                    swingTimer = 0.65f,
+                    fishing = FishingMinigameState(
+                        lastCaughtFishId = f.targetFishId,
+                        lastCastX = f.castX,
+                        lastCastY = f.castY
+                    ),
+                    swingTimer = 0.72f,
                     heroAction = HeroActionKind.FISH_CATCH,
                     popups = it.popups + createPopup("Dapat ${fishDef?.name ?: "Ikan"}!", f.castX, f.castY - 35f, fishDef?.accentHex ?: 0xFF3BB8D8),
                     particles = (it.particles + catchSplash).takeLast(72)

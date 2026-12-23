@@ -742,7 +742,7 @@ fun DrawScope.drawPartyTeammate(
         )
     }
 
-    // Remote player fishing rod, line & bobber when actively fishing!
+    // Remote player fishing rod, curved line, detailed bobber & fish ripple when actively fishing!
     if (isFishing) {
         val (dxF, dyF) = when (facing) {
             "left" -> -1f to 0f
@@ -750,24 +750,38 @@ fun DrawScope.drawPartyTeammate(
             "up" -> 0f to -1f
             else -> 0f to 1f
         }
-        val handX = cx + dxF * 16f
+        val handX = cx + dxF * 14f
         val handY = cy - 18f + dyF * 6f
-        val rodTipX = handX + dxF * 46f + (if (dxF == 0f) 14f else 0f)
-        val rodTipY = handY - 26f + dyF * 18f
-        val bobX = cx + dxF * 96f + (if (dxF == 0f) 18f else 0f)
-        val bobY = cy + dyF * 82f + 10f + sin(t * 3.4f) * 3.2f
-        val ripR = 9f + ((t * 15f) % 16f)
-        val ripA = (1f - (ripR - 9f) / 16f).coerceIn(0f, 1f) * 0.52f
+        val rodTipX = handX + dxF * 48f + (if (dxF == 0f) 14f else 0f)
+        val rodTipY = handY - 34f + dyF * 16f
+        val bobX = cx + dxF * 135f + (if (dxF == 0f) 18f else 0f)
+        val bobY = cy + dyF * 120f + 10f + sin(t * 3.4f) * 3.0f
+        val ripR = 9f + ((t * 15f) % 18f)
+        val ripA = (1f - (ripR - 9f) / 18f).coerceIn(0f, 1f) * 0.55f
         drawOval(
             color = Color.White.copy(alpha = ripA),
             topLeft = Offset(bobX - ripR, bobY - ripR * 0.42f),
             size = Size(ripR * 2f, ripR * 0.84f),
             style = Stroke(width = 1.8f)
         )
-        drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4f, cap = StrokeCap.Round)
-        drawLine(Color(0xFFEAF7FF).copy(alpha = 0.88f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 1.8f)
-        drawCircle(Color(0xFFE84848), 5f, Offset(bobX, bobY - 2f))
-        drawCircle(Color.White, 2.8f, Offset(bobX, bobY + 2f))
+        // Curved bamboo rod + curved fishing line
+        val rodPath = Path().apply {
+            moveTo(handX, handY)
+            quadraticTo((handX + rodTipX) * 0.5f, (handY + rodTipY) * 0.5f - 7f, rodTipX, rodTipY)
+        }
+        drawPath(rodPath, Color(0xFF3E2312), style = Stroke(width = 5.4f, cap = StrokeCap.Round))
+        drawPath(rodPath, Color(0xFF9E6B3B), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
+        val linePath = Path().apply {
+            moveTo(rodTipX, rodTipY)
+            quadraticTo((rodTipX + bobX) * 0.5f, (rodTipY + bobY) * 0.5f + 18f, bobX, bobY - 4f)
+        }
+        drawPath(linePath, Color(0xFFEAF7FF).copy(alpha = 0.88f), style = Stroke(width = 1.8f))
+        // Detailed red & white bobber with antenna
+        drawLine(Color(0xFF2B1810), Offset(bobX, bobY - 11f), Offset(bobX, bobY - 4f), strokeWidth = 1.8f)
+        drawCircle(Color(0xFFFFEB3B), 2.0f, Offset(bobX, bobY - 11f))
+        drawCircle(Color(0xFF241111), 6.0f, Offset(bobX, bobY - 1.5f))
+        drawCircle(Color(0xFFE63946), 4.8f, Offset(bobX, bobY - 2.4f))
+        drawCircle(Color.White, 3.8f, Offset(bobX, bobY + 0.8f))
     }
 
     // Choose authentic 4-directional tier sprite (including female sword & mage 6/8-frame sheets!)
@@ -791,8 +805,7 @@ fun DrawScope.drawPartyTeammate(
     }
     val sprite = if (sixSet != null) {
         when {
-            isFishing -> sixSet.fish.forFacing()[((t * 2.5f).toInt() % 3).coerceIn(0, 2)]
-            isFishCatch -> sixSet.fish.forFacing()[7]
+            isFishing || isFishCatch -> sixSet.run.forFacing()[0]
             isMine -> sixSet.mine.forFacing()[actionIdx6]
             isChop -> sixSet.chop.forFacing()[actionIdx6]
             isHoe -> sixSet.hoe.forFacing()[actionIdx6]
@@ -809,13 +822,12 @@ fun DrawScope.drawPartyTeammate(
     } else {
         val tierFrames = atlas.getTierCharacterFrames(tier)
         when {
-            isFishing -> when {
+            isFishing || isFishCatch -> when {
                 facingUp -> tierFrames.up[0]
                 facingDown -> tierFrames.down[0]
                 facingLeft -> tierFrames.left[1]
                 else -> tierFrames.right[1]
             }
-            isFishCatch -> atlas.getTierActionSheet(tier, TierActionKind.FISH).forFacing()[3]
             isMine -> atlas.getTierActionSheet(tier, TierActionKind.MINE).forFacing()[actionIdx]
             isChop -> atlas.getTierActionSheet(tier, TierActionKind.CHOP).forFacing()[actionIdx]
             isHoe || isHarvest -> atlas.getTierActionSheet(tier, TierActionKind.HOE).forFacing()[actionIdx]

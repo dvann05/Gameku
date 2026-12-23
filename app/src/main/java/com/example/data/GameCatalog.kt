@@ -836,7 +836,7 @@ object GameCatalog {
         NpcDef("elder_arya", "Tetua Arya", "Tetua Desa", 4210f, 3320f, 0xFF7B57B8, "Selamat datang di Lembah Agung! Alun-alun kini makin luas dengan Bengkel Senjata, Kios Benih, dan Kios Ramuan!", "pumpkin", "Tap Minimap untuk membuka Peta Besar, pasang penanda arah, atau teleport cepat!"),
         NpcDef("smith_raka", "Raka", "Pandai Besi", 4415f, 3045f, 0xFFD96B43, "Cek Bengkel Senjata di sebelahku! Kumpulkan bahan buruan & kayu bioma untuk menempa 29 Pedang Legendaris!", "iron_ore", "Pilih pedang di Tas agar langsung muncul di tangan karaktermu dan menambah serangan!"),
         NpcDef("merchant_sari", "Sari", "Pedagang Pasar", 4545f, 3050f, 0xFF3CCB7F, "32 jenis benih sayur & buah segar tersedia unlimited di Kios Benih sebelahku!", "wool", "Pilih benih di Tas agar karaktermu langsung membawanya dan tinggal tekan A di ladang!"),
-        NpcDef("angler_laras", "Laras", "Master Nelayan", 4765f, 3245f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat bar ikan masuk zona hijau, tekan tombol A tepat waktu!"),
+        NpcDef("angler_laras", "Laras", "Master Nelayan", 4765f, 3245f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat ikan menyambar, TAHAN & LEPAS tombol TARIK agar garis tetap di zona hijau sampai penuh!"),
         NpcDef("commander_bima", "Komandan Bima", "Kapten Perbatasan", 5330f, 3165f, 0xFFD84339, "Di timur terbentang Rimba Goblin, di selatan ada Reruntuhan Golem, di barat dan utara membentang lembah baru yang luas!", "golem_core", "Bentuk Party bersama pemain lain agar serangan & hadiah berburu meningkat hingga +45%!")
     )
 

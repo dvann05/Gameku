@@ -918,6 +918,7 @@ fun GameScreen(
             ) {
                 FishingMinigameOverlay(
                     fishing = state.fishing,
+                    onReelChanged = viewModel::setFishingReeling,
                     onCancel = viewModel::cancelFishing
                 )
             }
@@ -980,6 +981,7 @@ fun GameScreen(
                     skillCooldown = state.skillCooldown,
                     skill2Cooldown = state.skill2Cooldown,
                     onPrimaryAction = viewModel::performPrimaryAction,
+                    onFishingReelChanged = viewModel::setFishingReeling,
                     onSpecialSkill = viewModel::performSpecialSkill,
                     onSkill2 = viewModel::performSkill2,
                     onSprintChanged = viewModel::setSprinting,
