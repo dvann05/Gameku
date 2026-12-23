@@ -94,6 +94,7 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "golem_core" -> R.drawable.ico_drop_golem_core
     "dragon_scale" -> R.drawable.ico_drop_dragon_scale
     "boss_relic" -> R.drawable.ico_drop_boss_relic
+    "christmas_gift" -> R.drawable.ico_christmas_gift
 
     // Signature Monster Loot
     "loot_slime_glob" -> R.drawable.ico_loot_slime_glob
@@ -244,6 +245,7 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "sword_28" -> R.drawable.ico_sword_28
     "sword_29" -> R.drawable.ico_sword_29
     "sword_30" -> R.drawable.ico_sword_30
+    "sword_christmas" -> R.drawable.ico_sword_christmas
 
     // 30 Mage Staves
     "staff_01" -> R.drawable.ico_staff_01
@@ -276,6 +278,7 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "staff_28" -> R.drawable.ico_staff_28
     "staff_29" -> R.drawable.ico_staff_29
     "staff_30" -> R.drawable.ico_staff_30
+    "staff_christmas" -> R.drawable.ico_staff_christmas
     // 16 House Interior Furniture Icons
     "furn_chair" -> R.drawable.ico_furn_chair
     "furn_chest" -> R.drawable.ico_furn_chest

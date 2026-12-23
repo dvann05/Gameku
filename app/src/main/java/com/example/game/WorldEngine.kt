@@ -1,5 +1,6 @@
 package com.example.game
 
+import com.example.data.ChristmasEvent
 import com.example.data.GameCatalog
 import com.example.data.MonsterSpecies
 import com.example.data.NpcDef
@@ -698,6 +699,14 @@ sealed interface NearbyTarget {
         override val actionVerb = "Bicara"
         override val worldX = npc.worldX
         override val worldY = npc.worldY
+    }
+
+    data class SantaClaus(
+        override val worldX: Float = ChristmasEvent.SANTA_X,
+        override val worldY: Float = ChristmasEvent.SANTA_Y
+    ) : NearbyTarget {
+        override val label = "Sinterklas (Event Natal)"
+        override val actionVerb = "Tukar Kado"
     }
 
     data class TradeBoard(override val worldX: Float = WorldBounds.TRADE_BOARD_X, override val worldY: Float = WorldBounds.TRADE_BOARD_Y) : NearbyTarget {
@@ -1402,7 +1411,13 @@ object WorldLayout {
             spawn("mon_demon_3", MonsterSpecies.INFERNAL_DEMON, 10320f, 5860f),
             spawn("mon_demon_4", MonsterSpecies.INFERNAL_DEMON, 9380f, 6720f),
             spawn("mon_demon_5", MonsterSpecies.INFERNAL_DEMON, 8540f, 6780f)
-        )
+        ) + if (ChristmasEvent.isActive()) {
+            ChristmasEvent.goblinSpawns.map { sp ->
+                spawnAbs(sp.id, MonsterSpecies.GIFT_GOBLIN, sp.x, sp.y)
+            }
+        } else {
+            emptyList()
+        }
     }
 
     /** Shared centerline X for Sungai Barat (Western River, y: 0..6200) so rendering & collision match 1:1. */
@@ -1617,6 +1632,21 @@ object WorldLayout {
             if (hitCircle(x, y, n.x, n.y + 8f, r)) return true
         }
 
+        // 6. Event Natal Decorations & Santa NPC (solid collision until 2 Jan 2027; disappears 3 Jan 2027)
+        if (ChristmasEvent.isActive()) {
+            if (hitCircle(x, y, ChristmasEvent.SANTA_X, ChristmasEvent.SANTA_Y + 8f, 28f)) return true
+            val trees = ChristmasEvent.christmasTrees
+            for (i in trees.indices) {
+                val t = trees[i]
+                if (hitCircle(x, y, t.x, t.y + 10f, 38f * t.scale)) return true
+            }
+            val snowmen = ChristmasEvent.snowmen
+            for (i in snowmen.indices) {
+                val s = snowmen[i]
+                if (hitCircle(x, y, s.x, s.y + 8f, 26f)) return true
+            }
+        }
+
         return false
     }
 
@@ -1628,6 +1658,14 @@ object WorldLayout {
     ): Boolean {
         // Player House solid base inside Wilayahku
         if (hitBox(x, y, EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y - 20f, 92f, EstateBounds.HOUSE_Y + 54f)) return true
+
+        // Event Natal Decorations inside Wilayahku courtyard (solid collision until 2 Jan 2027)
+        if (ChristmasEvent.isActive()) {
+            val et = ChristmasEvent.estateChristmasTree
+            if (hitCircle(x, y, et.x, et.y + 10f, 38f * et.scale)) return true
+            val es = ChristmasEvent.estateSnowman
+            if (hitCircle(x, y, es.x, es.y + 8f, 26f)) return true
+        }
 
         // Built Estate Structures inside Wilayahku (solid at their placed coordinates)
         for (i in placedStructures.indices) {

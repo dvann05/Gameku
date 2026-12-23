@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.example.data.BossRaidSession
 import com.example.data.FarmPlotState
+import com.example.data.ChristmasEvent
+import com.example.data.ChristmasPropCoord
 import com.example.data.GameCatalog
 import com.example.data.NpcDef
 import com.example.data.PartyMemberInfo
@@ -443,6 +445,18 @@ fun WorldCanvas(
                     })
                 }
 
+                // Event Natal Decorations inside Wilayahku courtyard (until 2 Jan 2027)
+                if (ChristmasEvent.isActive()) {
+                    val et = ChristmasEvent.estateChristmasTree
+                    if (inView(et.x, et.y)) {
+                        depthQueue.add((et.y + 32f) to { drawChristmasTreeProp(et, t, atlas) })
+                    }
+                    val es = ChristmasEvent.estateSnowman
+                    if (inView(es.x, es.y)) {
+                        depthQueue.add((es.y + 22f) to { drawSnowmanProp(es, t, atlas) })
+                    }
+                }
+
                 // Built Estate Structures (placed freely inside Wilayahku)
                 for (placed in state.save.placedStructures) {
                     val struct = GameCatalog.structures.firstOrNull { it.id == placed.structureId } ?: continue
@@ -682,8 +696,27 @@ fun WorldCanvas(
                 depthQueue.add((npc.worldY + 24f) to { drawVillagerNpc(npc, t, labelPaint, subPaint, atlas) })
             }
 
+            // Event Natal: NPC Sinterklas (Alun-Alun), Pohon Natal Besar Kelap-Kelip & Manusia Salju (Semua Map)
+            val christmasActive = ChristmasEvent.isActive()
+            if (christmasActive) {
+                if (inView(ChristmasEvent.SANTA_X, ChristmasEvent.SANTA_Y)) {
+                    depthQueue.add((ChristmasEvent.SANTA_Y + 24f) to {
+                        drawSantaClausNpc(t, labelPaint, subPaint, atlas)
+                    })
+                }
+                for (tree in ChristmasEvent.christmasTrees) {
+                    if (!inView(tree.x, tree.y)) continue
+                    depthQueue.add((tree.y + 32f) to { drawChristmasTreeProp(tree, t, atlas) })
+                }
+                for (snow in ChristmasEvent.snowmen) {
+                    if (!inView(snow.x, snow.y)) continue
+                    depthQueue.add((snow.y + 22f) to { drawSnowmanProp(snow, t, atlas) })
+                }
+            }
+
             // Patrolling Frontier Monsters
             for (mon in state.monsters) {
+                if (mon.species == com.example.data.MonsterSpecies.GIFT_GOBLIN && !christmasActive) continue
                 if (mon.isAlive && inView(mon.x, mon.y)) {
                     depthQueue.add((mon.y + 20f) to { drawWorldMonster(mon, t, labelPaint, atlas) })
                 }
@@ -2134,6 +2167,98 @@ private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, 
 
     drawContext.canvas.nativeCanvas.drawText(npc.name, x, npc.worldY + 46f, labelPaint)
     drawContext.canvas.nativeCanvas.drawText(npc.role, x, npc.worldY - 62f, subPaint)
+}
+
+private fun DrawScope.drawSantaClausNpc(t: Float, labelPaint: Paint, subPaint: Paint, atlas: GameSpriteAtlas) {
+    val x = ChristmasEvent.SANTA_X
+    val y = ChristmasEvent.SANTA_Y
+    val breathe = sin(t * 2.8f)
+    val glowPulse = 0.20f + 0.12f * sin(t * 3.6f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFD54F).copy(alpha = glowPulse), Color.Transparent),
+            center = Offset(x, y + 8f),
+            radius = 68f
+        ),
+        radius = 68f,
+        center = Offset(x, y + 8f)
+    )
+    drawGroundedShadow(x, y + 20f, 54f, 18f, alpha = 0.45f)
+    drawSprite(
+        bitmap = atlas.npcSanta,
+        cx = x,
+        bottomY = y + 26f,
+        targetHeight = 96f,
+        scaleX = 1f - breathe * 0.02f,
+        scaleY = 1f + breathe * 0.028f
+    )
+    drawContext.canvas.nativeCanvas.drawText("Sinterklas", x, y + 48f, labelPaint)
+    drawContext.canvas.nativeCanvas.drawText("🎁 Tukar Kado Natal", x, y - 76f, subPaint)
+}
+
+private fun DrawScope.drawChristmasTreeProp(prop: ChristmasPropCoord, t: Float, atlas: GameSpriteAtlas) {
+    val frames = atlas.christmasTreeFrames
+    if (frames.isEmpty()) return
+    val x = prop.x
+    val y = prop.y
+    val seed = (prop.x * 0.013f + prop.y * 0.017f)
+    val frameIdx = ((t * 5.6f + seed * 7f).toInt().let { ((it % frames.size) + frames.size) % frames.size })
+    val targetH = 210f * prop.scale
+    val twinkle = 0.24f + 0.16f * sin(t * 5.2f + seed)
+
+    // Warm festive ground glow & star top twinkle
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFE082).copy(alpha = twinkle * 0.85f), Color.Transparent),
+            center = Offset(x, y + 10f),
+            radius = 96f * prop.scale
+        ),
+        radius = 96f * prop.scale,
+        center = Offset(x, y + 10f)
+    )
+    drawGroundedShadow(x, y + 22f, 118f * prop.scale, 34f * prop.scale, alpha = 0.46f)
+    drawSprite(
+        bitmap = frames[frameIdx],
+        cx = x,
+        bottomY = y + 34f,
+        targetHeight = targetH
+    )
+    // Top star shimmer halo
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFF59D).copy(alpha = twinkle * 1.4f), Color.Transparent),
+            center = Offset(x, y + 34f - targetH * 0.90f),
+            radius = 34f * prop.scale
+        ),
+        radius = 34f * prop.scale,
+        center = Offset(x, y + 34f - targetH * 0.90f)
+    )
+}
+
+private fun DrawScope.drawSnowmanProp(prop: ChristmasPropCoord, t: Float, atlas: GameSpriteAtlas) {
+    val x = prop.x
+    val y = prop.y
+    val seed = prop.x * 0.02f + prop.y * 0.015f
+    val sway = sin(t * 2.1f + seed) * 1.4f
+    val lanternGlow = 0.26f + 0.12f * sin(t * 4.5f + seed)
+    drawGroundedShadow(x, y + 18f, 52f * prop.scale, 17f * prop.scale, alpha = 0.42f)
+    // Warm glow around the snowman's handheld lantern
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFCA28).copy(alpha = lanternGlow), Color.Transparent),
+            center = Offset(x - 26f * prop.scale, y - 14f * prop.scale),
+            radius = 32f * prop.scale
+        ),
+        radius = 32f * prop.scale,
+        center = Offset(x - 26f * prop.scale, y - 14f * prop.scale)
+    )
+    drawSprite(
+        bitmap = atlas.propSnowman,
+        cx = x,
+        bottomY = y + 24f,
+        targetHeight = 92f * prop.scale,
+        rotationDegrees = sway
+    )
 }
 
 private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {

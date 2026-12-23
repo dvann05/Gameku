@@ -3,6 +3,7 @@ package com.example.game
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.ChristmasEvent
 import com.example.data.BossRaidSession
 import com.example.data.CombatCatalog
 import com.example.data.FarmPlotState
@@ -82,7 +83,8 @@ enum class ActivePanel {
     ESTATE_SHOP,
     HOUSE_ACTION,
     WOOD_WORKSHOP,
-    STONE_WORKSHOP
+    STONE_WORKSHOP,
+    SANTA_EXCHANGE
 }
 
 data class ActiveBuffState(
@@ -778,6 +780,11 @@ class GameViewModel(
             result.fold(
                 onSuccess = { loadedRaw ->
                     var loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
+                    // Bersihkan drop item Kado Natal jika event sudah berakhir (>= 3 Januari 2027); hadiah permanen tetap aman!
+                    if (!ChristmasEvent.isActive() && loaded.countOf(ChristmasEvent.GIFT_ITEM_ID) > 0) {
+                        loaded = loaded.copy(inventory = loaded.inventory - ChristmasEvent.GIFT_ITEM_ID)
+                        repository.persistLocalSave(loaded, sync = false, slotId = slotId)
+                    }
                     // Pastikan karakter Mage wajib langsung punya tongkat dasar (staff_01)
                     if (loaded.appearance.isMage && loaded.inventory.keys.none { it.startsWith("staff_") && loaded.countOf(it) > 0 }) {
                         loaded = loaded.addItem("staff_01", 1).withRecomputedPower()
@@ -2075,8 +2082,18 @@ class GameViewModel(
                         }
                     } else state.nodes
 
+                    // Event Natal: auto-clean unspent Kado Natal & Santa panel if event ended (>= 3 Jan 2027)
+                    val christmasActiveNow = ChristmasEvent.isActive(nowMs)
+                    if (!christmasActiveNow && updatedSave.countOf(ChristmasEvent.GIFT_ITEM_ID) > 0) {
+                        updatedSave = updatedSave.copy(inventory = updatedSave.inventory - ChristmasEvent.GIFT_ITEM_ID)
+                    }
+
                     // Monster AI: 4-way patrol, aggro chase with obstacle sliding, windup & lunge attack, respawn
-                    val updatedMonsters = state.monsters.map { m ->
+                    // + Agile fleeing AI for Event Natal Gift-Thief Goblins (removed automatically on 3 Jan 2027!)
+                    val updatedMonsters = state.monsters.mapNotNull { m ->
+                        if (m.species == MonsterSpecies.GIFT_GOBLIN && !christmasActiveNow) {
+                            return@mapNotNull null
+                        }
                         if (!m.isAlive) {
                             if (m.respawnAtMs > 0L && nowMs >= m.respawnAtMs) {
                                 m.copy(
@@ -2130,7 +2147,105 @@ class GameViewModel(
                             val atkRange = m.species.attackRange
                             val windupDuration = if (m.species.level >= 8) 0.50f else 0.42f
 
-                            if (
+                            if (m.species.isFleeing) {
+                                // === GOBLIN PENCURI KADO: Agile fleeing & zigzag evasion AI (all maps!) ===
+                                windup = 0f
+                                if (!state.inEstate && state.activePanel == ActivePanel.NONE && distToPlayer < m.species.aggroRange) {
+                                    val rawAwayX = mx - px
+                                    val rawAwayY = my - py
+                                    val awayLen = hypot(rawAwayX, rawAwayY).coerceAtLeast(1f)
+                                    var dirX = rawAwayX / awayLen
+                                    var dirY = rawAwayY / awayLen
+                                    // Nimble zigzag weave so it is exciting & tricky to land hits!
+                                    val weave = kotlin.math.sin(state.worldTime * 4.2f + m.homeX * 0.017f) * 0.52f
+                                    val perpX = -dirY
+                                    val perpY = dirX
+                                    dirX += perpX * weave
+                                    dirY += perpY * weave
+                                    // Softly curve back toward territory if fleeing far from home
+                                    if (distFromHome > 560f) {
+                                        val homeDx = (m.homeX - mx) / distFromHome.coerceAtLeast(1f)
+                                        val homeDy = (m.homeY - my) / distFromHome.coerceAtLeast(1f)
+                                        dirX += homeDx * 0.65f
+                                        dirY += homeDy * 0.65f
+                                    }
+                                    val norm = hypot(dirX, dirY).coerceAtLeast(0.01f)
+                                    dirX /= norm
+                                    dirY /= norm
+                                    val panicMult = if (distToPlayer < 145f || m.hitFlashTimer > 0f) 1.24f else 1.02f
+                                    val step = m.species.speed * panicMult * dt
+                                    val candX = (mx + dirX * step).coerceIn(110f, WorldBounds.WIDTH - 110f)
+                                    val candY = (my + dirY * step).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+                                    val blockedFull = WorldLayout.isBlockedByWorld(candX, candY, state.nodes, updatedSave.structures)
+                                    if (!blockedFull) {
+                                        mx = candX
+                                        my = candY
+                                        faceVector(dirX, dirY)
+                                        moving = true
+                                    } else if (!WorldLayout.isBlockedByWorld(candX, my, state.nodes, updatedSave.structures)) {
+                                        mx = candX
+                                        faceVector(dirX, 0f)
+                                        moving = true
+                                    } else if (!WorldLayout.isBlockedByWorld(mx, candY, state.nodes, updatedSave.structures)) {
+                                        my = candY
+                                        faceVector(0f, dirY)
+                                        moving = true
+                                    } else {
+                                        // Cornered: dart sideways perpendicular to player
+                                        val sideX = (mx + perpX * step).coerceIn(110f, WorldBounds.WIDTH - 110f)
+                                        val sideY = (my + perpY * step).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+                                        if (!WorldLayout.isBlockedByWorld(sideX, sideY, state.nodes, updatedSave.structures)) {
+                                            mx = sideX
+                                            my = sideY
+                                            faceVector(perpX, perpY)
+                                            moving = true
+                                        }
+                                    }
+                                    ptx = mx
+                                    pty = my
+                                } else if (distFromHome >= 460f) {
+                                    val dx = m.homeX - mx
+                                    val dy = m.homeY - my
+                                    val step = m.species.speed * 0.68f * dt
+                                    val candX = mx + (dx / distFromHome.coerceAtLeast(1f)) * step
+                                    val candY = my + (dy / distFromHome.coerceAtLeast(1f)) * step
+                                    if (!WorldLayout.isBlockedByWorld(candX, candY, state.nodes, updatedSave.structures)) {
+                                        mx = candX
+                                        my = candY
+                                        faceVector(dx, dy)
+                                        moving = true
+                                    }
+                                    ptx = m.homeX
+                                    pty = m.homeY
+                                } else {
+                                    val distToPatrol = WorldLayout.distance(mx, my, ptx, pty)
+                                    if (distToPatrol < 14f) {
+                                        if (Random.nextFloat() < dt * 0.72f) {
+                                            val nextX = (m.homeX + Random.nextFloat() * 340f - 170f).coerceIn(120f, WorldBounds.WIDTH - 120f)
+                                            val nextY = (m.homeY + Random.nextFloat() * 300f - 150f).coerceIn(120f, WorldBounds.HEIGHT - 120f)
+                                            if (!WorldLayout.isBlockedByWorld(nextX, nextY, state.nodes, updatedSave.structures)) {
+                                                ptx = nextX
+                                                pty = nextY
+                                            }
+                                        }
+                                    } else {
+                                        val dx = ptx - mx
+                                        val dy = pty - my
+                                        val step = m.species.speed * 0.48f * dt
+                                        val candX = mx + (dx / distToPatrol) * step
+                                        val candY = my + (dy / distToPatrol) * step
+                                        if (!WorldLayout.isBlockedByWorld(candX, candY, state.nodes, updatedSave.structures)) {
+                                            mx = candX
+                                            my = candY
+                                            faceVector(dx, dy)
+                                            moving = true
+                                        } else {
+                                            ptx = m.homeX
+                                            pty = m.homeY
+                                        }
+                                    }
+                                }
+                            } else if (
                                 !state.inEstate &&
                                 state.activePanel == ActivePanel.NONE &&
                                 playerInCombatZone &&
@@ -2881,6 +2996,7 @@ class GameViewModel(
                         bossAttackAnimTimer = nextBossAttackAnimTimer,
                         bossAttackAnimDuration = bossAttackDuration,
                         worldTime = state.worldTime + dt,
+                        activePanel = if (!christmasActiveNow && state.activePanel == ActivePanel.SANTA_EXCHANGE) ActivePanel.NONE else state.activePanel,
                         nodes = updatedNodes,
                         monsters = updatedMonsters,
                         animalPositions = updatedAnimals,
@@ -3010,6 +3126,9 @@ class GameViewModel(
             }
             is NearbyTarget.Villager -> _uiState.update {
                 it.copy(activePanel = ActivePanel.NPC_DIALOG, activeNpc = target.npc)
+            }
+            is NearbyTarget.SantaClaus -> if (ChristmasEvent.isActive()) {
+                openPanel(ActivePanel.SANTA_EXCHANGE)
             }
             is NearbyTarget.TradeBoard -> openPanel(ActivePanel.TRADE)
             is NearbyTarget.WeaponStall -> openPanel(ActivePanel.SHOP_WEAPONS)
@@ -3293,8 +3412,34 @@ class GameViewModel(
         val state = _uiState.value
         val mon = state.monsters.firstOrNull { it.id == monsterId } ?: return
         if (!mon.isAlive) return
+        val isGiftGoblin = mon.species == MonsterSpecies.GIFT_GOBLIN
+        if (isGiftGoblin && !ChristmasEvent.isActive()) return
         if (!isSkill && state.save.energy < 1L) {
             showBanner("STA (Tenaga) habis! Makan makanan (tombol Y) untuk mengisi STA.")
+            return
+        }
+
+        // Goblin Pencuri Kado is nimble & fairly tricky to hit (25% evade on basic attack, 12% on skill)
+        if (isGiftGoblin && Random.nextFloat() < (if (isSkill) 0.12f else 0.25f)) {
+            val isMage = state.save.appearance.isMage
+            if (!isSkill) emitSfx(if (isMage) SfxType.MAGE_ATTACK else SfxType.SWORD, volume = 0.72f)
+            val awayDx = mon.x - state.playerX
+            val awayDy = mon.y - state.playerY
+            val awayDist = hypot(awayDx, awayDy).coerceAtLeast(1f)
+            val sidestepX = (mon.x + (-awayDy / awayDist) * 28f).coerceIn(110f, WorldBounds.WIDTH - 110f)
+            val sidestepY = (mon.y + (awayDx / awayDist) * 28f).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+            val canStep = !WorldLayout.isBlockedByWorld(sidestepX, sidestepY, state.nodes, state.save.structures)
+            val dodgedMonsters = state.monsters.map {
+                if (it.id == monsterId && canStep) it.copy(x = sidestepX, y = sidestepY, isMoving = true) else it
+            }
+            _uiState.update {
+                it.copy(
+                    monsters = dodgedMonsters,
+                    swingTimer = if (isSkill) it.swingTimer else if (isMage) 0.36f else 0.30f,
+                    heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
+                    popups = it.popups + createPopup("GESIT! MELESET!", mon.x, mon.y - 42f, 0xFF80D8FF)
+                )
+            }
             return
         }
 
@@ -3325,12 +3470,17 @@ class GameViewModel(
             val scaledBaseXp = CombatCatalog.scaledMonsterXp(sp.xpReward, sp.level, updatedSave.level)
             val totalXpGain = (scaledBaseXp * partyLootMult).toLong()
             val droppedItems = LinkedHashMap<String, Int>()
-            droppedItems[sp.primaryDropId] = (droppedItems[sp.primaryDropId] ?: 0) + 1
-            if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
-                droppedItems[sp.bonusDropId] = (droppedItems[sp.bonusDropId] ?: 0) + 1
+            if (isGiftGoblin) {
+                // Guaranteed exact 1 Kado Natal drop per Gift Goblin kill!
+                droppedItems[ChristmasEvent.GIFT_ITEM_ID] = 1
+            } else {
+                droppedItems[sp.primaryDropId] = (droppedItems[sp.primaryDropId] ?: 0) + 1
+                if (sp.bonusDropId != null && Random.nextFloat() < 0.45f) {
+                    droppedItems[sp.bonusDropId] = (droppedItems[sp.bonusDropId] ?: 0) + 1
+                }
             }
             var sigLootId: String? = null
-            if (Random.nextFloat() < MonsterLoot.dropChance(updatedSave.statLuk)) {
+            if (!isGiftGoblin && Random.nextFloat() < MonsterLoot.dropChance(updatedSave.statLuk)) {
                 val lootId = MonsterLoot.rollSignature(sp)
                 if (lootId != null) {
                     sigLootId = lootId
@@ -3346,7 +3496,9 @@ class GameViewModel(
                 updatedSave = updatedSave.addItem(itemId, qty)
             }
             newPopups += createPopup("+$goldGain Emas • +$xpGain XP", mon.x, mon.y - 62f, sp.accentHex)
-            if (sigLootId != null) {
+            if (isGiftGoblin) {
+                newPopups += createPopup("DROP! Kado Natal ×1", mon.x, mon.y + 6f, 0xFFFFD54F, iconItemId = ChristmasEvent.GIFT_ITEM_ID)
+            } else if (sigLootId != null) {
                 val lootName = GameCatalog.itemById[sigLootId]?.name ?: sigLootId
                 newPopups += createPopup("DROP! $lootName", mon.x, mon.y + 6f, 0xFFF2C14E, iconItemId = sigLootId)
             }
@@ -3355,9 +3507,25 @@ class GameViewModel(
 
         val updatedMonsters = state.monsters.map {
             if (it.id == monsterId) {
+                var nextX = it.x
+                var nextY = it.y
+                if (isGiftGoblin && !killed) {
+                    // Panic burst away from player when hit!
+                    val awayDx = it.x - state.playerX
+                    val awayDy = it.y - state.playerY
+                    val awayDist = hypot(awayDx, awayDy).coerceAtLeast(1f)
+                    val dashX = (it.x + (awayDx / awayDist) * 28f).coerceIn(110f, WorldBounds.WIDTH - 110f)
+                    val dashY = (it.y + (awayDy / awayDist) * 28f).coerceIn(110f, WorldBounds.HEIGHT - 110f)
+                    if (!WorldLayout.isBlockedByWorld(dashX, dashY, state.nodes, updatedSave.structures)) {
+                        nextX = dashX
+                        nextY = dashY
+                    }
+                }
                 it.copy(
+                    x = nextX,
+                    y = nextY,
                     hp = newHp,
-                    respawnAtMs = if (killed) nowMs + 14_000L else 0L,
+                    respawnAtMs = if (killed) nowMs + (if (isGiftGoblin) 18_000L else 14_000L) else 0L,
                     hitFlashTimer = 0.22f
                 )
             } else it
@@ -4743,6 +4911,40 @@ class GameViewModel(
         saveImmediately()
     }
 
+    fun exchangeChristmasGift(rewardItemId: String) {
+        if (!ChristmasEvent.isActive()) {
+            showBanner("Event Natal telah berakhir pada 3 Januari 2027. Hadiah yang sudah kamu miliki tetap permanen!")
+            closePanel()
+            return
+        }
+        val offer = ChristmasEvent.exchangeOffers.firstOrNull { it.rewardItemId == rewardItemId } ?: return
+        val state = _uiState.value
+        val curGifts = state.save.countOf(ChristmasEvent.GIFT_ITEM_ID)
+        if (curGifts < offer.costGifts) {
+            showBanner("Kado Natal belum cukup! Butuh ${offer.costGifts} Kado (kamu punya $curGifts).")
+            return
+        }
+        val updated = state.save
+            .removeItem(ChristmasEvent.GIFT_ITEM_ID, offer.costGifts)
+            .addItem(offer.rewardItemId, 1)
+            .withRecomputedPower()
+        emitSfx(SfxType.LEVEL_UP, volume = 0.9f)
+        _uiState.update {
+            it.copy(
+                save = updated,
+                popups = it.popups + createPopup(
+                    "HADIAH NATAL! ${offer.title}",
+                    it.playerX,
+                    it.playerY - 56f,
+                    0xFFFFD54F,
+                    iconItemId = offer.rewardItemId
+                )
+            )
+        }
+        showBanner("Selamat! Kamu menukar ${offer.costGifts} Kado Natal dan mendapatkan ${offer.title} (Permanen)!")
+        saveImmediately()
+    }
+
     // --- PLAYER-TO-PLAYER TRADE MARKETPLACE ---
 
     fun createPlayerTrade(itemId: String, quantity: Int, priceGold: Int) {
@@ -5627,8 +5829,10 @@ class GameViewModel(
 
         var bestMonsterDist = monsterRange
         var bestMonster: WorldMonster? = null
+        val xmasActive = ChristmasEvent.isActive()
         for (m in monsters) {
             if (!m.isAlive) continue
+            if (m.species == MonsterSpecies.GIFT_GOBLIN && !xmasActive) continue
             val d = WorldLayout.distance(px, py, m.x, m.y)
             if (d < bestMonsterDist) {
                 bestMonsterDist = d
@@ -5694,7 +5898,14 @@ class GameViewModel(
             bestDist = houseDist
             best = NearbyTarget.EstateGate(save.estateUnlocked)
         }
-        // 6. Villagers
+        // 6. Villagers & Event Natal Santa Claus
+        if (xmasActive) {
+            val santaDist = WorldLayout.distance(px, py, ChristmasEvent.SANTA_X, ChristmasEvent.SANTA_Y)
+            if (santaDist < 110f && santaDist < bestDist) {
+                bestDist = santaDist
+                best = NearbyTarget.SantaClaus()
+            }
+        }
         for (npc in GameCatalog.npcs) {
             val d = WorldLayout.distance(px, py, npc.worldX, npc.worldY)
             if (d < 95f && d < bestDist) {

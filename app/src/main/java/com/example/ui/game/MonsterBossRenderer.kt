@@ -271,6 +271,7 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
         MonsterSpecies.SHADOW_NECROMANCER -> 112f
         MonsterSpecies.DARK_KNIGHT -> 118f
         MonsterSpecies.INFERNAL_DEMON -> 128f
+        MonsterSpecies.GIFT_GOBLIN -> 90f
     }
 
     val sprite = if (directionalSheet != null) {
@@ -280,14 +281,22 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
             AnimalFacing.LEFT -> directionalSheet.left
             AnimalFacing.RIGHT -> directionalSheet.right
         }
-        val frameIdx = when {
-            m.attackLungeTimer > 0f -> 3
-            m.windupTimer > 0f -> 2
-            m.species.isFlying -> ((t * (if (m.isMoving) 9.0f else 6.8f) + seed * 3f).toInt() and 3)
-            m.isMoving -> ((t * 7.2f + seed * 3f).toInt() and 3)
-            else -> 0
+        val frameIdx = if (m.species == MonsterSpecies.GIFT_GOBLIN && dirFrames.size >= 6) {
+            when {
+                m.hitFlashTimer > 0f -> 1 // Startled '!' frame
+                m.isMoving -> 2 + ((t * 10.5f + seed * 3f).toInt() and 3) // Panicked sprint frames 2..5
+                else -> 0 // Idle thief stance
+            }
+        } else {
+            when {
+                m.attackLungeTimer > 0f -> 3
+                m.windupTimer > 0f -> 2
+                m.species.isFlying -> ((t * (if (m.isMoving) 9.0f else 6.8f) + seed * 3f).toInt() and 3)
+                m.isMoving -> ((t * 7.2f + seed * 3f).toInt() and 3)
+                else -> 0
+            }
         }
-        dirFrames[frameIdx]
+        dirFrames[frameIdx.coerceIn(0, dirFrames.lastIndex)]
     } else {
         val walkFrame = if (((t * 3.8f + m.homeX * 0.01f).toInt() % 2) == 0) 0 else 1
         val animIdx = when {
@@ -368,13 +377,27 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
     val barY = y - targetHeight + 10f
     drawRoundRect(Color(0xFF14181C), Offset(x - barW / 2f, barY), Size(barW, 10f), CornerRadius(4f, 4f))
     drawRoundRect(
-        color = if (m.species.level >= 25) Color(0xFFFF5252) else if (isElite) Color(0xFFFF7043) else Color(0xFFE85D5D),
+        color = when {
+            m.species == MonsterSpecies.GIFT_GOBLIN -> Color(0xFFFFD54F)
+            m.species.level >= 25 -> Color(0xFFFF5252)
+            isElite -> Color(0xFFFF7043)
+            else -> Color(0xFFE85D5D)
+        },
         topLeft = Offset(x - barW / 2f + 1f, barY + 1f),
         size = Size((barW - 2f) * ratio, 8f),
         cornerRadius = CornerRadius(3f, 3f)
     )
-    val titlePrefix = if (m.species.level >= 25) "★ " else ""
-    drawContext.canvas.nativeCanvas.drawText("${titlePrefix}Lv.${m.species.level} ${m.species.displayName}", x, barY - 6f, labelPaint)
+    val titlePrefix = when {
+        m.species == MonsterSpecies.GIFT_GOBLIN -> "🎁 "
+        m.species.level >= 25 -> "★ "
+        else -> ""
+    }
+    drawContext.canvas.nativeCanvas.drawText(
+        if (m.species == MonsterSpecies.GIFT_GOBLIN) "${titlePrefix}${m.species.displayName}" else "${titlePrefix}Lv.${m.species.level} ${m.species.displayName}",
+        x,
+        barY - 6f,
+        labelPaint
+    )
 }
 
 fun DrawScope.drawRaidBossEntity(

@@ -1308,6 +1308,13 @@ fun GameScreen(
                     )
                 }
             }
+            ActivePanel.SANTA_EXCHANGE -> {
+                com.example.ui.panels.ChristmasExchangePanel(
+                    save = state.save,
+                    onExchange = viewModel::exchangeChristmasGift,
+                    onClose = viewModel::closePanel
+                )
+            }
             ActivePanel.PROFILE -> ProfilePanel(
                 save = state.save,
                 equippedWeaponId = state.equippedWeaponId,

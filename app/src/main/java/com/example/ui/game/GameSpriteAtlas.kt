@@ -282,6 +282,12 @@ class GameSpriteAtlas(private val resources: Resources) {
     val stoneWorkshopFrames: List<ImageBitmap> by lazy {
         loadGridFrames(R.drawable.spr_bldg_stone_workshop, cols = 4, rows = 3)
     }
+    // Event Natal Assets (loaded lazily so zero RAM cost after event ends!)
+    val npcSanta: ImageBitmap by lazy { load(R.drawable.spr_npc_santa) }
+    val propSnowman: ImageBitmap by lazy { load(R.drawable.spr_prop_snowman) }
+    val christmasTreeFrames: List<ImageBitmap> by lazy {
+        loadGridFrames(R.drawable.spr_tree_christmas_sheet, cols = 4, rows = 2)
+    }
     val structMarket: ImageBitmap = load(R.drawable.spr_struct_market)
     val stallWeapon: ImageBitmap = load(R.drawable.spr_stall_weapon)
     val stallMagic: ImageBitmap = load(R.drawable.spr_stall_magic)
@@ -914,6 +920,11 @@ class GameSpriteAtlas(private val resources: Resources) {
 
     fun getDirectionalMonsterSheet(species: MonsterSpecies): DirectionalSpriteSheet? {
         directionalMonsterCache[species]?.let { return it }
+        if (species == MonsterSpecies.GIFT_GOBLIN) {
+            val sheet = loadSpriteSheetGrid(R.drawable.spr_sheet_gift_goblin, cols = 6, rows = 4)
+            directionalMonsterCache[species] = sheet
+            return sheet
+        }
         val resId = when (species) {
             MonsterSpecies.WILD_SHROOM -> R.drawable.spr_sheet_shroom
             MonsterSpecies.BANDIT_RAT -> R.drawable.spr_sheet_rat

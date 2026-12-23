@@ -215,6 +215,7 @@ fun ActionButtonsCluster(
             nearbyTarget is NearbyTarget.PlaceHouseFurniture -> Icons.Filled.Agriculture
         nearbyTarget is NearbyTarget.PlacedHouseFurniture -> Icons.Filled.TouchApp
         nearbyTarget is NearbyTarget.Villager -> Icons.Filled.Forum
+        nearbyTarget is NearbyTarget.SantaClaus -> Icons.Filled.Storefront
         nearbyTarget is NearbyTarget.TradeBoard ||
             nearbyTarget is NearbyTarget.WeaponStall ||
             nearbyTarget is NearbyTarget.SeedStall ||

@@ -20,7 +20,8 @@ enum class MonsterSpecies(
     val biomeLabel: String,
     val attackRange: Float = 56f,
     val attackInterval: Float = 1.65f,
-    val isFlying: Boolean = false
+    val isFlying: Boolean = false,
+    val isFleeing: Boolean = false
 ) {
     FOREST_SLIME(
         id = "forest_slime",
@@ -552,6 +553,27 @@ enum class MonsterSpecies(
         biomeLabel = "Kawah Naga",
         attackRange = 82f,
         attackInterval = 1.50f
+    ),
+    GIFT_GOBLIN(
+        id = "gift_goblin",
+        displayName = "Goblin Pencuri Kado",
+        level = 5,
+        maxHp = 850,
+        attack = 0,
+        speed = 178f,
+        aggroRange = 265f,
+        goldMin = 45,
+        goldMax = 75,
+        xpReward = 95L,
+        primaryDropId = ChristmasEvent.GIFT_ITEM_ID,
+        bonusDropId = null,
+        bodyHex = 0xFF4CA64C,
+        accentHex = 0xFFFF5252,
+        biomeLabel = "Event Natal (Semua Map)",
+        attackRange = 40f,
+        attackInterval = 2.0f,
+        isFlying = false,
+        isFleeing = true
     );
 
     val bodyColor: Color get() = Color(bodyHex)

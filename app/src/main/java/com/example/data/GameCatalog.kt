@@ -329,6 +329,7 @@ object GameCatalog {
         GameItemDef("sword_28", "Pedang Phoenix Abadi", ItemCategory.WEAPON, 2850, null, 0, 1560, 0xFFFF5252, "Mitologi • +390 ATK • Api Membara (+45% DMG Api, +24% Crit)."),
         GameItemDef("sword_29", "Pedang Penguasa Abyss", ItemCategory.WEAPON, 3200, null, 0, 1780, 0xFFE040FB, "Mitologi • +445 ATK • Penghancur Bos (+48% DMG, +55% Bos)."),
         GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, null, 0, 2200, 0xFFFFF176, "Mitologi Tertinggi • +550 ATK • Aether (+55% DMG, +30% Crit, +65% Bos!)."),
+        GameItemDef(ChristmasEvent.REWARD_SWORD_ID, "Pedang Kristal Natal", ItemCategory.WEAPON, 650, null, 0, 480, 0xFFFF5252, "Event Natal Eksklusif (Permanen) • +120 ATK • Es Natal (+20% DMG, +12% Crit, +15% Bos)."),
 
         // Mage Staves (30 Named Arcane & Elemental Staves — Crafted in separate Tongkat Mage tab; staff_01 is FREE starter for Mage!)
         GameItemDef("staff_01", "Tongkat Ranting Kunang", ItemCategory.WEAPON, 18, null, 0, 12, 0xFFB08A5A, "Biasa • +3 MATK • Sihir Dasar (+4% Crit) • Gratis untuk Mage baru."),
@@ -361,6 +362,8 @@ object GameCatalog {
         GameItemDef("staff_28", "Tongkat Sayap Feniks", ItemCategory.WEAPON, 3240, null, 0, 2000, 0xFFFF6B4A, "Mitologi • +500 MATK • Api Feniks (+45% Api, +24% Crit)."),
         GameItemDef("staff_29", "Tongkat Bulan Kosmik", ItemCategory.WEAPON, 3520, null, 0, 2100, 0xFFC58BFF, "Mitologi • +525 MATK • Gerhana Kosmik (+48% DMG, +55% Bos)."),
         GameItemDef("staff_30", "Tongkat Mahkota Abyssal", ItemCategory.WEAPON, 3800, null, 0, 2200, 0xFFFF4D8D, "Mitologi Tertinggi • +550 MATK • Aether Abyssal (+55% DMG, +30% Crit, +65% Bos!)."),
+        GameItemDef(ChristmasEvent.REWARD_STAFF_ID, "Tongkat Bintang Natal", ItemCategory.WEAPON, 650, null, 0, 480, 0xFF80D8FF, "Event Natal Eksklusif (Permanen) • +120 MATK • Es Natal (+20% DMG, +12% Crit, +15% Bos)."),
+        GameItemDef(ChristmasEvent.GIFT_ITEM_ID, "Kado Natal", ItemCategory.MONSTER_DROP, 0, null, 0, 0, 0xFFFFD54F, "Drop Event Natal dari Goblin Pencuri Kado. Tukar 500 Kado di NPC Sinterklas Alun-Alun sebelum 3 Jan 2027!"),
 
         // Livestock Products
         GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan Ayam Kampung. Bahan kue, sate & Keju Lembah."),
@@ -769,7 +772,8 @@ object GameCatalog {
         "sword_27" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 40, bossBonusPercent = 45, summary = "+40% DMG • +45% Bos"),
         "sword_28" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.FIRE_BURN, critBonus = 0.24f, bonusDamagePercent = 45, summary = "+45% Api • +24% Crit"),
         "sword_29" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 48, bossBonusPercent = 55, summary = "+48% DMG • +55% Bos"),
-        "sword_30" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, critBonus = 0.30f, bonusDamagePercent = 55, bossBonusPercent = 65, summary = "+55% DMG • +30% Crit • +65% Bos")
+        "sword_30" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, critBonus = 0.30f, bonusDamagePercent = 55, bossBonusPercent = 65, summary = "+55% DMG • +30% Crit • +65% Bos"),
+        ChristmasEvent.REWARD_SWORD_ID to WeaponEffectDef(WeaponQuality.EPIK, WeaponEffectType.FROST_CHILL, critBonus = 0.12f, bonusDamagePercent = 20, bossBonusPercent = 15, summary = "+20% Es Natal • +12% Crit • +15% Bos")
     )
 
     val weaponEffectById: Map<String, WeaponEffectDef> =
