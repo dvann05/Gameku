@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lembah Agung v1.34.4 — Perbaikan Interaksi P2P, Kontras UI Trade/Chat &amp; Penyatuan Live Party</title>
+  <meta name="description" content="Update Lembah Agung v1.34.4: perbaikan kontras UI Chat Pribadi &amp; Trade Langsung, sinkronisasi karakter Pedang Wanita (FEMALE_SWORD) &amp; room interior rumah, reset otomatis saat disconnect, antrean undangan P2P, dan penyatuan Live Party.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://lembahagung.my.id/updates/v1-34-4-perbaikan-interaksi-p2p-sinkronisasi-party">
+  <meta property="og:title" content="Lembah Agung v1.34.4 — Perbaikan Interaksi P2P, Kontras UI Trade/Chat &amp; Penyatuan Live Party">
+  <meta property="og:description" content="Interaksi antar-player makin mulus: kontras UI Chat Pribadi &amp; Trade diperbaiki, Pedang Wanita &amp; room rumah sinkron di server, antrean undangan P2P, dan Live Party menyatu dengan Panel Party + bonus ATK!">
+  <meta property="og:image" content="https://lembahagung.my.id/assets/icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://lembahagung.my.id/updates/v1-34-4-perbaikan-interaksi-p2p-sinkronisasi-party">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#11241B">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Perbaikan Interaksi P2P, Kontras UI Trade/Chat & Penyatuan Live Party","description":"Perbaikan menyeluruh interface dan sinkronisasi antar-player: kontras UI Trade & Chat Pribadi, sinkronisasi karakter Pedang Wanita dan room rumah di server, reset disconnect, antrean undangan P2P, serta penyatuan Live Party.","image":"https://lembahagung.my.id/assets/icon.png","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"id","mainEntityOfPage":{"@type":"WebPage","@id":"https://lembahagung.my.id/updates/v1-34-4-perbaikan-interaksi-p2p-sinkronisasi-party"},"author":{"@type":"Organization","name":"Lembah Agung"},"publisher":{"@type":"Organization","name":"Lembah Agung","logo":{"@type":"ImageObject","url":"https://lembahagung.my.id/assets/icon.png"}}}</script>
+  <style>
+    :root {
+      --canopy: #11241B; --canopy-mid: #1B3729; --parchment: #F7EEDB;
+      --parchment-bright: #FFFBF2; --parchment-shade: #EDE0C2;
+      --gold: #D49B35; --gold-bright: #E8B857; --gold-deep: #966412;
+      --oak: #C7A267; --ink: #2C1D11; --ink-muted: #5F4733;
+      --cream-text: #F6EEDB; --cream-muted: rgba(246, 238, 219, 0.78);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--parchment); color: var(--ink); line-height: 1.72; }
+    h1, h2, h3 { font-family: "Cinzel", Georgia, serif; font-weight: 700; }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 0 22px; }
+    .site-header { position: sticky; top: 0; z-index: 40; background: rgba(17, 36, 27, 0.95); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(212, 155, 53, 0.35); color: var(--cream-text); }
+    .nav-bar { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 14px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 1.1rem; }
+    .brand img { width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--gold); }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 0.9rem; font-weight: 600; }
+    .nav-links a { color: var(--cream-muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--gold-bright); }
+    .nav-cta { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 10px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1408 !important; font-weight: 800; font-size: 0.86rem; border: 1px solid #F2CE7A; }
+    .crumb { padding: 20px 0 8px; font-size: 0.86rem; color: var(--ink-muted); font-weight: 600; }
+    .crumb a { color: var(--gold-deep); }
+    .article-shell { background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 20px; overflow: hidden; margin-top: 10px; box-shadow: 0 12px 30px rgba(44, 29, 17, 0.08); }
+    .article-hero { background: radial-gradient(circle at 75% 40%, rgba(76, 201, 240, 0.28), transparent 60%), linear-gradient(160deg, #071924, var(--canopy)); color: var(--cream-text); padding: 36px 34px; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; align-items: center; border-bottom: 2px solid var(--gold); }
+    .article-hero img { max-height: 142px; margin: 0 auto; object-fit: contain; border-radius: 18px; filter: drop-shadow(0 0 18px rgba(76, 201, 240, 0.45)); }
+    .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 0.84rem; color: var(--cream-muted); }
+    .ver-pill { padding: 4px 12px; border-radius: 999px; font-weight: 800; font-size: 0.8rem; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306; }
+    .article-hero h1 { font-size: clamp(1.5rem, 3.2vw, 2.2rem); color: #FFF9EB; line-height: 1.22; margin-bottom: 10px; }
+    .article-hero p { color: var(--cream-muted); font-size: 0.98rem; }
+    .article-content { padding: 34px; }
+    .article-content p.intro { font-size: 1.02rem; color: var(--ink); margin-bottom: 22px; }
+    .article-content h2 { font-size: 1.28rem; color: var(--canopy); margin-bottom: 14px; }
+    .detail-list { list-style: none; display: grid; gap: 14px; margin-bottom: 28px; }
+    .detail-list li { padding: 16px 18px; border-radius: 12px; background: var(--parchment); border-left: 4px solid var(--gold); font-size: 0.95rem; }
+    .detail-list strong { color: var(--canopy); }
+    .cta-box { background: var(--canopy); color: var(--cream-text); border-radius: 14px; padding: 22px 24px; border: 1.5px solid var(--gold); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .cta-box strong { display: block; font-family: "Cinzel", Georgia, serif; font-size: 1.1rem; color: var(--gold-bright); }
+    .cta-box span { font-size: 0.9rem; color: var(--cream-muted); }
+    .btn-dl { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 11px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306; font-weight: 800; font-size: 0.92rem; }
+    .pager { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 24px; }
+    .pager-link { background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 14px; padding: 16px 18px; display: block; }
+    .pager-link small { display: block; color: var(--gold-deep); font-weight: 700; margin-bottom: 4px; }
+    .pager-link strong { color: var(--canopy); font-size: 0.94rem; }
+    .site-footer { background: var(--canopy); color: var(--cream-muted); padding: 32px 0; border-top: 2px solid var(--gold); font-size: 0.9rem; margin-top: 48px; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-weight: 600; }
+    @media (max-width: 740px) { .nav-links a:not(.nav-cta) { display: none; } .article-hero { grid-template-columns: 1fr; padding: 24px 20px; } .article-content { padding: 22px 20px; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="/" class="brand">
+        <img src="/assets/icon.png" alt="Logo Lembah Agung">
+        <span>Lembah Agung</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/">Beranda</a>
+        <a href="/updates" class="active">Apa yang Baru?</a>
+        <a href="/status">Status Server</a>
+        <a href="/download/LembahAgung-v1.34.4.apk" download class="nav-cta">Unduh v1.34.4</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="crumb"><a href="/">Beranda</a> &rsaquo; <a href="/updates">Apa yang Baru?</a> &rsaquo; v1.34.4</div>
+    <article class="article-shell">
+      <div class="article-hero">
+        <div>
+          <div class="meta-row">
+            <span class="ver-pill">v1.34.4 · Build 63</span>
+            <span>23 Desember 2026</span>
+            <span>Multiplayer &amp; Interaksi P2P</span>
+          </div>
+          <h1>Perbaikan Interaksi P2P, Kontras UI Trade/Chat &amp; Penyatuan Live Party</h1>
+          <p>Pengalaman bermain bersama antar-player kini jauh lebih rapi, jelas terbaca, dan sinkron di sisi client maupun server multiplayer!</p>
+        </div>
+        <img src="/assets/icon.png" alt="Lembah Agung v1.34.4 Multiplayer P2P">
+      </div>
+      <div class="article-content">
+        <p class="intro">Update <strong>v1.34.4</strong> menyempurnakan seluruh antarmuka dan sinkronisasi <strong>interaksi antar-player (P2P)</strong> &mdash; mulai dari keterbacaan UI Chat Pribadi &amp; Trade Langsung, tampilan karakter Pedang Wanita di layar pemain lain, isolasi room interior rumah, hingga penyatuan Live Party dengan Panel Party dan bonus serangan.</p>
+        <h2>Rincian Pembaruan v1.34.4</h2>
+        <ul class="detail-list">
+          <li><strong>Kontras UI Chat Pribadi &amp; Trade Langsung Diperbaiki:</strong> Judul header <em>Chat Pribadi</em> kini menggunakan teks putih tajam di atas gradien ungu gelap, jam pesan pada bubble sendiri lebih terang, dan baris item yang dipilih pada <em>Trade Langsung</em> memakai warna sage lembut (<code>MeadowEmeraldSoft</code>) yang kontras penuh dengan teks tema Royal Parchment.</li>
+          <li><strong>Sinkronisasi Karakter Pedang Wanita &amp; Room Rumah di Server:</strong> Server multiplayer kini mendukung kelas <code>FEMALE_SWORD</code> agar karakter Pedang Wanita tampil akurat di layar pemain lain, serta mendukung room <code>house:&lt;uid&gt;</code> sehingga pemain di dalam interior rumah tidak bocor ke peta Lembah Agung. Pergantian nama karakter juga langsung tersinkron live tanpa perlu relogin.</li>
+          <li><strong>Penyatuan Live Party dengan Panel Party &amp; Bonus ATK:</strong> Mengajak Party lewat tap pemain di peta kini langsung tampil di <strong>Panel Party</strong> (termasuk tombol <em>Samperin</em> &amp; <em>Keluar</em>), pill <code>Party</code> di HUD bisa diklik langsung, dan seluruh anggota Live Party resmi mendapatkan bonus <code>+ATK</code> &amp; loot selain pembagian EXP/drop.</li>
+          <li><strong>Reset Otomatis Saat Disconnect &amp; Antrean Undangan P2P:</strong> Jika sinyal terputus sesaat, status Live Party dan dialog Trade otomatis dibersihkan agar tidak macet. Permintaan Trade, Party, dan Teman yang masuk bersamaan dari beberapa pemain kini masuk ke antrean (tidak lagi saling menimpa).</li>
+        </ul>
+
+        <div class="cta-box">
+          <div>
+            <strong>Pasang Lembah Agung v1.34.4 Sekarang!</strong>
+            <span>Unduh APK resmi Android terbaru (54,0 MB) langsung dari server lembahagung.my.id &mdash; cukup timpa tanpa uninstall.</span>
+          </div>
+          <a href="/download/LembahAgung-v1.34.4.apk" download class="btn-dl">Unduh APK v1.34.4</a>
+        </div>
+
+        <div class="pager">
+          <a href="/updates/v1-34-3-perbaikan-cloud-save-sta-ensiklopedia-mage" class="pager-link">
+            <small>&larr; Artikel Sebelumnya</small>
+            <strong>v1.34.3 &mdash; Perbaikan Cloud Save Bebas PERMISSION_DENIED Saat STA &gt; 100 &amp; Ensiklopedia 30 Tongkat Sihir Mage</strong>
+          </a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>&copy; 2026 Lembah Agung.</div>
+      <div class="footer-links">
+        <a href="/">Beranda</a>
+        <a href="/updates">Apa yang Baru?</a>
+        <a href="/status">Status</a>
+        <a href="/privacy">Privasi</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
