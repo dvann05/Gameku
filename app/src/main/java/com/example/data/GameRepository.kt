@@ -119,14 +119,18 @@ class GameRepository(
         gender: String = CharacterAppearance.GENDER_MALE
     ): Result<PlayerSave> {
         val cleanName = sanitizeName(displayName)
-        val safeGender = if (gender == CharacterAppearance.GENDER_FEMALE_SWORD) {
-            CharacterAppearance.GENDER_FEMALE_SWORD
-        } else {
-            CharacterAppearance.GENDER_MALE
+        val safeGender = when (gender) {
+            CharacterAppearance.GENDER_FEMALE_SWORD -> CharacterAppearance.GENDER_FEMALE_SWORD
+            CharacterAppearance.GENDER_MAGE -> CharacterAppearance.GENDER_MAGE
+            else -> CharacterAppearance.GENDER_MALE
         }
+        val starterWeaponId = if (safeGender == CharacterAppearance.GENDER_MAGE) "staff_01" else "sword_01"
+        val starterInv = PlayerSave().inventory
+            .filterKeys { it != "sword_01" && it != "staff_01" } + (starterWeaponId to 1L)
         val initial = PlayerSave(
             userId = userId,
             displayName = cleanName,
+            inventory = starterInv,
             appearance = CharacterAppearance(
                 gender = safeGender,
                 characterCreated = true

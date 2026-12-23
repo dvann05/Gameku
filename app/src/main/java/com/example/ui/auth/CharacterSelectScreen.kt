@@ -320,20 +320,30 @@ fun CharacterSelectScreen(
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         GenderOptionCard(
-                            label = "Pria (Pedang)",
-                            isFemale = false,
+                            label = "Pria",
+                            sublabel = "Pedang",
+                            gender = CharacterAppearance.GENDER_MALE,
                             selected = newCharGender == CharacterAppearance.GENDER_MALE,
                             onClick = { newCharGender = CharacterAppearance.GENDER_MALE },
                             modifier = Modifier.weight(1f)
                         )
                         GenderOptionCard(
-                            label = "Wanita (Pedang)",
-                            isFemale = true,
+                            label = "Wanita",
+                            sublabel = "Pedang",
+                            gender = CharacterAppearance.GENDER_FEMALE_SWORD,
                             selected = newCharGender == CharacterAppearance.GENDER_FEMALE_SWORD,
                             onClick = { newCharGender = CharacterAppearance.GENDER_FEMALE_SWORD },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GenderOptionCard(
+                            label = "Mage",
+                            sublabel = "Sihir",
+                            gender = CharacterAppearance.GENDER_MAGE,
+                            selected = newCharGender == CharacterAppearance.GENDER_MAGE,
+                            onClick = { newCharGender = CharacterAppearance.GENDER_MAGE },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -568,7 +578,7 @@ private fun CharacterSlotCard9x16(
                 // FILLED SLOT: Vertical 9:16 character showcase card
                 val previewBitmap = rememberCharacterPreviewBitmap(
                     tier = save.appearance.equippedTier,
-                    isFemaleSword = save.appearance.isFemaleSword
+                    gender = save.appearance.gender
                 )
                 Column(
                     modifier = Modifier
@@ -709,12 +719,13 @@ private fun CharacterSlotCard9x16(
 @Composable
 private fun GenderOptionCard(
     label: String,
-    isFemale: Boolean,
+    sublabel: String,
+    gender: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bmp = rememberCharacterPreviewBitmap(tier = 1, isFemaleSword = isFemale)
+    val bmp = rememberCharacterPreviewBitmap(tier = 1, gender = gender)
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -727,9 +738,9 @@ private fun GenderOptionCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             if (bmp != null) {
                 Image(
@@ -737,7 +748,7 @@ private fun GenderOptionCard(
                     contentDescription = label,
                     contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.Medium,
-                    modifier = Modifier.size(52.dp)
+                    modifier = Modifier.size(48.dp)
                 )
             }
             Text(
@@ -748,33 +759,53 @@ private fun GenderOptionCard(
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
+            Text(
+                text = sublabel,
+                fontSize = 9.sp,
+                color = MutedSageText,
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
         }
     }
 }
 
 @Composable
-private fun rememberCharacterPreviewBitmap(tier: Int, isFemaleSword: Boolean): ImageBitmap? {
+private fun rememberCharacterPreviewBitmap(tier: Int, gender: String): ImageBitmap? {
     val context = LocalContext.current
     val safeTier = tier.coerceIn(1, 5)
-    return remember(context, safeTier, isFemaleSword) {
-        val (resId, cols) = if (isFemaleSword) {
-            val femaleRes = when (safeTier) {
-                2 -> R.drawable.spr_char_f_t2_run
-                3 -> R.drawable.spr_char_f_t3_run
-                4 -> R.drawable.spr_char_f_t4_run
-                5 -> R.drawable.spr_char_f_t5_run
-                else -> R.drawable.spr_char_f_sword_run
+    return remember(context, safeTier, gender) {
+        val (resId, cols) = when (gender) {
+            CharacterAppearance.GENDER_FEMALE_SWORD -> {
+                val femaleRes = when (safeTier) {
+                    2 -> R.drawable.spr_char_f_t2_run
+                    3 -> R.drawable.spr_char_f_t3_run
+                    4 -> R.drawable.spr_char_f_t4_run
+                    5 -> R.drawable.spr_char_f_t5_run
+                    else -> R.drawable.spr_char_f_sword_run
+                }
+                femaleRes to 6
             }
-            femaleRes to 6
-        } else {
-            val maleRes = when (safeTier) {
-                2 -> R.drawable.spr_char_t2_run
-                3 -> R.drawable.spr_char_t3_run
-                4 -> R.drawable.spr_char_t4_run
-                5 -> R.drawable.spr_char_t5_run
-                else -> R.drawable.spr_char_t1_run
+            CharacterAppearance.GENDER_MAGE -> {
+                val mageRes = when (safeTier) {
+                    2 -> R.drawable.spr_char_m_t2_run
+                    3 -> R.drawable.spr_char_m_t3_run
+                    4 -> R.drawable.spr_char_m_t4_run
+                    5 -> R.drawable.spr_char_m_t5_run
+                    else -> R.drawable.spr_char_m_t1_run
+                }
+                mageRes to 6
             }
-            maleRes to 4
+            else -> {
+                val maleRes = when (safeTier) {
+                    2 -> R.drawable.spr_char_t2_run
+                    3 -> R.drawable.spr_char_t3_run
+                    4 -> R.drawable.spr_char_t4_run
+                    5 -> R.drawable.spr_char_t5_run
+                    else -> R.drawable.spr_char_t1_run
+                }
+                maleRes to 4
+            }
         }
         runCatching {
             val opts = BitmapFactory.Options().apply { inScaled = false }

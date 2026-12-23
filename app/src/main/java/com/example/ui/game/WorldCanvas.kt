@@ -578,6 +578,9 @@ fun WorldCanvas(
                 )
 
                 drawActionParticles(state.particles)
+            if (state.mageProjectiles.isNotEmpty()) {
+                drawMageProjectiles(state.mageProjectiles, atlas)
+            }
                 drawAmbientAtmosphere(t)
                 drawFrontierClouds(camX, camY, visibleW, visibleH, mapW, mapH, t)
 
@@ -828,6 +831,9 @@ fun WorldCanvas(
 
             // 12a. Action Feedback Particles (wood chips, ore sparks, water splashes, hit/crit bursts)
             drawActionParticles(state.particles)
+            if (state.mageProjectiles.isNotEmpty()) {
+                drawMageProjectiles(state.mageProjectiles, atlas)
+            }
 
             // 12b. Waypoint Directional Guide Arrow
             state.waypoint?.let { wp ->
@@ -2220,11 +2226,17 @@ private fun DrawScope.drawPlayerCharacter(
     val lungeY = if (state.heroAction == HeroActionKind.SWORD) state.facingY * 5f * swingPeak else 0f
 
     val isFemaleSword = state.save.appearance.isFemaleSword
+    val isMageChar = state.save.appearance.isMage
+    val isSixFrameHero = isFemaleSword || isMageChar
     val walkIdx = (kotlin.math.abs((state.walkPhase * 1.15f).toInt())) % 4
     val walkIdx6 = (kotlin.math.abs((state.walkPhase * 1.45f).toInt())) % 6
     val equippedTier = state.save.appearance.equippedTier
-    val tierFrames = if (!isFemaleSword) atlas.getTierCharacterFrames(equippedTier) else null
-    val femaleFrames = if (isFemaleSword) atlas.getFemaleSwordSprites(equippedTier) else null
+    val tierFrames = if (!isSixFrameHero) atlas.getTierCharacterFrames(equippedTier) else null
+    val sixFrames = when {
+        isMageChar -> atlas.getMageSprites(equippedTier)
+        isFemaleSword -> atlas.getFemaleSwordSprites(equippedTier)
+        else -> null
+    }
 
     fun DirectionalSpriteSheet.forFacing(): List<ImageBitmap> = when {
         facingUp -> up
@@ -2234,15 +2246,15 @@ private fun DrawScope.drawPlayerCharacter(
     }
 
     val skill2Casting = state.skill2.active && state.skill2.elapsed < state.skill2.castDuration
-    val currentHeroSprite = if (femaleFrames != null) {
+    val currentHeroSprite = if (sixFrames != null) {
         when {
             skill2Casting -> {
                 val castP = (state.skill2.elapsed / state.skill2.castDuration).coerceIn(0f, 0.999f)
                 val castIdx = (castP * 6f).toInt().coerceIn(0, 5)
-                femaleFrames.skill.forFacing()[castIdx]
+                sixFrames.skill.forFacing()[castIdx]
             }
             state.fishing.active -> {
-                val fishFrames = femaleFrames.fish.forFacing()
+                val fishFrames = sixFrames.fish.forFacing()
                 val fishIdx = when {
                     state.fishing.isWaitingForBite -> ((state.worldTime * 2.2f).toInt() % 3).coerceIn(0, 2)
                     else -> 4 + ((state.worldTime * 6.5f).toInt() % 3).coerceIn(0, 2)
@@ -2252,17 +2264,17 @@ private fun DrawScope.drawPlayerCharacter(
             swingActive -> {
                 val actionIdx6 = (swingProgress * 6f).toInt().coerceIn(0, 5)
                 when (state.heroAction) {
-                    HeroActionKind.SKILL -> femaleFrames.skill.forFacing()[actionIdx6]
-                    HeroActionKind.MINE -> femaleFrames.mine.forFacing()[actionIdx6]
-                    HeroActionKind.CHOP -> femaleFrames.chop.forFacing()[actionIdx6]
-                    HeroActionKind.FARM_HOE -> femaleFrames.hoe.forFacing()[actionIdx6]
-                    HeroActionKind.FARM_WATER, HeroActionKind.FARM_HARVEST -> femaleFrames.harvest.forFacing()[actionIdx6]
-                    HeroActionKind.FISH_CATCH -> femaleFrames.fish.forFacing()[7]
-                    else -> femaleFrames.fight.forFacing()[actionIdx6]
+                    HeroActionKind.SKILL -> sixFrames.skill.forFacing()[actionIdx6]
+                    HeroActionKind.MINE -> sixFrames.mine.forFacing()[actionIdx6]
+                    HeroActionKind.CHOP -> sixFrames.chop.forFacing()[actionIdx6]
+                    HeroActionKind.FARM_HOE -> sixFrames.hoe.forFacing()[actionIdx6]
+                    HeroActionKind.FARM_WATER, HeroActionKind.FARM_HARVEST -> sixFrames.harvest.forFacing()[actionIdx6]
+                    HeroActionKind.FISH_CATCH -> sixFrames.fish.forFacing()[7]
+                    else -> sixFrames.fight.forFacing()[actionIdx6]
                 }
             }
-            state.moving -> femaleFrames.run.forFacing()[walkIdx6]
-            else -> femaleFrames.run.forFacing()[0]
+            state.moving -> sixFrames.run.forFacing()[walkIdx6]
+            else -> sixFrames.run.forFacing()[0]
         }
     } else {
         val tf = tierFrames!!
@@ -2368,8 +2380,8 @@ private fun DrawScope.drawPlayerCharacter(
         val ripR = 10f + ((state.worldTime * 16f) % 18f)
         val ripA = (1f - (ripR - 10f) / 18f).coerceIn(0f, 1f) * 0.55f
         drawOval(Color.White.copy(alpha = ripA), Offset(bobX - ripR, bobY - ripR * 0.42f), Size(ripR * 2f, ripR * 0.84f), style = Stroke(2f))
-        // Wooden fishing rod & line (skip for female sword sprite which already has drawn rod)
-        if (!isFemaleSword) {
+        // Wooden fishing rod & line (skip for female sword & mage sprites which already have drawn rod)
+        if (!isSixFrameHero) {
             drawLine(Color(0xFF7B4F2C), Offset(handX, handY), Offset(rodTipX, rodTipY), strokeWidth = 4.2f)
             drawLine(Color(0xFFEAF7FF).copy(alpha = 0.90f), Offset(rodTipX, rodTipY), Offset(bobX, bobY), strokeWidth = 2f)
         }
@@ -2394,8 +2406,9 @@ private fun DrawScope.drawPlayerCharacter(
     } else null
     val eqWeaponId = state.equippedWeaponId
     val eqWeaponBmp = if (
-        heldBmp == null && eqWeaponId != null && !isMage && !state.fishing.active && !isToolAction && !skill2Casting &&
-        state.save.countOf(eqWeaponId) > 0
+        heldBmp == null && eqWeaponId != null && !state.fishing.active && !isToolAction && !skill2Casting &&
+        state.save.countOf(eqWeaponId) > 0 &&
+        (if (isMageChar) eqWeaponId.startsWith("staff_") else !isMage && eqWeaponId.startsWith("sword_"))
     ) atlas.getItemBitmap(eqWeaponId) else null
 
     // Facing up: weapon is behind the hero's body, so draw it before the sprite
@@ -2694,6 +2707,77 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
     }
 }
 
+private fun DrawScope.drawMageProjectiles(
+    projectiles: List<com.example.game.MageProjectile>,
+    atlas: GameSpriteAtlas
+) {
+    for (p in projectiles) {
+        val frames = if (p.isSkill1) {
+            atlas.getMageSkill1VfxFrames(p.tier)
+        } else {
+            atlas.getMageBasicVfxFrames(p.tier)
+        }
+        if (frames.size < 5) continue
+
+        val dx = p.targetX - p.startX
+        val dy = p.targetY - p.startY
+        val angleDeg = (kotlin.math.atan2(dy, dx) * 180f / PI.toFloat())
+        val baseSize = if (p.isSkill1) 118f else 78f
+
+        when {
+            p.elapsed < 0.055f -> {
+                // Frame 0: Glowing cast orb / rune burst at Mage's hand
+                val scale = 0.72f + (p.elapsed / 0.055f) * 0.35f
+                drawSprite(
+                    bitmap = frames[0],
+                    cx = p.startX,
+                    bottomY = p.startY + (baseSize * scale) * 0.5f,
+                    targetHeight = baseSize * scale,
+                    alpha = 0.96f
+                )
+            }
+            p.elapsed < p.flightDuration -> {
+                // Frames 1 -> 2 -> 3: Ultra-smooth flying comet / expanding arcane wave rotated to exact target angle
+                val t = ((p.elapsed - 0.055f) / (p.flightDuration - 0.055f).coerceAtLeast(0.05f)).coerceIn(0f, 1f)
+                // Smooth ease-out glide
+                val eased = 1f - (1f - t) * (1f - t) * 0.35f
+                val cx = p.startX + dx * eased
+                val cy = p.startY + dy * eased
+                val fIdx = 1 + (t * 3f).toInt().coerceIn(0, 2)
+                val flySize = baseSize * (0.92f + t * 0.24f)
+                withTransform({
+                    rotate(degrees = angleDeg, pivot = Offset(cx, cy))
+                }) {
+                    drawSprite(
+                        bitmap = frames[fIdx],
+                        cx = cx,
+                        bottomY = cy + flySize * 0.5f,
+                        targetHeight = flySize,
+                        alpha = 0.98f
+                    )
+                }
+            }
+            else -> {
+                // Frame 4: Radiant starburst impact explosion / arcane wave shatter on target
+                val impT = ((p.elapsed - p.flightDuration) / p.impactDuration.coerceAtLeast(0.05f)).coerceIn(0f, 1f)
+                val impSize = baseSize * (1.05f + impT * 0.42f)
+                val impAlpha = (1f - impT * 0.85f).coerceIn(0f, 1f)
+                withTransform({
+                    if (p.isSkill1) rotate(degrees = angleDeg, pivot = Offset(p.targetX, p.targetY))
+                }) {
+                    drawSprite(
+                        bitmap = frames[4],
+                        cx = p.targetX,
+                        bottomY = p.targetY + impSize * 0.5f,
+                        targetHeight = impSize,
+                        alpha = impAlpha
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun DrawScope.drawSkill2SkyStrikeVfx(
     s2: com.example.game.ActiveSkill2State,
     feetY: Float,
@@ -2779,11 +2863,16 @@ private fun DrawScope.drawEquippedWeapon(
     swingProgress: Float,
     isCombatSwing: Boolean
 ) {
-    // Mirror for left side; down-facing hero holds sword in screen-left hand
+    // Mirror for left side; down-facing hero holds weapon in screen-left hand
     val mirrored = facingLeft || facingDown
     val side = if (mirrored) -1f else 1f
     val isFemale = state.save.appearance.isFemaleSword
-    val slashAngle = if (isCombatSwing) {
+    val isStaff = weaponId.startsWith("staff_") || state.save.appearance.isMage
+    val castThrust = if (isCombatSwing) sin(swingProgress * PI.toFloat()) else 0f
+    val slashAngle = if (isStaff) {
+        val baseStaffRot = side * if (facingLeft || !facingUp && !facingDown) -26f else -28f
+        baseStaffRot + side * castThrust * 26f
+    } else if (isCombatSwing) {
         side * (112f - swingProgress * 162f)
     } else if (isFemale) {
         side * when {
@@ -2794,8 +2883,10 @@ private fun DrawScope.drawEquippedWeapon(
     } else {
         side * if (facingUp) 18f else 14f
     }
-    val swingReach = if (isCombatSwing) side * 4f else 0f
-    val weapX = cx + swingReach + if (isFemale) {
+    val swingReach = if (isCombatSwing) side * (if (isStaff) 6f * castThrust else 4f) else 0f
+    val weapX = cx + swingReach + if (isStaff) {
+        side * if (facingUp || facingDown) 36f else 34f
+    } else if (isFemale) {
         side * when {
             facingUp -> 18f
             facingDown -> 22f
@@ -2807,7 +2898,9 @@ private fun DrawScope.drawEquippedWeapon(
             else -> 19f
         }
     }
-    val weapY = cy + if (isFemale) {
+    val weapY = cy + if (isStaff) {
+        (if (facingUp || facingDown) 14f else 12f) - castThrust * 7f
+    } else if (isFemale) {
         when {
             facingUp -> -8f
             facingDown -> -8f
@@ -2818,7 +2911,7 @@ private fun DrawScope.drawEquippedWeapon(
     }
 
     val weaponFx = GameCatalog.weaponEffectById[weaponId]
-    if (isCombatSwing && weaponFx != null) {
+    if (isCombatSwing && !isStaff && weaponFx != null) {
         val fxColor = Color(weaponFx.effectType.fxColorHex)
         val qualityScale = when (weaponFx.quality) {
             com.example.data.WeaponQuality.BIASA -> 0.85f
@@ -2855,7 +2948,9 @@ private fun DrawScope.drawEquippedWeapon(
             drawCircle(fxColor.copy(alpha = sparkAlpha), sparkR, Offset(cx + cos(a) * dist, cy + sin(a) * dist))
         }
     }
-    val swordHeight = if (isFemale) {
+    val swordHeight = if (isStaff) {
+        68f + castThrust * 4f
+    } else if (isFemale) {
         if (isCombatSwing) 52f else 44f
     } else {
         if (isCombatSwing) 56f else 48f

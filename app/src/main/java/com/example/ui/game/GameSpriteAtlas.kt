@@ -585,6 +585,96 @@ class GameSpriteAtlas(private val resources: Resources) {
     private val skill2CharCache = HashMap<Int, DirectionalSpriteSheet>(5)
     private val skill2VfxCache = HashMap<Int, List<ImageBitmap>>(5)
     private val femaleSwordCache = HashMap<Int, FemaleSwordSpriteSet>(5)
+    private val mageSpriteCache = HashMap<Int, FemaleSwordSpriteSet>(5)
+    private val mageBasicVfxCache = HashMap<Int, List<ImageBitmap>>(5)
+    private val mageSkill1VfxCache = HashMap<Int, List<ImageBitmap>>(5)
+
+    fun getMageBasicVfxFrames(tier: Int): List<ImageBitmap> {
+        val t = tier.coerceIn(1, 5)
+        return mageBasicVfxCache.getOrPut(t) {
+            val resId = when (t) {
+                2 -> R.drawable.spr_vfx_mage_basic_t2
+                3 -> R.drawable.spr_vfx_mage_basic_t3
+                4 -> R.drawable.spr_vfx_mage_basic_t4
+                5 -> R.drawable.spr_vfx_mage_basic_t5
+                else -> R.drawable.spr_vfx_mage_basic_t1
+            }
+            loadGridFrames(resId, cols = 5, rows = 1)
+        }
+    }
+
+    fun getMageSkill1VfxFrames(tier: Int): List<ImageBitmap> {
+        val t = tier.coerceIn(1, 5)
+        return mageSkill1VfxCache.getOrPut(t) {
+            val resId = when (t) {
+                2 -> R.drawable.spr_vfx_mage_skill1_t2
+                3 -> R.drawable.spr_vfx_mage_skill1_t3
+                4 -> R.drawable.spr_vfx_mage_skill1_t4
+                5 -> R.drawable.spr_vfx_mage_skill1_t5
+                else -> R.drawable.spr_vfx_mage_skill1_t1
+            }
+            loadGridFrames(resId, cols = 5, rows = 1)
+        }
+    }
+
+    fun getMageSprites(tier: Int = 1): FemaleSwordSpriteSet {
+        val resolvedTier = tier.coerceIn(1, 5)
+        mageSpriteCache[resolvedTier]?.let { return it }
+        val set = when (resolvedTier) {
+            2 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_m_t2_fish, cols = 8, rows = 4)
+            )
+            3 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_m_t3_fish, cols = 8, rows = 4)
+            )
+            4 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_m_t4_fish, cols = 8, rows = 4)
+            )
+            5 -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_m_t5_fish, cols = 8, rows = 4)
+            )
+            else -> FemaleSwordSpriteSet(
+                run = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_run, cols = 6, rows = 4),
+                fight = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_fight, cols = 6, rows = 4),
+                skill = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_skill, cols = 6, rows = 4),
+                mine = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_mine, cols = 6, rows = 4),
+                chop = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_chop, cols = 6, rows = 4),
+                hoe = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_hoe, cols = 6, rows = 4),
+                harvest = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_harvest, cols = 6, rows = 4),
+                fish = loadSpriteSheetGrid(R.drawable.spr_char_m_t1_fish, cols = 8, rows = 4)
+            )
+        }
+        mageSpriteCache[resolvedTier] = set
+        return set
+    }
 
     fun getFemaleSwordSprites(tier: Int = 1): FemaleSwordSpriteSet {
         val resolvedTier = tier.coerceIn(1, 5)

@@ -140,6 +140,9 @@ data class CharacterAppearance(
     val isFemaleSword: Boolean
         get() = gender == GENDER_FEMALE_SWORD
 
+    val isMage: Boolean
+        get() = gender == GENDER_MAGE
+
     fun toMap(): Map<String, Any> {
         val out = LinkedHashMap<String, Any>(10)
         out["gender"] = gender
@@ -159,11 +162,16 @@ data class CharacterAppearance(
     companion object {
         const val GENDER_MALE = "male"
         const val GENDER_FEMALE_SWORD = "female_sword"
+        const val GENDER_MAGE = "mage"
 
         fun fromMap(map: Map<*, *>?): CharacterAppearance {
             if (map == null) return CharacterAppearance()
             val rawGender = (map["gender"] as? String)?.takeIf { it.isNotBlank() } ?: GENDER_MALE
-            val validGender = if (rawGender == GENDER_FEMALE_SWORD) GENDER_FEMALE_SWORD else GENDER_MALE
+            val validGender = when (rawGender) {
+                GENDER_FEMALE_SWORD -> GENDER_FEMALE_SWORD
+                GENDER_MAGE -> GENDER_MAGE
+                else -> GENDER_MALE
+            }
             return CharacterAppearance(
                 skinId = (map["skinId"] as? String)?.takeIf { it.isNotBlank() } ?: "skin_warm",
                 hairStyle = (map["hairStyle"] as? String)?.takeIf { it.isNotBlank() } ?: "pendek",

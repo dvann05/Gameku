@@ -244,6 +244,38 @@ fun itemIconRes(itemId: String): Int? = when (itemId) {
     "sword_28" -> R.drawable.ico_sword_28
     "sword_29" -> R.drawable.ico_sword_29
     "sword_30" -> R.drawable.ico_sword_30
+
+    // 30 Mage Staves
+    "staff_01" -> R.drawable.ico_staff_01
+    "staff_02" -> R.drawable.ico_staff_02
+    "staff_03" -> R.drawable.ico_staff_03
+    "staff_04" -> R.drawable.ico_staff_04
+    "staff_05" -> R.drawable.ico_staff_05
+    "staff_06" -> R.drawable.ico_staff_06
+    "staff_07" -> R.drawable.ico_staff_07
+    "staff_08" -> R.drawable.ico_staff_08
+    "staff_09" -> R.drawable.ico_staff_09
+    "staff_10" -> R.drawable.ico_staff_10
+    "staff_11" -> R.drawable.ico_staff_11
+    "staff_12" -> R.drawable.ico_staff_12
+    "staff_13" -> R.drawable.ico_staff_13
+    "staff_14" -> R.drawable.ico_staff_14
+    "staff_15" -> R.drawable.ico_staff_15
+    "staff_16" -> R.drawable.ico_staff_16
+    "staff_17" -> R.drawable.ico_staff_17
+    "staff_18" -> R.drawable.ico_staff_18
+    "staff_19" -> R.drawable.ico_staff_19
+    "staff_20" -> R.drawable.ico_staff_20
+    "staff_21" -> R.drawable.ico_staff_21
+    "staff_22" -> R.drawable.ico_staff_22
+    "staff_23" -> R.drawable.ico_staff_23
+    "staff_24" -> R.drawable.ico_staff_24
+    "staff_25" -> R.drawable.ico_staff_25
+    "staff_26" -> R.drawable.ico_staff_26
+    "staff_27" -> R.drawable.ico_staff_27
+    "staff_28" -> R.drawable.ico_staff_28
+    "staff_29" -> R.drawable.ico_staff_29
+    "staff_30" -> R.drawable.ico_staff_30
     // 16 House Interior Furniture Icons
     "furn_chair" -> R.drawable.ico_furn_chair
     "furn_chest" -> R.drawable.ico_furn_chest

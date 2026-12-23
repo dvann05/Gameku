@@ -188,14 +188,20 @@ fun AnimatedTierCharacterPreview(
     fightMode: Boolean,
     atlas: GameSpriteAtlas,
     isFemaleSword: Boolean = false,
+    isMage: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val tierDef = CharacterTiers.byTier(tier)
-    val frames = remember(tier, isFemaleSword) {
-        if (!isFemaleSword) atlas.getTierCharacterFrames(tier) else null
+    val isSixFrame = isFemaleSword || isMage
+    val frames = remember(tier, isSixFrame) {
+        if (!isSixFrame) atlas.getTierCharacterFrames(tier) else null
     }
-    val femaleFrames = remember(tier, isFemaleSword) {
-        if (isFemaleSword) atlas.getFemaleSwordSprites(tier) else null
+    val sixFrames = remember(tier, isFemaleSword, isMage) {
+        when {
+            isMage -> atlas.getMageSprites(tier)
+            isFemaleSword -> atlas.getFemaleSwordSprites(tier)
+            else -> null
+        }
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "tier_char_preview")
@@ -234,10 +240,10 @@ fun AnimatedTierCharacterPreview(
             style = Stroke(width = 2.5f)
         )
 
-        val bmp = if (femaleFrames != null) {
+        val bmp = if (sixFrames != null) {
             val idx6 = ((animTime * if (fightMode) 8.5f else 7.2f).toInt()) % 6
-            val sheet = if (fightMode) femaleFrames.fight else femaleFrames.run
-            // Melangkah / bertarung menghadap ke depan saat video preview belum tersedia
+            val sheet = if (fightMode) sixFrames.fight else sixFrames.run
+            // Melangkah / menyerang menghadap ke depan saat video preview belum tersedia
             sheet.down[idx6]
         } else {
             val tf = frames!!
@@ -442,7 +448,11 @@ fun WardrobePanel(
     val isUnlocked = CharacterTiers.isUnlocked(previewTier, save.level)
     val isEquipped = save.appearance.equippedTier == previewTier
 
-    val charLabel = if (save.appearance.isFemaleSword) "Perempuan (Pedang)" else "Pria (Pedang)"
+    val charLabel = when {
+        save.appearance.isMage -> "Mage (Sihir)"
+        save.appearance.isFemaleSword -> "Perempuan (Pedang)"
+        else -> "Pria (Pedang)"
+    }
     PanelModalFrame(
         title = "Kostum & Toko Teleportasi",
         subtitle = "$charLabel • Level ${save.level} • Tier 1–5 & Efek Teleportasi",
@@ -505,7 +515,7 @@ fun WardrobePanel(
                         )
                     }
 
-                    val previewVideoRes = if (save.appearance.isFemaleSword) {
+                    val previewVideoRes = if (save.appearance.isFemaleSword || save.appearance.isMage) {
                         null
                     } else {
                         when (previewTier) {
@@ -545,6 +555,7 @@ fun WardrobePanel(
                             fightMode = fightMode,
                             atlas = atlas,
                             isFemaleSword = save.appearance.isFemaleSword,
+                            isMage = save.appearance.isMage,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -613,11 +624,11 @@ fun WardrobePanel(
                     val unlocked = CharacterTiers.isUnlocked(tierDef.tier, save.level)
                     val equipped = save.appearance.equippedTier == tierDef.tier
                     val isSelected = previewTier == tierDef.tier
-                    val thumb = remember(tierDef.tier, save.appearance.isFemaleSword) {
-                        if (save.appearance.isFemaleSword) {
-                            atlas.getFemaleSwordSprites(tierDef.tier).run.down[0]
-                        } else {
-                            atlas.getTierCharacterFrames(tierDef.tier).down[0]
+                    val thumb = remember(tierDef.tier, save.appearance.gender) {
+                        when {
+                            save.appearance.isMage -> atlas.getMageSprites(tierDef.tier).run.down[0]
+                            save.appearance.isFemaleSword -> atlas.getFemaleSwordSprites(tierDef.tier).run.down[0]
+                            else -> atlas.getTierCharacterFrames(tierDef.tier).down[0]
                         }
                     }
 
@@ -781,11 +792,11 @@ fun TeleportEffectShopContent(
                     )
                 }
 
-                val heroBmp = remember(save.appearance.equippedTier, save.appearance.isFemaleSword) {
-                    if (save.appearance.isFemaleSword) {
-                        atlas.getFemaleSwordSprites(save.appearance.equippedTier).run.down[0]
-                    } else {
-                        atlas.getTierCharacterFrames(save.appearance.equippedTier).down[0]
+                val heroBmp = remember(save.appearance.equippedTier, save.appearance.gender) {
+                    when {
+                        save.appearance.isMage -> atlas.getMageSprites(save.appearance.equippedTier).run.down[0]
+                        save.appearance.isFemaleSword -> atlas.getFemaleSwordSprites(save.appearance.equippedTier).run.down[0]
+                        else -> atlas.getTierCharacterFrames(save.appearance.equippedTier).down[0]
                     }
                 }
                 val tpTier = tpTierFor(selectedDef.id)

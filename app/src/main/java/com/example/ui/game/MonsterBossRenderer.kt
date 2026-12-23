@@ -747,8 +747,9 @@ fun DrawScope.drawPartyTeammate(
         drawCircle(Color.White, 2.8f, Offset(bobX, bobY + 2f))
     }
 
-    // Choose authentic 4-directional tier sprite (including female sword 6/8-frame sheets!)
+    // Choose authentic 4-directional tier sprite (including female sword & mage 6/8-frame sheets!)
     val isFemaleSword = member.heroClass == "FEMALE_SWORD"
+    val isMage = member.heroClass == "MAGE"
     val tier = member.equippedTier.coerceIn(1, 5)
     fun DirectionalSpriteSheet.forFacing(): List<androidx.compose.ui.graphics.ImageBitmap> = when {
         facingUp -> up
@@ -760,23 +761,27 @@ fun DrawScope.drawPartyTeammate(
     val walkIdx6 = ((visual.walkPhase * 5.2f).toInt() % 6 + 6) % 6
     val actionIdx = (swingProgress * 4f).toInt().coerceIn(0, 3)
     val actionIdx6 = (swingProgress * 6f).toInt().coerceIn(0, 5)
-    val sprite = if (isFemaleSword) {
-        val f = atlas.getFemaleSwordSprites(tier)
+    val sixSet = when {
+        isMage -> atlas.getMageSprites(tier)
+        isFemaleSword -> atlas.getFemaleSwordSprites(tier)
+        else -> null
+    }
+    val sprite = if (sixSet != null) {
         when {
-            isFishing -> f.fish.forFacing()[((t * 2.5f).toInt() % 3).coerceIn(0, 2)]
-            isFishCatch -> f.fish.forFacing()[7]
-            isMine -> f.mine.forFacing()[actionIdx6]
-            isChop -> f.chop.forFacing()[actionIdx6]
-            isHoe -> f.hoe.forFacing()[actionIdx6]
-            isWater || isHarvest -> f.harvest.forFacing()[actionIdx6]
+            isFishing -> sixSet.fish.forFacing()[((t * 2.5f).toInt() % 3).coerceIn(0, 2)]
+            isFishCatch -> sixSet.fish.forFacing()[7]
+            isMine -> sixSet.mine.forFacing()[actionIdx6]
+            isChop -> sixSet.chop.forFacing()[actionIdx6]
+            isHoe -> sixSet.hoe.forFacing()[actionIdx6]
+            isWater || isHarvest -> sixSet.harvest.forFacing()[actionIdx6]
             isSkill2Casting -> {
                 val castProgress = if (visual.skill2Elapsed in 0f..1.0f) visual.skill2Elapsed else ((t * 1.5f) % 1f)
-                f.skill.forFacing()[(castProgress * 6f).toInt().coerceIn(0, 5)]
+                sixSet.skill.forFacing()[(castProgress * 6f).toInt().coerceIn(0, 5)]
             }
-            isSkill -> f.skill.forFacing()[actionIdx6]
-            isCombatSwing && swingActive -> f.fight.forFacing()[actionIdx6]
-            visual.isMoving -> f.run.forFacing()[walkIdx6]
-            else -> f.run.forFacing()[0]
+            isSkill -> sixSet.skill.forFacing()[actionIdx6]
+            isCombatSwing && swingActive -> sixSet.fight.forFacing()[actionIdx6]
+            visual.isMoving -> sixSet.run.forFacing()[walkIdx6]
+            else -> sixSet.run.forFacing()[0]
         }
     } else {
         val tierFrames = atlas.getTierCharacterFrames(tier)
@@ -819,9 +824,11 @@ fun DrawScope.drawPartyTeammate(
         }
     }
 
-    // Hide sword during fishing / mining / chopping / farming / Skill 2 casting actions (exact match with local player!)
+    // Show matching equipped weapon (staff for Mage, sword for Sword characters) except during tools/fishing/Skill 2
     val eqWeaponBmp = if (!isFishing && !isToolAction && !isSkill2Casting) {
-        member.weaponId.takeIf { it.isNotBlank() }?.let { atlas.getItemBitmap(it) }
+        member.weaponId.takeIf { id ->
+            id.isNotBlank() && (if (isMage) id.startsWith("staff_") else id.startsWith("sword_"))
+        }?.let { atlas.getItemBitmap(it) }
     } else null
     val weaponBehind = facingUp && !isCombatSwing
 
@@ -829,7 +836,12 @@ fun DrawScope.drawPartyTeammate(
         val bmp = eqWeaponBmp ?: return
         val mirrored = facingLeft || facingDown
         val side = if (mirrored) -1f else 1f
-        val slashAngle = if (isCombatSwing && swingActive) {
+        val isStaff = isMage || member.weaponId.startsWith("staff_")
+        val castThrust = if (isCombatSwing && swingActive) sin(swingProgress * PI.toFloat()) else 0f
+        val slashAngle = if (isStaff) {
+            val baseStaffRot = side * if (facingUp || facingDown) -28f else -26f
+            baseStaffRot + side * castThrust * 26f
+        } else if (isCombatSwing && swingActive) {
             side * (112f - swingProgress * 162f)
         } else if (isFemaleSword) {
             side * when {
@@ -840,8 +852,10 @@ fun DrawScope.drawPartyTeammate(
         } else {
             side * if (facingUp) 18f else 14f
         }
-        val swingReach = if (isCombatSwing && swingActive) side * 4f else 0f
-        val weapX = cx + swingReach + if (isFemaleSword) {
+        val swingReach = if (isCombatSwing && swingActive) side * (if (isStaff) 6f * castThrust else 4f) else 0f
+        val weapX = cx + swingReach + if (isStaff) {
+            side * if (facingUp || facingDown) 36f else 34f
+        } else if (isFemaleSword) {
             side * when {
                 facingUp -> 18f
                 else -> 22f
@@ -849,7 +863,9 @@ fun DrawScope.drawPartyTeammate(
         } else {
             side * if (facingUp) 17f else 19f
         }
-        val weapY = cy + if (isFemaleSword) {
+        val weapY = cy + if (isStaff) {
+            (if (facingUp || facingDown) 14f else 12f) - castThrust * 7f
+        } else if (isFemaleSword) {
             when {
                 facingUp -> -8f
                 facingDown -> -8f
@@ -887,7 +903,9 @@ fun DrawScope.drawPartyTeammate(
                 style = Stroke(width = 6.5f, cap = StrokeCap.Round)
             )
         }
-        val swordHeight = if (isFemaleSword) {
+        val swordHeight = if (isStaff) {
+            68f + castThrust * 4f
+        } else if (isFemaleSword) {
             if (isCombatSwing && swingActive) 52f else 44f
         } else {
             if (isCombatSwing && swingActive) 56f else 48f

@@ -156,6 +156,21 @@ data class ActiveSkill2State(
     val tier: Int = 1
 )
 
+data class MageProjectile(
+    val id: Long,
+    val startX: Float,
+    val startY: Float,
+    val targetX: Float,
+    val targetY: Float,
+    val elapsed: Float = 0f,
+    val flightDuration: Float = 0.28f,
+    val impactDuration: Float = 0.18f,
+    val tier: Int = 1,
+    val isSkill1: Boolean = false
+) {
+    val totalDuration: Float get() = flightDuration + impactDuration
+}
+
 data class WorkshopJob(
     val jobId: Long,
     val workshopId: String,
@@ -192,6 +207,7 @@ data class GameWorldUiState(
     val skillCooldown: Float = 0f,
     val skill2: ActiveSkill2State = ActiveSkill2State(),
     val skill2Cooldown: Float = 0f,
+    val mageProjectiles: List<MageProjectile> = emptyList(),
     val playerHp: Int = 116,
     val maxPlayerHp: Int = 116,
     val playerMp: Int = 65,
@@ -744,7 +760,12 @@ class GameViewModel(
             val result = repository.loadOrCreateSave(currentUserId, initialDisplayName, slotId = slotId)
             result.fold(
                 onSuccess = { loadedRaw ->
-                    val loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
+                    var loaded = ensureQuestPeriodsReset(loadedRaw, System.currentTimeMillis())
+                    // Pastikan karakter Mage wajib langsung punya tongkat dasar (staff_01)
+                    if (loaded.appearance.isMage && loaded.inventory.keys.none { it.startsWith("staff_") && loaded.countOf(it) > 0 }) {
+                        loaded = loaded.addItem("staff_01", 1).withRecomputedPower()
+                        repository.persistLocalSave(loaded, sync = false, slotId = slotId)
+                    }
                     val loadedFurn = repository.loadLocalFurniture(currentUserId, slotId = slotId)
                     val animalPos = buildAnimalWorldPositions(loaded.animals, loaded.pasturePens)
                     val maxHp = computeMaxHp(loaded)
@@ -757,6 +778,8 @@ class GameViewModel(
                             inEstate = false,
                             inHouseInterior = false,
                             heldItemId = null,
+                            useMageClass = loaded.appearance.isMage,
+                            mageProjectiles = emptyList(),
                             save = loaded,
                             houseFurniture = loadedFurn,
                             equippedWeaponId = resolveEquippedWeapon(null, loaded),
@@ -772,7 +795,11 @@ class GameViewModel(
                     multiplayerClient.start(
                         displayName = loaded.displayName,
                         level = loaded.level.toInt(),
-                        heroClass = if (loaded.appearance.isFemaleSword) "FEMALE_SWORD" else if (snap.useMageClass) "MAGE" else "WARRIOR",
+                        heroClass = when {
+                            loaded.appearance.isMage -> "MAGE"
+                            loaded.appearance.isFemaleSword -> "FEMALE_SWORD"
+                            else -> "WARRIOR"
+                        },
                         weaponId = snap.equippedWeaponId.orEmpty(),
                         x = snap.playerX,
                         y = snap.playerY,
@@ -2694,7 +2721,11 @@ class GameViewModel(
                         y = py,
                         facing = mpFacing,
                         action = mpAction,
-                        heroClass = if (state.save.appearance.isFemaleSword) "FEMALE_SWORD" else if (state.useMageClass) "MAGE" else "WARRIOR",
+                        heroClass = when {
+                            updatedSave.appearance.isMage -> "MAGE"
+                            updatedSave.appearance.isFemaleSword -> "FEMALE_SWORD"
+                            else -> "WARRIOR"
+                        },
                         weaponId = state.equippedWeaponId.orEmpty(),
                         level = updatedSave.level.toInt(),
                         nowMs = nowMs,
@@ -2782,6 +2813,15 @@ class GameViewModel(
                         }
                     }
 
+                    val updatedProjectiles = if (state.mageProjectiles.isEmpty()) {
+                        state.mageProjectiles
+                    } else {
+                        state.mageProjectiles.mapNotNull { proj ->
+                            val nextE = proj.elapsed + dt
+                            if (nextE >= proj.totalDuration) null else proj.copy(elapsed = nextE)
+                        }
+                    }
+
                     state.copy(
                         save = updatedSave,
                         houseNpc = nextHouseNpc,
@@ -2793,6 +2833,7 @@ class GameViewModel(
                         walkPhase = walkPhase,
                         moving = isMoving,
                         swingTimer = max(0f, state.swingTimer - dt),
+                        mageProjectiles = updatedProjectiles,
                         skillFlashTimer = max(0f, state.skillFlashTimer - dt),
                         skillCooldown = max(0f, state.skillCooldown - dt),
                         skill2 = nextSkill2,
@@ -2875,9 +2916,34 @@ class GameViewModel(
 
         val target = state.nearbyTarget
         if (target == null) {
-            emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.65f)
-            _uiState.update { it.copy(swingTimer = 0.28f, heroAction = HeroActionKind.SWORD) }
-            showBanner("Dekati monster, pohon, tambang, lahan, ternak, dermaga, atau warga!")
+            val isMage = state.save.appearance.isMage
+            emitSfx(if (isMage) SfxType.MAGIC else SfxType.SWORD, volume = 0.65f)
+            if (isMage && !state.inEstate && !state.inHouseInterior) {
+                val len = hypot(state.facingX, state.facingY).coerceAtLeast(0.01f)
+                val dirX = state.facingX / len
+                val dirY = state.facingY / len
+                val proj = MageProjectile(
+                    id = System.nanoTime(),
+                    startX = state.playerX + dirX * 24f,
+                    startY = state.playerY - 22f + dirY * 10f,
+                    targetX = state.playerX + dirX * 245f,
+                    targetY = state.playerY - 18f + dirY * 245f,
+                    flightDuration = 0.28f,
+                    impactDuration = 0.16f,
+                    tier = state.save.appearance.equippedTier,
+                    isSkill1 = false
+                )
+                _uiState.update {
+                    it.copy(
+                        swingTimer = 0.36f,
+                        heroAction = HeroActionKind.SWORD,
+                        mageProjectiles = (it.mageProjectiles + proj).takeLast(16)
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(swingTimer = 0.28f, heroAction = HeroActionKind.SWORD) }
+                showBanner("Dekati monster, pohon, tambang, lahan, ternak, dermaga, atau warga!")
+            }
             return
         }
 
@@ -2946,20 +3012,72 @@ class GameViewModel(
 
         val px = state.playerX
         val py = state.playerY
-        val hitMonsters = state.monsters.filter { it.isAlive && WorldLayout.distance(px, py, it.x, it.y) <= 210f }
+        val isMage = state.save.appearance.isMage
+        val monsterSkillRange = if (isMage) 350f else 210f
+        val bossSkillRange = if (isMage) 420f else 275f
+        val hitMonsters = state.monsters
+            .filter { it.isAlive && WorldLayout.distance(px, py, it.x, it.y) <= monsterSkillRange }
+            .sortedBy { WorldLayout.distance(px, py, it.x, it.y) }
         val activeRaid = currentActiveRaid()
-        val nearRaid = activeRaid != null && WorldLayout.distance(px, py, state.bossX, state.bossY) <= 275f
+        val nearRaid = activeRaid != null && WorldLayout.distance(px, py, state.bossX, state.bossY) <= bossSkillRange
+
+        var newFx = state.facingX
+        var newFy = state.facingY
+        val skillProjectiles = mutableListOf<MageProjectile>()
+        if (isMage) {
+            val tier = state.save.appearance.equippedTier
+            val primaryTargetPos: Pair<Float, Float>? = when {
+                nearRaid && (hitMonsters.isEmpty() || WorldLayout.distance(px, py, state.bossX, state.bossY) <= WorldLayout.distance(px, py, hitMonsters.first().x, hitMonsters.first().y)) ->
+                    state.bossX to (state.bossY - 36f)
+                hitMonsters.isNotEmpty() ->
+                    hitMonsters.first().x to (hitMonsters.first().y - 18f)
+                else -> null
+            }
+            if (primaryTargetPos != null) {
+                val dx = primaryTargetPos.first - px
+                val dy = primaryTargetPos.second - py
+                val d = hypot(dx, dy).coerceAtLeast(1f)
+                newFx = dx / d
+                newFy = dy / d
+            }
+            val waveTargets = mutableListOf<Pair<Float, Float>>()
+            if (nearRaid) waveTargets += state.bossX to (state.bossY - 36f)
+            hitMonsters.take(3).forEach { m -> waveTargets += m.x to (m.y - 18f) }
+            if (waveTargets.isEmpty()) {
+                val len = hypot(newFx, newFy).coerceAtLeast(0.01f)
+                waveTargets += (px + (newFx / len) * 280f) to (py - 18f + (newFy / len) * 280f)
+            }
+            for ((idx, tPos) in waveTargets.withIndex()) {
+                val dx = tPos.first - px
+                val dy = tPos.second - py
+                val d = hypot(dx, dy).coerceAtLeast(1f)
+                skillProjectiles += MageProjectile(
+                    id = System.nanoTime() + idx,
+                    startX = px + (dx / d) * 26f,
+                    startY = py - 24f + (dy / d) * 10f,
+                    targetX = tPos.first,
+                    targetY = tPos.second,
+                    flightDuration = 0.34f,
+                    impactDuration = 0.22f,
+                    tier = tier,
+                    isSkill1 = true
+                )
+            }
+        }
 
         emitSfx(SfxType.SKILL, volume = 0.88f, pitchJitter = 0.03f)
         _uiState.update {
             it.copy(
                 playerMp = (it.playerMp - mpCost).coerceAtLeast(0),
+                facingX = newFx,
+                facingY = newFy,
                 swingTimer = 0.44f,
                 heroAction = HeroActionKind.SKILL,
                 skillFlashTimer = 0.55f,
                 skillCooldown = 4.5f,
+                mageProjectiles = (it.mageProjectiles + skillProjectiles).takeLast(18),
                 popups = it.popups + createPopup(
-                    if (it.useMageClass) "LINGKARAN AETHER! (-$mpCost MP)" else "TEBASAN AETHER! (-$mpCost MP)",
+                    if (isMage) "GELOMBANG AETHER! (-$mpCost MP)" else "TEBASAN AETHER! (-$mpCost MP)",
                     px,
                     py - 58f,
                     0xFF4FC3F7
@@ -3110,11 +3228,13 @@ class GameViewModel(
         }
     }
 
-    /** Keeps the current weapon if still owned, otherwise auto-equips the strongest owned sword. */
+    /** Keeps the current weapon if still owned & matches class (staff for Mage, sword for Sword), otherwise auto-equips strongest matching weapon. */
     private fun resolveEquippedWeapon(current: String?, save: PlayerSave): String? {
-        if (current != null && save.countOf(current) > 0) return current
+        val isMage = save.appearance.isMage
+        fun matchesClass(id: String): Boolean = if (isMage) id.startsWith("staff_") else id.startsWith("sword_")
+        if (current != null && matchesClass(current) && save.countOf(current) > 0) return current
         return GameCatalog.itemById.values
-            .filter { it.category == ItemCategory.WEAPON && save.countOf(it.id) > 0 }
+            .filter { it.category == ItemCategory.WEAPON && matchesClass(it.id) && save.countOf(it.id) > 0 }
             .maxByOrNull { it.powerValue }
             ?.id
     }
@@ -3128,8 +3248,9 @@ class GameViewModel(
         val bossMult = if (isBoss) 1f + ((wFx?.bossBonusPercent ?: 0) / 100f) else 1f
         val buffAtkMult = 1f + (_uiState.value.activeBuff.atkBonusPercent / 100f)
         val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
-        val strMult = if (!isSkill) 1f + (save.statStr * 0.008f) else 1f
-        val intMult = if (isSkill) 1f + (save.statInt * 0.009f) else 1f
+        val isMage = save.appearance.isMage
+        val strMult = if (!isSkill && !isMage) 1f + (save.statStr * 0.008f) else 1f
+        val intMult = if (isSkill || isMage) 1f + (save.statInt * 0.009f) else 1f
         val lukCrit = (save.statLuk * 0.0035f).coerceAtMost(0.25f)
         val skillMult = if (isSkill) 1.85f else 1.0f
         val critChance = (0.18f + save.swordLevel * 0.03f + (wFx?.critBonus ?: 0f) + lukCrit).coerceAtMost(0.85f)
@@ -3214,21 +3335,42 @@ class GameViewModel(
             } else it
         }
 
+        val isMage = state.save.appearance.isMage
         if (!isSkill) {
-            emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
+            emitSfx(if (isMage) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
         }
         emitSfx(SfxType.HIT, volume = if (isCrit) 0.88f else 0.72f)
         if (killed) {
             emitSfx(SfxType.DEFEAT, volume = 0.84f, pitchJitter = 0.04f)
         }
 
+        val dxMon = mon.x - state.playerX
+        val dyMon = mon.y - state.playerY
+        val distMon = hypot(dxMon, dyMon).coerceAtLeast(1f)
+        val newProj = if (isMage && !isSkill) {
+            MageProjectile(
+                id = System.nanoTime(),
+                startX = state.playerX + (dxMon / distMon) * 24f,
+                startY = state.playerY - 22f + (dyMon / distMon) * 10f,
+                targetX = mon.x,
+                targetY = mon.y - 18f,
+                flightDuration = (distMon / 980f).coerceIn(0.18f, 0.34f),
+                impactDuration = 0.18f,
+                tier = state.save.appearance.equippedTier,
+                isSkill1 = false
+            )
+        } else null
+
         val hitParticles = spawnActionParticles(if (isCrit) "crit" else "hit", mon.x, mon.y - 16f, if (isCrit) 12 else 7)
         _uiState.update {
             it.copy(
                 save = updatedSave,
                 monsters = updatedMonsters,
-                swingTimer = if (isSkill) it.swingTimer else 0.30f,
+                facingX = if (isMage && !isSkill) dxMon / distMon else it.facingX,
+                facingY = if (isMage && !isSkill) dyMon / distMon else it.facingY,
+                swingTimer = if (isSkill) it.swingTimer else if (isMage) 0.36f else 0.30f,
                 heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
+                mageProjectiles = if (newProj != null) (it.mageProjectiles + newProj).takeLast(18) else it.mageProjectiles,
                 popups = it.popups + newPopups,
                 particles = (it.particles + hitParticles).takeLast(72),
                 screenShakeTimer = if (isCrit || isSkill) 0.16f else it.screenShakeTimer,
@@ -3259,10 +3401,27 @@ class GameViewModel(
         val (dmg, isCrit, wFx) = computeCombatDamage(state.save, isSkill, isBoss = true)
         val bx = state.bossX
         val by = state.bossY
+        val isMage = state.save.appearance.isMage
         if (!isSkill) {
-            emitSfx(if (state.useMageClass) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
+            emitSfx(if (isMage) SfxType.MAGIC else SfxType.SWORD, volume = 0.76f)
         }
         emitSfx(SfxType.HIT, volume = if (isCrit) 0.90f else 0.76f)
+        val dxBoss = bx - state.playerX
+        val dyBoss = by - state.playerY
+        val distBoss = hypot(dxBoss, dyBoss).coerceAtLeast(1f)
+        val bossProj = if (isMage && !isSkill) {
+            MageProjectile(
+                id = System.nanoTime(),
+                startX = state.playerX + (dxBoss / distBoss) * 24f,
+                startY = state.playerY - 22f + (dyBoss / distBoss) * 10f,
+                targetX = bx,
+                targetY = by - 42f,
+                flightDuration = (distBoss / 980f).coerceIn(0.20f, 0.36f),
+                impactDuration = 0.20f,
+                tier = state.save.appearance.equippedTier,
+                isSkill1 = false
+            )
+        } else null
         val raidPopups = mutableListOf(
             createPopup(
                 if (isCrit) "RAID KRIT -$dmg!" else "RAID -$dmg",
@@ -3284,8 +3443,11 @@ class GameViewModel(
                 .let { s -> if (isNewParticipant) s.withDailyRaidIncrement(today) else s }
             it.copy(
                 save = nextSave,
-                swingTimer = if (isSkill) it.swingTimer else 0.32f,
+                facingX = if (isMage && !isSkill) dxBoss / distBoss else it.facingX,
+                facingY = if (isMage && !isSkill) dyBoss / distBoss else it.facingY,
+                swingTimer = if (isSkill) it.swingTimer else if (isMage) 0.36f else 0.32f,
                 heroAction = if (isSkill) HeroActionKind.SKILL else HeroActionKind.SWORD,
+                mageProjectiles = if (bossProj != null) (it.mageProjectiles + bossProj).takeLast(18) else it.mageProjectiles,
                 bossHitFlash = 0.26f,
                 popups = it.popups + raidPopups,
                 particles = (it.particles + bossParticles).takeLast(72),
@@ -5421,23 +5583,16 @@ class GameViewModel(
         var bestDist = 115f
         var best: NearbyTarget? = null
 
-        // 0. Active Raid Boss at its live Arena position (large boss hitbox!)
-        if (activeRaid != null && activeRaid.status == "ACTIVE" && activeRaid.currentHp > 0L) {
-            val bossDist = WorldLayout.distance(px, py, bossX, bossY)
-            if (bossDist < 235f) {
-                return NearbyTarget.RaidBoss(
-                    raidId = activeRaid.id,
-                    bossName = activeRaid.bossName,
-                    currentHp = activeRaid.currentHp,
-                    maxHp = activeRaid.maxHp,
-                    worldX = bossX,
-                    worldY = bossY
-                )
-            }
-        }
+        val isMage = save.appearance.isMage
+        val bossRange = if (isMage) 390f else 235f
+        val monsterRange = if (isMage) 310f else 128f
 
-        // 0b. Nearby Alive Monsters (Combat priority)
-        var bestMonsterDist = 128f
+        // 0. Combat Auto-Target: Raid Boss vs Nearest Alive Monster (Mage locks on smoothly at mid-long range!)
+        val bossDist = if (activeRaid != null && activeRaid.status == "ACTIVE" && activeRaid.currentHp > 0L) {
+            WorldLayout.distance(px, py, bossX, bossY)
+        } else Float.MAX_VALUE
+
+        var bestMonsterDist = monsterRange
         var bestMonster: WorldMonster? = null
         for (m in monsters) {
             if (!m.isAlive) continue
@@ -5446,6 +5601,17 @@ class GameViewModel(
                 bestMonsterDist = d
                 bestMonster = m
             }
+        }
+
+        if (bossDist < bossRange && (bestMonster == null || bossDist <= bestMonsterDist + 65f)) {
+            return NearbyTarget.RaidBoss(
+                raidId = activeRaid!!.id,
+                bossName = activeRaid.bossName,
+                currentHp = activeRaid.currentHp,
+                maxHp = activeRaid.maxHp,
+                worldX = bossX,
+                worldY = bossY
+            )
         }
         if (bestMonster != null) {
             return NearbyTarget.Monster(bestMonster)

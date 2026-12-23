@@ -330,6 +330,38 @@ object GameCatalog {
         GameItemDef("sword_29", "Pedang Penguasa Abyss", ItemCategory.WEAPON, 3200, null, 0, 1780, 0xFFE040FB, "Mitologi • +445 ATK • Penghancur Bos (+48% DMG, +55% Bos)."),
         GameItemDef("sword_30", "Pedang Agung Lembah", ItemCategory.WEAPON, 3800, null, 0, 2200, 0xFFFFF176, "Mitologi Tertinggi • +550 ATK • Aether (+55% DMG, +30% Crit, +65% Bos!)."),
 
+        // Mage Staves (30 Named Arcane & Elemental Staves — Crafted in separate Tongkat Mage tab; staff_01 is FREE starter for Mage!)
+        GameItemDef("staff_01", "Tongkat Ranting Kunang", ItemCategory.WEAPON, 18, null, 0, 12, 0xFFB08A5A, "Biasa • +3 MATK • Sihir Dasar (+4% Crit) • Gratis untuk Mage baru."),
+        GameItemDef("staff_02", "Tongkat Cincin Kayu", ItemCategory.WEAPON, 32, null, 0, 22, 0xFF9E7044, "Biasa • +5 MATK • Fokus Aether (+6% Crit)."),
+        GameItemDef("staff_03", "Tongkat Akar Lilit", ItemCategory.WEAPON, 48, null, 0, 34, 0xFF8C5A34, "Biasa • +8 MATK • Bara Rimba (+5% DMG Api)."),
+        GameItemDef("staff_04", "Tongkat Batu Ambar", ItemCategory.WEAPON, 68, null, 0, 48, 0xFFF2A83B, "Biasa • +12 MATK • Sinar Ambar (+8% Crit)."),
+        GameItemDef("staff_05", "Tongkat Sabit Bulan", ItemCategory.WEAPON, 90, null, 0, 64, 0xFFE8C872, "Biasa • +16 MATK • Angin Malam (+6% DMG, +6% Crit)."),
+        GameItemDef("staff_06", "Tongkat Pengelana", ItemCategory.WEAPON, 118, null, 0, 84, 0xFFA67B52, "Langka • +21 MATK • Fokus Cepat (+6% DMG, +10% Crit)."),
+        GameItemDef("staff_07", "Tongkat Lentera Malam", ItemCategory.WEAPON, 150, null, 0, 108, 0xFFFFC95C, "Langka • +27 MATK • Cahaya Lentera (+10% DMG, +10% Crit)."),
+        GameItemDef("staff_08", "Tongkat Kompas Waktu", ItemCategory.WEAPON, 185, null, 0, 134, 0xFF5EC2B7, "Langka • +33 MATK • Beku Waktu (+12% DMG Es)."),
+        GameItemDef("staff_09", "Tongkat Kunci Sihir", ItemCategory.WEAPON, 225, null, 0, 162, 0xFF82B8E8, "Langka • +40 MATK • Segel Racun (+12% DMG Racun)."),
+        GameItemDef("staff_10", "Tongkat Harpa Melodi", ItemCategory.WEAPON, 270, null, 0, 196, 0xFFD99455, "Langka • +49 MATK • Harmoni Bos (+15% DMG Bos)."),
+        GameItemDef("staff_11", "Tongkat Kristal Ametis", ItemCategory.WEAPON, 330, null, 0, 240, 0xFFB46CFF, "Epik • +60 MATK • Bisa Ametis (+16% DMG, +6% Crit)."),
+        GameItemDef("staff_12", "Tongkat Pena Aether", ItemCategory.WEAPON, 395, null, 0, 286, 0xFF6CE8D6, "Epik • +71 MATK • Embun Aether (+18% Es, +8% Crit)."),
+        GameItemDef("staff_13", "Tombak Api Crimson", ItemCategory.WEAPON, 470, null, 0, 340, 0xFFFF5A36, "Epik • +85 MATK • Kobaran Api (+20% DMG Api)."),
+        GameItemDef("staff_14", "Tongkat Sayap Peri", ItemCategory.WEAPON, 550, null, 0, 396, 0xFF6FE89A, "Epik • +99 MATK • Embun Peri (+22% Es, +8% Crit)."),
+        GameItemDef("staff_15", "Trisula Petir Langit", ItemCategory.WEAPON, 640, null, 0, 460, 0xFF5CE1FF, "Epik • +115 MATK • Kilat Langit (+22% Petir, +10% Crit)."),
+        GameItemDef("staff_16", "Tongkat Lonceng Roh", ItemCategory.WEAPON, 740, null, 0, 530, 0xFF7B9BC4, "Epik • +132 MATK • Pemanggil Roh (+16% DMG, +22% Bos)."),
+        GameItemDef("staff_17", "Tongkat Sarang Madu", ItemCategory.WEAPON, 850, null, 0, 608, 0xFFFFB830, "Epik • +152 MATK • Nektar Kritis (+15% DMG, +18% Crit)."),
+        GameItemDef("staff_18", "Tongkat Gerbang Kuil", ItemCategory.WEAPON, 980, null, 0, 700, 0xFFE53935, "Legendaris • +175 MATK • Mantra Kuil (+26% DMG, +10% Crit)."),
+        GameItemDef("staff_19", "Tongkat Kaca Patri", ItemCategory.WEAPON, 1120, null, 0, 796, 0xFFF2C14E, "Legendaris • +199 MATK • Prisma Cahaya (+22% DMG, +18% Crit)."),
+        GameItemDef("staff_20", "Sabit Darah Bulan", ItemCategory.WEAPON, 1280, null, 0, 900, 0xFFD92B3A, "Legendaris • +225 MATK • Darah Crimson (+28% Api, +12% Crit)."),
+        GameItemDef("staff_21", "Tongkat Ombak Samudra", ItemCategory.WEAPON, 1460, null, 0, 1020, 0xFF3FA9F5, "Legendaris • +255 MATK • Badai Samudra (+24% DMG, +30% Bos)."),
+        GameItemDef("staff_22", "Tongkat Singa Surya", ItemCategory.WEAPON, 1660, null, 0, 1150, 0xFFFFB300, "Legendaris • +287 MATK • Raungan Surya (+32% Api, +14% Crit)."),
+        GameItemDef("staff_23", "Tongkat Roh Serigala", ItemCategory.WEAPON, 1880, null, 0, 1290, 0xFF80D8FF, "Legendaris • +322 MATK • Roh Beku (+28% DMG, +35% Bos)."),
+        GameItemDef("staff_24", "Tongkat Astrolab Bintang", ItemCategory.WEAPON, 2120, null, 0, 1440, 0xFFB388FF, "Legendaris • +360 MATK • Orbit Petir (+32% Petir, +18% Crit)."),
+        GameItemDef("staff_25", "Tongkat Sayap Serafim", ItemCategory.WEAPON, 2400, null, 0, 1600, 0xFFFFE57F, "Mitologi • +400 MATK • Cahaya Serafim (+38% Petir, +20% Crit)."),
+        GameItemDef("staff_26", "Tongkat Mahkota Es Abadi", ItemCategory.WEAPON, 2680, null, 0, 1740, 0xFF7FD3FF, "Mitologi • +435 MATK • Badai Es Abadi (+40% DMG, +20% Crit)."),
+        GameItemDef("staff_27", "Tongkat Naga Zamrud", ItemCategory.WEAPON, 2960, null, 0, 1880, 0xFF4CE896, "Mitologi • +470 MATK • Nafas Naga (+40% DMG, +45% Bos)."),
+        GameItemDef("staff_28", "Tongkat Sayap Feniks", ItemCategory.WEAPON, 3240, null, 0, 2000, 0xFFFF6B4A, "Mitologi • +500 MATK • Api Feniks (+45% Api, +24% Crit)."),
+        GameItemDef("staff_29", "Tongkat Bulan Kosmik", ItemCategory.WEAPON, 3520, null, 0, 2100, 0xFFC58BFF, "Mitologi • +525 MATK • Gerhana Kosmik (+48% DMG, +55% Bos)."),
+        GameItemDef("staff_30", "Tongkat Mahkota Abyssal", ItemCategory.WEAPON, 3800, null, 0, 2200, 0xFFFF4D8D, "Mitologi Tertinggi • +550 MATK • Aether Abyssal (+55% DMG, +30% Crit, +65% Bos!)."),
+
         // Livestock Products
         GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan Ayam Kampung. Bahan kue, sate & Keju Lembah."),
         GameItemDef("wool", "Wol Putih", ItemCategory.LIVESTOCK, 48, null, 0, 4, 0xFFE6ECF2, "Bulu Domba Putih. Bahan utama menenun Kain Wol Putih & Boneka Kelinci."),
@@ -700,9 +732,14 @@ object GameCatalog {
         WeaponForgeRecipe("sword_30", 160_000L, mapOf("plank_ember" to 6, "plank_ice" to 5, "refined_crystal" to 7, "golem_core" to 20, "dragon_scale" to 22, "boss_relic" to 6), 5000L)
     )
 
-    val weaponForgeById: Map<String, WeaponForgeRecipe> = weaponForgeRecipes.associateBy { it.weaponId }
+    val staffForgeRecipes: List<WeaponForgeRecipe> = weaponForgeRecipes.map { rec ->
+        rec.copy(weaponId = rec.weaponId.replace("sword_", "staff_"))
+    }
 
-    val weaponEffectById: Map<String, WeaponEffectDef> = mapOf(
+    val weaponForgeById: Map<String, WeaponForgeRecipe> =
+        (weaponForgeRecipes + staffForgeRecipes).associateBy { it.weaponId }
+
+    private val swordEffectById: Map<String, WeaponEffectDef> = mapOf(
         "sword_01" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.CRIT_EDGE, critBonus = 0.04f, summary = "+4% Crit"),
         "sword_02" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.CRIT_EDGE, critBonus = 0.06f, summary = "+6% Crit"),
         "sword_03" to WeaponEffectDef(WeaponQuality.BIASA, WeaponEffectType.FIRE_BURN, bonusDamagePercent = 5, summary = "+5% DMG Api"),
@@ -734,6 +771,9 @@ object GameCatalog {
         "sword_29" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, bonusDamagePercent = 48, bossBonusPercent = 55, summary = "+48% DMG • +55% Bos"),
         "sword_30" to WeaponEffectDef(WeaponQuality.MITOLOGI, WeaponEffectType.AETHER_SLAYER, critBonus = 0.30f, bonusDamagePercent = 55, bossBonusPercent = 65, summary = "+55% DMG • +30% Crit • +65% Bos")
     )
+
+    val weaponEffectById: Map<String, WeaponEffectDef> =
+        swordEffectById + swordEffectById.entries.associate { (k, v) -> k.replace("sword_", "staff_") to v }
 
     val foodBuffById: Map<String, FoodBuffDef> = mapOf(
         "pumpkin_soup" to FoodBuffDef("+15% ATK", atkBonusPercent = 15, durationSec = 180),

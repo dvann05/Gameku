@@ -373,8 +373,9 @@ fun WeaponForgeContent(
     save: PlayerSave,
     onForgeWeapon: (String) -> Unit
 ) {
-    val recipes = GameCatalog.weaponForgeRecipes
-    var selectedWeaponId by remember { mutableStateOf(recipes.first().weaponId) }
+    var weaponTab by remember(save.appearance.isMage) { mutableIntStateOf(if (save.appearance.isMage) 1 else 0) }
+    val recipes = if (weaponTab == 1) GameCatalog.staffForgeRecipes else GameCatalog.weaponForgeRecipes
+    var selectedWeaponId by remember(weaponTab) { mutableStateOf(recipes.first().weaponId) }
     val selectedRecipe = GameCatalog.weaponForgeById[selectedWeaponId] ?: recipes.first()
     val selectedItem = GameCatalog.itemById[selectedRecipe.weaponId]
     val selectedFx = GameCatalog.weaponEffectById[selectedRecipe.weaponId]
@@ -382,8 +383,16 @@ fun WeaponForgeContent(
     val hasAllIngredients = selectedRecipe.ingredients.all { (id, qty) -> save.countOf(id) >= qty }
     val canForge = hasGold && hasAllIngredients
 
+    Column(modifier = Modifier.fillMaxSize()) {
+        PanelTabRow(
+            tabs = listOf("Pedang (29)", "Tongkat Mage (29)"),
+            selectedIndex = weaponTab,
+            onSelect = { weaponTab = it }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
     Row(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Left: Grid of all 29 Forgeable Swords (sword_02..sword_30)
@@ -602,5 +611,6 @@ fun WeaponForgeContent(
                 }
             }
         }
+    }
     }
 }
