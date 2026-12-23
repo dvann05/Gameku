@@ -407,6 +407,7 @@ class GameViewModel(
     val mpRemotePlayers: StateFlow<List<RemotePlayer>> = multiplayerClient.remotePlayers
     val mpLiveParty: StateFlow<com.example.data.LivePartyState> = multiplayerClient.livePartyState
 
+    private val incomingPromptQueue = ArrayDeque<com.example.data.IncomingP2pPrompt>()
     private val _incomingPrompt = MutableStateFlow<com.example.data.IncomingP2pPrompt?>(null)
     val incomingPrompt: StateFlow<com.example.data.IncomingP2pPrompt?> = _incomingPrompt.asStateFlow()
 
@@ -517,8 +518,24 @@ class GameViewModel(
         }
         viewModelScope.launch {
             multiplayerClient.incomingPromptEvents.collect { prompt ->
-                _incomingPrompt.value = prompt
+                val cur = _incomingPrompt.value
+                val isDup = (cur != null && cur.kind == prompt.kind && cur.fromUid == prompt.fromUid) ||
+                    incomingPromptQueue.any { it.kind == prompt.kind && it.fromUid == prompt.fromUid }
+                if (isDup) return@collect
+                if (cur == null) {
+                    _incomingPrompt.value = prompt
+                } else {
+                    incomingPromptQueue.addLast(prompt)
+                }
                 emitSfx(SfxType.UI_CLICK, volume = 0.78f)
+            }
+        }
+        viewModelScope.launch {
+            multiplayerClient.disconnectEvents.collect {
+                if (_activeTrade.value != null) {
+                    _activeTrade.value = null
+                    showBanner("Koneksi terputus — sesi Trade dibatalkan.")
+                }
             }
         }
         viewModelScope.launch {
@@ -3259,7 +3276,7 @@ class GameViewModel(
         val weaponElemMult = 1f + ((wFx?.bonusDamagePercent ?: 0) / 100f)
         val bossMult = if (isBoss) 1f + ((wFx?.bossBonusPercent ?: 0) / 100f) else 1f
         val buffAtkMult = 1f + (_uiState.value.activeBuff.atkBonusPercent / 100f)
-        val partyBonusMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 100f)
+        val partyBonusMult = 1f + (effectivePartyDamageBonusPercent() / 100f)
         val strMult = save.strDamageMultiplier
         val intMult = save.intDamageMultiplier(isSkill)
         val lukCrit = save.lukCritBonus
@@ -3302,7 +3319,7 @@ class GameViewModel(
         } else state.save
         if (killed) {
             val sp = mon.species
-            val partyLootMult = 1f + ((currentParty()?.damageBonusPercent ?: 0) / 200f)
+            val partyLootMult = 1f + (effectivePartyDamageBonusPercent() / 200f)
             val lukGoldMult = updatedSave.lukGoldMultiplier
             val goldGain = (Random.nextInt(sp.goldMin, sp.goldMax + 1) * partyLootMult * lukGoldMult).toLong()
             val scaledBaseXp = CombatCatalog.scaledMonsterXp(sp.xpReward, sp.level, updatedSave.level)
@@ -4573,6 +4590,9 @@ class GameViewModel(
 
     // --- P2P INTERACTIONS: FRIEND, DIRECT TRADE, PRIVATE CHAT, LIVE PARTY & SHARED REWARDS ---
 
+    private fun effectivePartyDamageBonusPercent(): Int =
+        maxOf(currentParty()?.damageBonusPercent ?: 0, mpLiveParty.value.damageBonusPercent)
+
     private fun sharePartyRewardIfActive(source: String, totalXp: Long, items: Map<String, Int>): Long {
         val liveParty = mpLiveParty.value
         if (!liveParty.isActive) return totalXp
@@ -4616,7 +4636,7 @@ class GameViewModel(
 
     fun respondToIncomingPrompt(accept: Boolean) {
         val prompt = _incomingPrompt.value ?: return
-        _incomingPrompt.value = null
+        _incomingPrompt.value = if (incomingPromptQueue.isNotEmpty()) incomingPromptQueue.removeFirst() else null
         emitSfx(SfxType.UI_CLICK, volume = 0.72f)
         when (prompt.kind) {
             com.example.data.P2pPromptKind.TRADE -> {
@@ -4911,6 +4931,7 @@ class GameViewModel(
         }
         val updated = _uiState.value.save.copy(displayName = cleaned)
         _uiState.update { it.copy(save = updated) }
+        multiplayerClient.updateDisplayName(cleaned)
         saveImmediately()
         showBanner("Nama penguasa diperbarui menjadi $cleaned!")
     }
@@ -4937,6 +4958,7 @@ class GameViewModel(
                 equippedWeaponId = resolveEquippedWeapon(it.equippedWeaponId, updated)
             )
         }
+        multiplayerClient.updateDisplayName(cleaned)
         saveImmediately()
         showBanner("Selamat datang di Lembah Agung, $cleaned!")
     }

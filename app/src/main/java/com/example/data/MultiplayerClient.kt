@@ -150,6 +150,8 @@ data class LivePartyState(
     val members: List<LivePartyMember> = emptyList()
 ) {
     val isActive: Boolean get() = partyId.isNotBlank() && members.size > 1
+    val damageBonusPercent: Int
+        get() = if (isActive) ((members.size.coerceIn(1, 4) - 1) * 15 + 10).coerceAtMost(55) else 0
 }
 
 data class PartySharedRewardEvent(
@@ -232,6 +234,9 @@ class MultiplayerClient(
     private val _partyRewardEvents = MutableSharedFlow<PartySharedRewardEvent>(extraBufferCapacity = 32)
     val partyRewardEvents: SharedFlow<PartySharedRewardEvent> = _partyRewardEvents.asSharedFlow()
 
+    private val _disconnectEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    val disconnectEvents: SharedFlow<Unit> = _disconnectEvents.asSharedFlow()
+
     @Volatile
     private var webSocket: WebSocket? = null
 
@@ -298,6 +303,29 @@ class MultiplayerClient(
         playersMap.clear()
         _remotePlayers.value = emptyList()
         _connected.value = false
+    }
+
+    fun updateDisplayName(newName: String) {
+        val clean = newName.trim().take(24)
+        if (clean.isBlank() || clean == lastDisplayName) return
+        lastDisplayName = clean
+        if (!authenticated) return
+        sendJson(
+            JSONObject()
+                .put("type", "move")
+                .put("name", clean)
+                .put("x", lastX.toDouble())
+                .put("y", lastY.toDouble())
+                .put("facing", lastFacing)
+                .put("action", lastAction)
+                .put("hp", lastHp)
+                .put("maxHp", lastMaxHp)
+                .put("heroClass", lastHeroClass)
+                .put("weaponId", lastWeaponId)
+                .put("level", lastLevel)
+                .put("tier", lastTier)
+                .put("title", lastTitle)
+        )
     }
 
     fun joinRoom(roomId: String) {
@@ -574,10 +602,18 @@ class MultiplayerClient(
     }
 
     private fun handleDisconnect(nextAttempt: Int) {
+        val wasConnected = authenticated || _connected.value
         authenticated = false
         _connected.value = false
         playersMap.clear()
         _remotePlayers.value = emptyList()
+        if (_livePartyState.value.isActive) {
+            _livePartyState.value = LivePartyState()
+            _p2pNoticeEvents.tryEmit("Koneksi terputus — status Party direset.")
+        }
+        if (wasConnected) {
+            _disconnectEvents.tryEmit(Unit)
+        }
         if (shouldRun) scheduleReconnect(nextAttempt)
     }
 

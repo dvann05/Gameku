@@ -166,7 +166,7 @@ function sanitizeText(input, maxLen) {
 
 function sanitizeRoomId(raw) {
   const clean = sanitizeText(raw || 'valley', 64);
-  if (/^(valley|estate:[a-zA-Z0-9_-]{4,48}|raid:[a-zA-Z0-9_-]{4,48})$/.test(clean)) {
+  if (/^(valley|estate:[a-zA-Z0-9_-]{4,48}|house:[a-zA-Z0-9_-]{4,48}|raid:[a-zA-Z0-9_-]{4,48})$/.test(clean)) {
     return clean;
   }
   return 'valley';
@@ -178,7 +178,7 @@ function sanitizeFacing(raw) {
 }
 
 function sanitizeClass(raw) {
-  if (raw === 'MAGE' || raw === 'WARRIOR') return raw;
+  if (raw === 'MAGE' || raw === 'WARRIOR' || raw === 'FEMALE_SWORD') return raw;
   return 'WARRIOR';
 }
 
@@ -524,6 +524,10 @@ wss.on('connection', (ws, req) => {
         session.facing = sanitizeFacing(msg.facing);
         session.action = sanitizeText(msg.action || 'idle', 20);
         if (msg.heroClass) session.heroClass = sanitizeClass(msg.heroClass);
+        if (typeof msg.name === 'string') {
+          const cleanName = sanitizeText(msg.name, MAX_NAME_LEN);
+          if (cleanName) session.name = cleanName;
+        }
         if (typeof msg.weaponId === 'string') session.weaponId = sanitizeText(msg.weaponId, 32);
         if (typeof msg.title === 'string') session.title = sanitizeText(msg.title, 32);
         if (msg.level !== undefined) {

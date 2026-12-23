@@ -693,6 +693,7 @@ fun GameScreen(
 
                                     if (mpLiveParty.isActive) {
                                         Surface(
+                                            onClick = { viewModel.openPanel(ActivePanel.PARTY) },
                                             shape = RoundedCornerShape(10.dp),
                                             color = DeepForestBg.copy(alpha = 0.88f),
                                             border = BorderStroke(1.2.dp, LakeTurquoise.copy(alpha = 0.85f))
@@ -1210,17 +1211,67 @@ fun GameScreen(
                 onFastTravel = viewModel::fastTravelTo,
                 onClose = viewModel::closePanel
             )
-            ActivePanel.PARTY -> PartyPanel(
-                save = state.save,
-                currentUserId = viewModel.currentUserId,
-                myParty = myParty,
-                openPartiesState = openPartiesState,
-                onCreateParty = viewModel::createParty,
-                onJoinParty = viewModel::joinParty,
-                onLeaveParty = viewModel::leaveCurrentParty,
-                onTeleportToLandmark = viewModel::fastTravelTo,
-                onClose = viewModel::closePanel
-            )
+            ActivePanel.PARTY -> {
+                val effectiveParty = myParty ?: if (mpLiveParty.isActive) {
+                    val leaderName = mpLiveParty.members
+                        .firstOrNull { it.uid == mpLiveParty.leaderUid }
+                        ?.name
+                        ?: state.save.displayName
+                    val remoteByUid = mpRemotePlayers.associateBy { it.uid }
+                    val memberMap = LinkedHashMap<String, com.example.data.PartyMemberInfo>()
+                    mpLiveParty.members.forEach { m ->
+                        val remote = remoteByUid[m.uid]
+                        memberMap[m.uid] = if (m.uid == viewModel.currentUserId) {
+                            com.example.data.PartyMemberInfo(
+                                uid = m.uid,
+                                displayName = state.save.displayName,
+                                level = state.save.level.toInt(),
+                                powerScore = state.save.powerScore,
+                                zone = if (state.inEstate) "Wilayahku" else "Lembah Agung",
+                                posX = state.playerX,
+                                posY = state.playerY,
+                                isPartyMember = true
+                            )
+                        } else if (remote != null) {
+                            remote.toPartyMemberInfo().copy(isPartyMember = true)
+                        } else {
+                            com.example.data.PartyMemberInfo(
+                                uid = m.uid,
+                                displayName = m.name,
+                                level = m.level,
+                                powerScore = m.level * 100L,
+                                zone = "Lembah Agung",
+                                posX = state.playerX,
+                                posY = state.playerY,
+                                isPartyMember = true
+                            )
+                        }
+                    }
+                    com.example.data.PartyGroup(
+                        id = mpLiveParty.partyId,
+                        partyName = "Party Live $leaderName",
+                        leaderId = mpLiveParty.leaderUid,
+                        leaderName = leaderName,
+                        targetActivity = "HUNT",
+                        memberUids = mpLiveParty.members.map { it.uid },
+                        members = memberMap
+                    )
+                } else null
+                PartyPanel(
+                    save = state.save,
+                    currentUserId = viewModel.currentUserId,
+                    myParty = effectiveParty,
+                    openPartiesState = openPartiesState,
+                    onCreateParty = viewModel::createParty,
+                    onJoinParty = viewModel::joinParty,
+                    onLeaveParty = {
+                        if (myParty != null) viewModel.leaveCurrentParty()
+                        if (mpLiveParty.isActive) viewModel.leaveLiveParty()
+                    },
+                    onTeleportToLandmark = viewModel::fastTravelTo,
+                    onClose = viewModel::closePanel
+                )
+            }
             ActivePanel.RAID -> BossRaidPanel(
                 save = state.save,
                 currentUserId = viewModel.currentUserId,

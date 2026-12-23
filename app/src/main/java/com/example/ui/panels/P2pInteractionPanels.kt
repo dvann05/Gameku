@@ -74,6 +74,7 @@ import com.example.ui.theme.ForestBorder
 import com.example.ui.theme.ForestPanelSurface
 import com.example.ui.theme.LakeTurquoise
 import com.example.ui.theme.MeadowEmerald
+import com.example.ui.theme.MeadowEmeraldSoft
 import com.example.ui.theme.MutedSageText
 import com.example.ui.theme.ParchmentText
 import com.example.ui.theme.SovereignGold
@@ -682,7 +683,7 @@ fun DirectTradeDialog(
                                     val iconRes = itemIconRes(itemId)
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (offered > 0) Color(0xFF1F4231) else DeepForestBg.copy(alpha = 0.72f),
+                                        color = if (offered > 0) MeadowEmeraldSoft else DeepForestBg.copy(alpha = 0.72f),
                                         border = BorderStroke(
                                             1.dp,
                                             if (offered > 0) MeadowEmerald else ForestBorder.copy(alpha = 0.5f)
@@ -965,7 +966,7 @@ fun PrivateChatDialog(
                         )
                         Text(
                             text = "💬 Chat Pribadi • $partnerName",
-                            color = ParchmentText,
+                            color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -1048,7 +1049,7 @@ fun PrivateChatDialog(
                                                 if (timeStr.isNotEmpty()) {
                                                     Text(
                                                         text = timeStr,
-                                                        color = MutedSageText,
+                                                        color = if (isMine) Color(0xFFD6F5E3) else MutedSageText,
                                                         fontSize = 9.sp
                                                     )
                                                 }
