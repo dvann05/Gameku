@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Navigation
 import com.example.R
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Storefront
@@ -833,6 +834,9 @@ fun GameScreen(
                         HudMenuButton(Icons.Filled.Person, "Akun", "hud_btn_profile", false, drawableRes = R.drawable.ui_btn_akun) {
                             viewModel.openPanel(ActivePanel.PROFILE)
                         }
+                        HudMenuButton(Icons.Filled.Settings, "Atur", "hud_btn_settings", false, accentTint = SovereignGold) {
+                            viewModel.openPanel(ActivePanel.SETTINGS)
+                        }
                     }
 
                     if (state.activePanel == ActivePanel.NONE) {
@@ -1345,6 +1349,15 @@ fun GameScreen(
                     viewModel.prepareExitSession()
                     onSignOut()
                 },
+                onClose = viewModel::closePanel
+            )
+            ActivePanel.SETTINGS -> com.example.ui.panels.SettingsPanel(
+                gold = state.save.gold,
+                musicVolume = audio.musicVolume,
+                sfxVolume = audio.sfxVolume,
+                onMusicVolumeChanged = audio::updateMusicVolume,
+                onSfxVolumeChanged = audio::updateSfxVolume,
+                onTestSfx = { audio.playSfx(SfxType.COIN, volume = 0.90f, pitchJitter = 0f) },
                 onClose = viewModel::closePanel
             )
         }

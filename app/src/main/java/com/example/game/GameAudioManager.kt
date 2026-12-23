@@ -51,7 +51,15 @@ class GameAudioManager(context: Context) {
     private val soundIds = mutableMapOf<SfxType, Int>()
     private val loadedIds = ConcurrentHashMap.newKeySet<Int>()
 
+    private val prefs = appContext.getSharedPreferences("lembah_agung_audio_prefs", Context.MODE_PRIVATE)
+
     var muted by mutableStateOf(false)
+        private set
+
+    var musicVolume by mutableStateOf(prefs.getFloat("music_volume", 0.60f).coerceIn(0f, 1f))
+        private set
+
+    var sfxVolume by mutableStateOf(prefs.getFloat("sfx_volume", 0.85f).coerceIn(0f, 1f))
         private set
 
     init {
@@ -90,13 +98,16 @@ class GameAudioManager(context: Context) {
     }
 
     fun startBgm() {
-        if (muted) return
+        if (muted || musicVolume <= 0.005f) return
         try {
+            val bgmGain = (musicVolume * 0.85f).coerceIn(0f, 1f)
             if (mediaPlayer == null) {
                 mediaPlayer = MediaPlayer.create(appContext, R.raw.bgm_valley)?.apply {
                     isLooping = true
-                    setVolume(0.30f, 0.30f)
+                    setVolume(bgmGain, bgmGain)
                 }
+            } else {
+                mediaPlayer?.setVolume(bgmGain, bgmGain)
             }
             if (mediaPlayer?.isPlaying == false) {
                 mediaPlayer?.start()
@@ -115,6 +126,40 @@ class GameAudioManager(context: Context) {
         }
     }
 
+    fun updateMusicVolume(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        musicVolume = clamped
+        if (clamped > 0.005f && muted) {
+            muted = false
+        }
+        prefs.edit().putFloat("music_volume", clamped).apply()
+        if (clamped <= 0.005f) {
+            pauseBgm()
+        } else {
+            val bgmGain = (clamped * 0.85f).coerceIn(0f, 1f)
+            try {
+                if (mediaPlayer == null) {
+                    startBgm()
+                } else {
+                    mediaPlayer?.setVolume(bgmGain, bgmGain)
+                    if (mediaPlayer?.isPlaying == false) {
+                        mediaPlayer?.start()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun updateSfxVolume(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        sfxVolume = clamped
+        if (clamped > 0.005f && muted) {
+            muted = false
+        }
+        prefs.edit().putFloat("sfx_volume", clamped).apply()
+    }
+
     fun toggleMute() {
         muted = !muted
         if (muted) {
@@ -125,12 +170,12 @@ class GameAudioManager(context: Context) {
     }
 
     fun playSfx(type: SfxType, volume: Float = 0.80f, rate: Float = 1.0f, pitchJitter: Float = 0.05f) {
-        if (muted) return
+        if (muted || sfxVolume <= 0.005f) return
         val id = soundIds[type] ?: return
         if (!loadedIds.contains(id)) return
         val jitter = if (pitchJitter > 0f) (Random.nextFloat() * 2f - 1f) * pitchJitter else 0f
         val finalRate = (rate + jitter).coerceIn(0.65f, 1.55f)
-        val clampedVol = volume.coerceIn(0f, 1f)
+        val clampedVol = (volume * sfxVolume).coerceIn(0f, 1f)
         val priority = when (type) {
             SfxType.LEVELUP, SfxType.SKILL, SfxType.BUILD, SfxType.DEFEAT -> 3
             SfxType.STEP -> 0

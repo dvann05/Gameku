@@ -74,6 +74,7 @@ enum class ActivePanel {
     LEADERBOARD,
     NPC_DIALOG,
     PROFILE,
+    SETTINGS,
     WORLD_MAP,
     PARTY,
     RAID,
