@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lembah Agung v1.35.3 — Pop-Up Event Natal Animasi, Gua Tambang Multiplayer &amp; Pengaturan Audio</title>
+  <meta name="description" content="Update Lembah Agung v1.35.3: Pop-up animasi pengumuman Event Natal saat masuk game, Gua Tambang bawah tanah multiplayer bersama (5 pintu gua, 26 batu tambang), dan panel Pengaturan Audio dengan slider volume Musik &amp; SFX!">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://lembahagung.my.id/updates/v1-35-3-popup-event-natal-gua-tambang-pengaturan-audio">
+  <meta property="og:title" content="Lembah Agung v1.35.3 — Pop-Up Event Natal Animasi, Gua Tambang Multiplayer &amp; Pengaturan Audio">
+  <meta property="og:description" content="Masuk ke Gua Tambang bawah tanah bersama pemain lain dari 5 pintu gua, lihat pop-up animasi Event Natal lengkap dengan hadiah senjata Epik, dan atur volume Musik &amp; SFX sesuka hati!">
+  <meta property="og:image" content="https://lembahagung.my.id/assets/icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://lembahagung.my.id/updates/v1-35-3-popup-event-natal-gua-tambang-pengaturan-audio">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#11241B">
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Pop-Up Event Natal Animasi, Gua Tambang Multiplayer & Pengaturan Audio","description":"Update Lembah Agung v1.35.3 menghadirkan pop-up animasi pengumuman Event Natal, Gua Tambang bawah tanah multiplayer bersama dengan 5 pintu gua dan 26 batu tambang, serta panel Pengaturan Audio dengan slider volume Musik & SFX.","image":"https://lembahagung.my.id/assets/icon.png","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"id","mainEntityOfPage":{"@type":"WebPage","@id":"https://lembahagung.my.id/updates/v1-35-3-popup-event-natal-gua-tambang-pengaturan-audio"},"author":{"@type":"Organization","name":"Lembah Agung"},"publisher":{"@type":"Organization","name":"Lembah Agung","logo":{"@type":"ImageObject","url":"https://lembahagung.my.id/assets/icon.png"}}}</script>
+  <style>
+    :root {
+      --canopy: #11241B; --canopy-mid: #1B3729; --parchment: #F7EEDB;
+      --parchment-bright: #FFFBF2; --parchment-shade: #EDE0C2;
+      --gold: #D49B35; --gold-bright: #E8B857; --gold-deep: #966412;
+      --oak: #C7A267; --ink: #2C1D11; --ink-muted: #5F4733;
+      --cream-text: #F6EEDB; --cream-muted: rgba(246, 238, 219, 0.78);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--parchment); color: var(--ink); line-height: 1.72; }
+    h1, h2, h3 { font-family: "Cinzel", Georgia, serif; font-weight: 700; }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 0 22px; }
+    .site-header { position: sticky; top: 0; z-index: 40; background: rgba(17, 36, 27, 0.95); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(212, 155, 53, 0.35); color: var(--cream-text); }
+    .nav-bar { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 14px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-family: "Cinzel", Georgia, serif; font-weight: 800; font-size: 1.1rem; }
+    .brand img { width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--gold); }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 0.9rem; font-weight: 600; }
+    .nav-links a { color: var(--cream-muted); }
+    .nav-links a:hover, .nav-links a.active { color: var(--gold-bright); }
+    .nav-cta { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 10px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1408 !important; font-weight: 800; font-size: 0.86rem; border: 1px solid #F2CE7A; }
+    .crumb { padding: 20px 0 8px; font-size: 0.86rem; color: var(--ink-muted); font-weight: 600; }
+    .crumb a { color: var(--gold-deep); }
+    .article-shell { background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 20px; overflow: hidden; margin-top: 10px; box-shadow: 0 12px 30px rgba(44, 29, 17, 0.08); }
+    .article-hero { background: radial-gradient(circle at 75% 40%, rgba(212, 155, 53, 0.28), transparent 60%), linear-gradient(160deg, #102B2C, var(--canopy)); color: var(--cream-text); padding: 36px 34px; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; align-items: center; border-bottom: 2px solid var(--gold); }
+    .article-hero img { max-height: 140px; margin: 0 auto; object-fit: contain; border-radius: 18px; border: 2px solid rgba(232, 184, 87, 0.6); }
+    .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 0.84rem; color: var(--cream-muted); }
+    .ver-pill { padding: 4px 12px; border-radius: 999px; font-weight: 800; font-size: 0.8rem; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306; }
+    .article-hero h1 { font-size: clamp(1.5rem, 3.2vw, 2.2rem); color: #FFF9EB; line-height: 1.22; margin-bottom: 10px; }
+    .article-hero p { color: var(--cream-muted); font-size: 0.98rem; }
+    .article-content { padding: 34px; }
+    .article-content p.intro { font-size: 1.02rem; color: var(--ink); margin-bottom: 22px; }
+    .article-content h2 { font-size: 1.28rem; color: var(--canopy); margin-bottom: 14px; }
+    .detail-list { list-style: none; display: grid; gap: 14px; margin-bottom: 28px; }
+    .detail-list li { padding: 16px 18px; border-radius: 12px; background: var(--parchment); border-left: 4px solid var(--gold); font-size: 0.95rem; }
+    .detail-list strong { color: var(--canopy); }
+    .cta-box { background: var(--canopy); color: var(--cream-text); border-radius: 14px; padding: 22px 24px; border: 1.5px solid var(--gold); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .cta-box strong { display: block; font-family: "Cinzel", Georgia, serif; font-size: 1.1rem; color: var(--gold-bright); }
+    .cta-box span { font-size: 0.9rem; color: var(--cream-muted); }
+    .btn-dl { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 11px; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #1F1306; font-weight: 800; font-size: 0.92rem; }
+    .pager { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 24px; }
+    .pager-link { background: var(--parchment-bright); border: 1.5px solid var(--oak); border-radius: 14px; padding: 16px 18px; display: block; }
+    .pager-link small { display: block; color: var(--gold-deep); font-weight: 700; margin-bottom: 4px; }
+    .pager-link strong { color: var(--canopy); font-size: 0.94rem; }
+    .site-footer { background: var(--canopy); color: var(--cream-muted); padding: 32px 0; border-top: 2px solid var(--gold); font-size: 0.9rem; margin-top: 48px; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; font-weight: 600; }
+    @media (max-width: 740px) { .nav-links a:not(.nav-cta) { display: none; } .article-hero { grid-template-columns: 1fr; padding: 24px 20px; } .article-content { padding: 22px 20px; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a href="/" class="brand">
+        <img src="/assets/icon.png" alt="Logo Lembah Agung">
+        <span>Lembah Agung</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="/">Beranda</a>
+        <a href="/updates" class="active">Apa yang Baru?</a>
+        <a href="/status">Status Server</a>
+        <a href="/download/LembahAgung-v1.35.3.apk" download class="nav-cta">Unduh v1.35.3</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="crumb"><a href="/">Beranda</a> &rsaquo; <a href="/updates">Apa yang Baru?</a> &rsaquo; v1.35.3</div>
+    <article class="article-shell">
+      <div class="article-hero">
+        <div>
+          <div class="meta-row">
+            <span class="ver-pill">v1.35.3 · Build 67</span>
+            <span>23 Desember 2026</span>
+            <span>Event Natal, Gua Tambang &amp; Audio</span>
+          </div>
+          <h1>Pop-Up Event Natal Animasi, Gua Tambang Multiplayer &amp; Pengaturan Audio!</h1>
+          <p>Layar pengumuman Event Natal yang meriah, Gua Tambang bawah tanah yang bisa dimasuki bersama pemain lain dari 5 pintu gua, serta panel Pengaturan volume Musik &amp; SFX manual!</p>
+        </div>
+        <img src="/assets/icon.png" alt="Lembah Agung v1.35.3">
+      </div>
+      <div class="article-content">
+        <p class="intro">Update <strong>v1.35.3</strong> membawa tiga pembaruan besar untuk meningkatkan pengalaman bermain bersama di Lembah Agung: <strong>Pop-Up Animasi Event Natal</strong> agar pemain langsung tahu hadiah &amp; cara mengikuti event, <strong>Gua Tambang Bawah Tanah Multiplayer</strong> yang terhubung di seluruh benua, dan <strong>Panel Pengaturan Audio</strong> agar volume musik latar dan efek suara bisa diatur sesuai selera.</p>
+        <h2>Rincian Pembaruan v1.35.3</h2>
+        <ul class="detail-list">
+          <li><strong>Pop-Up Animasi Pengumuman Event Natal:</strong> Muncul otomatis saat masuk game selama Event Natal berlangsung (s/d 2 Jan 2027). Menampilkan salju jatuh, kilau bintang emas, <strong>Pohon Natal kelap-kelip</strong>, <strong>Sinterklas</strong>, <strong>Manusia Salju</strong>, <strong>Goblin Pencuri Kado</strong> beranimasi, 3 kartu langkah cara mengikuti event, serta etalase hadiah permanen <strong>Pedang Kristal Natal</strong> &amp; <strong>Tongkat Bintang Natal</strong> lengkap dengan tombol <code>Mulai Berburu!</code>.</li>
+          <li><strong>Gua Tambang Bawah Tanah Multiplayer Bersama:</strong> Semua <strong>5 pintu gua tambang</strong> di seluruh benua (Tambang Starter dekat Alun-Alun, 2 Gua Tambang Emas Purba, Dataran Kristal, dan Ngarai Obsidian) kini bisa dimasuki! Semua pemain bertemu di ruang multiplayer bersama (<code>mining_cave</code>) sehingga bisa menambang bareng, chat, party, dan trade di dalam gua.</li>
+          <li><strong>Interior Gua Luas &amp; 26 Batu Tambang:</strong> Gua berukuran <code>2400 &times; 1700</code> dengan lantai batu gelap, rel tambang kayu, lampu batu &amp; kristal menyala, 6 peti tambang, serta <strong>26 batu tambang</strong> (7 Batu, 8 Bijih Besi, 6 Bijih Emas, 5 Kristal Murni) yang respawn otomatis, lengkap dengan minimap khusus Gua Tambang dan tombol cepat <code>&larr; Keluar Gua</code>.</li>
+          <li><strong>Panel Pengaturan Audio (Musik &amp; SFX Manual):</strong> Kini tersedia panel Pengaturan baru di dalam game dengan slider volume terpisah untuk <strong>Musik Latar</strong> dan <strong>Efek Suara (SFX)</strong> yang langsung diterapkan secara real-time dan tersimpan otomatis.</li>
+          <li><strong>Perbaikan Minimap:</strong> Membersihkan duplikasi fungsi internal di Minimap agar navigasi di luar ruangan, Dalam Rumah, Wilayahku, dan Gua Tambang berjalan ringan dan stabil.</li>
+        </ul>
+
+        <div class="cta-box">
+          <div>
+            <strong>Pasang Lembah Agung v1.35.3 Sekarang!</strong>
+            <span>Unduh APK resmi Android terbaru langsung dari server lembahagung.my.id &mdash; cukup timpa tanpa uninstall.</span>
+          </div>
+          <a href="/download/LembahAgung-v1.35.3.apk" download class="btn-dl">Unduh APK v1.35.3 (54,5 MB)</a>
+        </div>
+      </div>
+    </article>
+
+    <nav class="pager" aria-label="Navigasi artikel">
+      <a class="pager-link" href="/updates/v1-35-2-minimap-radar-lokal-mancing-tarik-zona-hijau">
+        <small>&larr; Sebelumnya</small>
+        <strong>v1.35.2 — Minimap Radar Lokal Baru &amp; Minigame Mancing Zona Hijau</strong>
+      </a>
+      <a class="pager-link" href="/updates">
+        <small>Arsip</small>
+        <strong>Lihat Semua Artikel Update &rarr;</strong>
+      </a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>&copy; 2026 Lembah Agung. Semua hak dilindungi.</p>
+      <div class="footer-links">
+        <a href="/">Beranda</a>
+        <a href="/updates">Apa yang Baru?</a>
+        <a href="/status">Status Server</a>
+        <a href="/privacy">Kebijakan Privasi</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
