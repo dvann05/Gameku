@@ -363,7 +363,7 @@ object GameCatalog {
         GameItemDef("staff_29", "Tongkat Bulan Kosmik", ItemCategory.WEAPON, 3520, null, 0, 2100, 0xFFC58BFF, "Mitologi • +525 MATK • Gerhana Kosmik (+48% DMG, +55% Bos)."),
         GameItemDef("staff_30", "Tongkat Mahkota Abyssal", ItemCategory.WEAPON, 3800, null, 0, 2200, 0xFFFF4D8D, "Mitologi Tertinggi • +550 MATK • Aether Abyssal (+55% DMG, +30% Crit, +65% Bos!)."),
         GameItemDef(ChristmasEvent.REWARD_STAFF_ID, "Tongkat Bintang Natal", ItemCategory.WEAPON, 650, null, 0, 480, 0xFF80D8FF, "Event Natal Eksklusif (Permanen) • +120 MATK • Es Natal (+20% DMG, +12% Crit, +15% Bos)."),
-        GameItemDef(ChristmasEvent.GIFT_ITEM_ID, "Kado Natal", ItemCategory.MONSTER_DROP, 0, null, 0, 0, 0xFFFFD54F, "Drop Event Natal dari Goblin Pencuri Kado. Tukar 500 Kado di NPC Sinterklas Alun-Alun sebelum 3 Jan 2027!"),
+        GameItemDef(ChristmasEvent.GIFT_ITEM_ID, "Kado Natal", ItemCategory.RESOURCE, 0, null, 0, 0, 0xFFFFD54F, "Drop Event Natal dari Goblin Pencuri Kado. Tukar 500 Kado di NPC Sinterklas Alun-Alun sebelum 3 Jan 2027!"),
 
         // Livestock Products
         GameItemDef("egg", "Telur Kampung", ItemCategory.LIVESTOCK, 26, null, 18, 2, 0xFFF7EED2, "Dihasilkan Ayam Kampung. Bahan kue, sate & Keju Lembah."),

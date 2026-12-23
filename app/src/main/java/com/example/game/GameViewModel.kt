@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ChristmasEvent
+import com.example.data.MonsterSpecies
 import com.example.data.BossRaidSession
 import com.example.data.CombatCatalog
 import com.example.data.FarmPlotState
@@ -4928,7 +4929,7 @@ class GameViewModel(
             .removeItem(ChristmasEvent.GIFT_ITEM_ID, offer.costGifts)
             .addItem(offer.rewardItemId, 1)
             .withRecomputedPower()
-        emitSfx(SfxType.LEVEL_UP, volume = 0.9f)
+        emitSfx(SfxType.LEVELUP, volume = 0.9f)
         _uiState.update {
             it.copy(
                 save = updated,
