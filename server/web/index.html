@@ -882,6 +882,112 @@
       .btn-download, .btn-outline-light { width: 100%; justify-content: center; }
     }
 
+    /* Event Natal Live Countdown Banner (Hero Top) */
+    .xmas-banner {
+      margin: 0 auto 22px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(145, 28, 34, 0.92), rgba(22, 62, 43, 0.94));
+      border: 1.5px solid rgba(232, 184, 87, 0.72);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .xmas-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+    .xmas-left img {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+    }
+    .xmas-tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #FFE082, #E8B857);
+      color: #2A1208;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .xmas-title {
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.04rem;
+      font-weight: 800;
+      color: #FFFDF7;
+      line-height: 1.25;
+    }
+    .xmas-sub {
+      font-size: 0.82rem;
+      color: rgba(255, 245, 232, 0.88);
+      margin-top: 2px;
+    }
+    .xmas-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .xmas-timer {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .xmas-box {
+      min-width: 52px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(17, 36, 27, 0.78);
+      border: 1px solid rgba(232, 184, 87, 0.55);
+      text-align: center;
+    }
+    .xmas-num {
+      display: block;
+      font-family: "Cinzel", Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #FFE082;
+      line-height: 1.1;
+    }
+    .xmas-lbl {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 248, 235, 0.82);
+      margin-top: 2px;
+    }
+    .xmas-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #FFE082, #D49B35);
+      color: #211206 !important;
+      font-size: 0.82rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+      .xmas-banner { padding: 12px 14px; }
+      .xmas-right { width: 100%; justify-content: space-between; }
+      .xmas-box { min-width: 46px; padding: 5px 6px; }
+      .xmas-num { font-size: 1.02rem; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .btn-download, .btn-outline-light, .tier-btn, .cat-tab { transition: none; }
@@ -914,6 +1020,27 @@
   <main>
     <!-- Hero + Full-Body Tier 1-5 Stage -->
     <section class="hero-band">
+      <div class="container">
+        <div id="xmas-event-banner" class="xmas-banner" role="region" aria-label="Hitung Mundur Event Natal">
+          <div class="xmas-left">
+            <img src="/assets/spr_npc_santa.webp" alt="Sinterklas Event Natal">
+            <div>
+              <span class="xmas-tag">Event Natal Aktif &middot; s/d 2 Jan 2027</span>
+              <div class="xmas-title">Buru Goblin Pencuri Kado &amp; Tukar Hadiah Permanen!</div>
+              <div class="xmas-sub">Kumpulkan 500 Kado Natal di Sinterklas Alun-Alun sebelum waktu habis!</div>
+            </div>
+          </div>
+          <div class="xmas-right">
+            <div class="xmas-timer" aria-live="polite">
+              <div class="xmas-box"><span id="xmas-d" class="xmas-num">--</span><span class="xmas-lbl">Hari</span></div>
+              <div class="xmas-box"><span id="xmas-h" class="xmas-num">--</span><span class="xmas-lbl">Jam</span></div>
+              <div class="xmas-box"><span id="xmas-m" class="xmas-num">--</span><span class="xmas-lbl">Menit</span></div>
+              <div class="xmas-box"><span id="xmas-s" class="xmas-num">--</span><span class="xmas-lbl">Detik</span></div>
+            </div>
+            <a href="/updates/v1-35-1-event-natal-sinterklas-goblin-pencuri-kado" class="xmas-link">Detail Event &rarr;</a>
+          </div>
+        </div>
+      </div>
       <div class="container hero-grid">
         <div>
           <div class="server-pill">
@@ -1541,6 +1668,40 @@
           stHz.textContent = '-';
           stUptime.textContent = '-';
         });
+    })();
+    // 4. Event Natal Live Countdown (Berakhir 3 Januari 2027 00:00:00 WIB)
+    (function initChristmasCountdown() {
+      const banner = document.getElementById('xmas-event-banner');
+      if (!banner) return;
+      const dEl = document.getElementById('xmas-d');
+      const hEl = document.getElementById('xmas-h');
+      const mEl = document.getElementById('xmas-m');
+      const sEl = document.getElementById('xmas-s');
+      const endMs = new Date('2027-01-03T00:00:00+07:00').getTime();
+
+      function pad(n) { return n < 10 ? '0' + n : String(n); }
+      function tick() {
+        const diff = endMs - Date.now();
+        if (diff <= 0) {
+          banner.style.display = 'none';
+          return false;
+        }
+        const totalSec = Math.floor(diff / 1000);
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        dEl.textContent = pad(days);
+        hEl.textContent = pad(hours);
+        mEl.textContent = pad(mins);
+        sEl.textContent = pad(secs);
+        return true;
+      }
+      if (tick()) {
+        const timerId = setInterval(() => {
+          if (!tick()) clearInterval(timerId);
+        }, 1000);
+      }
     })();
   </script>
 </body>
