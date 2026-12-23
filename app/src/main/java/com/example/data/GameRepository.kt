@@ -1055,12 +1055,23 @@ class GameRepository(
             "createdAt" to FieldValue.serverTimestamp()
         )
 
-    private fun buildSaveUpdateMap(save: PlayerSave): Map<String, Any> = mapOf(
+    private fun buildSaveUpdateMap(save: PlayerSave, forCloud: Boolean = true): Map<String, Any> {
+        val maxSta = save.maxEnergy.coerceAtLeast(100L)
+        val encodedEnergy = if (forCloud && maxSta > 100L) {
+            kotlin.math.round(save.energy.coerceIn(0L, maxSta) * 100.0 / maxSta.toDouble())
+                .toLong()
+                .coerceIn(0L, 100L)
+        } else if (forCloud) {
+            save.energy.coerceIn(0L, 100L)
+        } else {
+            save.energy.coerceIn(0L, maxSta)
+        }
+        return mapOf(
         "displayName" to sanitizeName(save.displayName),
         "gold" to save.gold.coerceIn(0L, 99999999L),
         "xp" to save.xp.coerceIn(0L, 99999999L),
         "level" to save.level.coerceIn(1L, 999L),
-        "energy" to save.energy.coerceIn(0L, save.maxEnergy),
+        "energy" to encodedEnergy,
         "houseLevel" to save.houseLevel.coerceIn(1L, 12L),
         "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
         "axeLevel" to save.axeLevel.coerceIn(1L, 5L),
@@ -1089,20 +1100,22 @@ class GameRepository(
         "dailyRaidCount" to save.dailyRaidCount.coerceIn(0L, 50L),
         "dailyRaidDate" to save.dailyRaidDate.take(16),
         "updatedAt" to FieldValue.serverTimestamp()
-    )
+        )
+    }
 
     private fun parsePlayerSave(doc: DocumentSnapshot, fallbackUid: String): PlayerSave {
         val data = doc.data ?: return PlayerSave(userId = fallbackUid)
         val createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
         val updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-        return parsePlayerSaveFromMap(data, fallbackUid, createdAt, updatedAt)
+        return parsePlayerSaveFromMap(data, fallbackUid, createdAt, updatedAt, isCloudEnergyPct = true)
     }
 
     private fun parsePlayerSaveFromMap(
         data: Map<String, Any?>,
         fallbackUid: String,
         createdAt: Timestamp? = null,
-        updatedAt: Timestamp? = null
+        updatedAt: Timestamp? = null,
+        isCloudEnergyPct: Boolean = false
     ): PlayerSave {
         val rawInv = (data["inventory"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
             val key = k as? String ?: return@mapNotNull null
@@ -1168,7 +1181,7 @@ class GameRepository(
         val rawSp = (data["statPoints"] as? Number)?.toLong()?.coerceIn(0L, 9999L)
             ?: if (parsedLv > 1L && (rawStr + rawInt + rawVit + rawAgi + rawLuk + rawSta) == 0L) (parsedLv - 1L) * 5L else 0L
 
-        return PlayerSave(
+        val baseSave = PlayerSave(
             userId = data["userId"] as? String ?: fallbackUid,
             displayName = data["displayName"] as? String ?: "Perintis",
             gold = (data["gold"] as? Number)?.toLong() ?: 1000L,
@@ -1205,6 +1218,15 @@ class GameRepository(
             createdAt = createdAt,
             updatedAt = updatedAt
         )
+        val maxSta = baseSave.maxEnergy.coerceAtLeast(100L)
+        val decodedEnergy = if (isCloudEnergyPct && maxSta > 100L && baseSave.energy <= 100L) {
+            kotlin.math.round(baseSave.energy.coerceIn(0L, 100L) * maxSta.toDouble() / 100.0)
+                .toLong()
+                .coerceIn(0L, maxSta)
+        } else {
+            baseSave.energy.coerceIn(0L, maxSta)
+        }
+        return baseSave.copy(energy = decodedEnergy)
     }
 
     private fun loadLocalSaveOrNull(userId: String, slotId: String = DEFAULT_SLOT_ID): PlayerSave? {
@@ -1243,7 +1265,7 @@ class GameRepository(
     fun persistLocalSave(save: PlayerSave, sync: Boolean = true, slotId: String = DEFAULT_SLOT_ID) {
         val prefs = appContext?.getSharedPreferences("gameku_local_save", Context.MODE_PRIVATE) ?: return
         try {
-            val map = buildSaveUpdateMap(save).filterKeys { it != "updatedAt" } + ("userId" to save.userId)
+            val map = buildSaveUpdateMap(save, forCloud = false).filterKeys { it != "updatedAt" } + ("userId" to save.userId)
             val json = toJsonValue(map) as JSONObject
             prefs.edit().putString(localSaveKey(save.userId, slotId), json.toString())
                 .also { if (sync) it.commit() else it.apply() }
