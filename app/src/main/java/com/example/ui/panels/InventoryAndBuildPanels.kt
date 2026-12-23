@@ -1101,7 +1101,7 @@ fun BuildPanel(
                 else -> {
                     val swordLv = save.swordLevel.toInt()
                     val atkNow = com.example.data.CombatCatalog.basePlayerAttack(save.level, save.swordLevel, save.powerScore)
-                    val hpNow = com.example.data.CombatCatalog.maxPlayerHp(save.level, save.swordLevel)
+                    val hpNow = save.computeMaxHp()
                     val tools = listOf(
                         ToolUpgradeEntry(
                             "sword",

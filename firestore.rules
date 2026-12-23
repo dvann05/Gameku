@@ -52,7 +52,7 @@ service cloud.firestore {
              data.gold is int && data.gold >= 0 && data.gold <= 99999999 &&
              data.xp is int && data.xp >= 0 && data.xp <= 99999999 &&
              data.level is int && data.level >= 1 && data.level <= 999 &&
-             data.energy is int && data.energy >= 0 && data.energy <= 100 &&
+             data.energy is int && data.energy >= 0 && data.energy <= 9999 &&
              data.houseLevel is int && data.houseLevel >= 1 && data.houseLevel <= 12 &&
              data.powerScore is int && data.powerScore >= 0 && data.powerScore <= 99999999 &&
              data.axeLevel is int && data.axeLevel >= 1 && data.axeLevel <= 5 &&

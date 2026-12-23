@@ -368,7 +368,7 @@ fun GameScreen(
                                     )
                                 }
 
-                                Column(modifier = Modifier.width(122.dp)) {
+                                Column(modifier = Modifier.width(148.dp)) {
                                     Text(
                                         text = state.save.displayName,
                                         style = MaterialTheme.typography.titleSmall,
@@ -401,7 +401,7 @@ fun GameScreen(
                                                 .weight(1f)
                                                 .height(5.dp)
                                         )
-                                        Text("${state.playerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                        Text("${state.playerHp}/${state.maxPlayerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText, maxLines = 1)
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     // 2. MP Bar (Biru — berkurang saat pakai Skill)
@@ -421,24 +421,25 @@ fun GameScreen(
                                                 .weight(1f)
                                                 .height(5.dp)
                                         )
-                                        Text("${state.playerMp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                        Text("${state.playerMp}/${state.maxPlayerMp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText, maxLines = 1)
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     // 3. STA Bar (Kuning — Tenaga untuk aksi, diisi lewat Makan)
+                                    val maxSta = state.save.maxEnergy.coerceAtLeast(1L)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text("STA", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD49300), fontWeight = FontWeight.Bold)
                                         LinearProgressIndicator(
-                                            progress = { (state.save.energy / 100f).coerceIn(0f, 1f) },
-                                            color = if (state.save.energy > 20) Color(0xFFF5B700) else CrimsonAlert,
+                                            progress = { (state.save.energy.toFloat() / maxSta.toFloat()).coerceIn(0f, 1f) },
+                                            color = if (state.save.energy > (maxSta / 5L).coerceAtLeast(15L)) Color(0xFFF5B700) else CrimsonAlert,
                                             trackColor = ForestPanelSurface,
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(5.dp)
                                         )
-                                        Text("${state.save.energy}", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                        Text("${state.save.energy}/$maxSta", style = MaterialTheme.typography.labelSmall, color = ParchmentText, maxLines = 1)
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     // 4. XP Bar (Hijau Zamrud — Progres XP ke level berikutnya: currentXp/neededXp)
@@ -1258,6 +1259,7 @@ fun GameScreen(
             }
             ActivePanel.PROFILE -> ProfilePanel(
                 save = state.save,
+                equippedWeaponId = state.equippedWeaponId,
                 savingCloud = state.savingCloud,
                 onUpdateName = viewModel::updateDisplayName,
                 onAllocateStat = viewModel::allocateStat,

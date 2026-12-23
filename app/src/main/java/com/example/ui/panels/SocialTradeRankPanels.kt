@@ -1333,6 +1333,7 @@ fun LeaderboardPanel(
 @Composable
 fun ProfilePanel(
     save: PlayerSave,
+    equippedWeaponId: String? = null,
     savingCloud: Boolean,
     onUpdateName: (String) -> Unit,
     onAllocateStat: (String) -> Unit,
@@ -1444,13 +1445,64 @@ fun ProfilePanel(
                             }
                         }
 
+                        val isMage = save.appearance.isMage
+                        val liveAtk = save.estimateDisplayAttack(equippedWeaponId)
+                        val liveMaxHp = save.computeMaxHp()
+                        val liveMaxMp = save.computeMaxMp()
+                        val liveMaxSta = save.maxEnergy
+                        val liveDefPct = (save.vitDefBonus * 100f).toInt()
+                        val liveCritPct = (save.lukCritBonus * 100f).toInt()
+                        val liveSpdPct = (save.agiSpeedBonus * 100f).toInt()
+                        val liveDodgePct = (save.agiDodgeBonus * 100f).toInt()
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ForestPanelSurface.copy(alpha = 0.8f),
+                            border = BorderStroke(1.dp, ForestBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceAround
+                                ) {
+                                    StatColumn(if (isMage) "DMG Sihir" else "DMG Pedang", "$liveAtk")
+                                    StatColumn("Max HP", "$liveMaxHp")
+                                    StatColumn("Max MP", "$liveMaxMp")
+                                    StatColumn("Max STA", "$liveMaxSta")
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceAround
+                                ) {
+                                    Text("DEF +$liveDefPct%", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                    Text("Kritis +$liveCritPct%", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                    Text("Gerak +$liveSpdPct%", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                    Text("Hindar +$liveDodgePct%", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                }
+                            }
+                        }
+
                         val statRows = listOf(
-                            Triple("STR", "STR (Kekuatan)", "ATK Fisik +0,8%/poin" to save.statStr),
-                            Triple("INT", "INT (Kecerdasan)", "Max MP +1,2 & Skill +0,9%/poin" to save.statInt),
-                            Triple("VIT", "VIT (Vitalitas)", "Max HP +3 & DEF +0,35%/poin" to save.statVit),
-                            Triple("AGI", "AGI / DEX (Kelincahan)", "Gerak & Hindar +0,3%/poin" to save.statAgi),
-                            Triple("LUK", "LUK (Keberuntungan)", "Kritis +0,35% & Emas +0,5%/poin" to save.statLuk),
-                            Triple("STA", "STA (Stamina)", "Max STA +5 & Hemat STA 2%/poin" to save.statSta)
+                            Triple(
+                                "STR",
+                                if (isMage) "STR (Kekuatan)" else "STR (Kekuatan • Utama Pedang)",
+                                (if (isMage) "Max HP +2 • Max STA +1/poin"
+                                else "DMG Pedang & Skill +1,2% • Max HP +4 • Max STA +2/poin") to save.statStr
+                            ),
+                            Triple(
+                                "INT",
+                                if (isMage) "INT (Kecerdasan • Utama Mage)" else "INT (Kecerdasan)",
+                                (if (isMage) "DMG Sihir & Skill +1,5% • Max MP +8/poin"
+                                else "DMG Skill +1,0% • Max MP +4/poin") to save.statInt
+                            ),
+                            Triple("VIT", "VIT (Vitalitas)", "Max HP +8 • DEF +0,4%/poin" to save.statVit),
+                            Triple("AGI", "AGI / DEX (Kelincahan)", "Max STA +2 • Gerak +0,4% • Hindar +0,35%/poin" to save.statAgi),
+                            Triple("LUK", "LUK (Keberuntungan)", "Kritis +0,4% • Emas +0,6% • Drop +0,1%/poin" to save.statLuk),
+                            Triple("STA", "STA (Stamina)", "Max STA +8 • Hemat STA 3%/poin" to save.statSta)
                         )
                         for ((key, title, infoAndVal) in statRows) {
                             val (desc, value) = infoAndVal

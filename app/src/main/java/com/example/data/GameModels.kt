@@ -168,12 +168,65 @@ data class PlayerSave(
     val updatedAt: Timestamp? = null
 ) {
     val maxEnergy: Long
-        get() = 100L + statSta * 8L
+        get() {
+            val strStaBonus = if (appearance.isMage) statStr * 1L else statStr * 2L
+            val agiStaBonus = statAgi * 2L
+            return (100L + statSta * 8L + strStaBonus + agiStaBonus).coerceAtMost(9999L)
+        }
 
     fun staminaCost(baseCost: Long): Long {
         if (baseCost <= 0L) return 0L
         val reduction = (statSta * 0.03).coerceAtMost(0.65)
         return kotlin.math.round(baseCost * (1.0 - reduction)).toLong().coerceAtLeast(1L)
+    }
+
+    fun computeMaxHp(): Int {
+        val strHpBonus = if (appearance.isMage) (statStr * 2L).toInt() else (statStr * 4L).toInt()
+        val vitHpBonus = (statVit * 8L).toInt()
+        val tierHpBonus = CharacterTiers.byTier(appearance.equippedTier).bonusHp
+        return (CombatCatalog.maxPlayerHp(level, swordLevel) + vitHpBonus + strHpBonus + tierHpBonus)
+            .coerceAtMost(99999)
+    }
+
+    fun computeMaxMp(): Int {
+        val isMage = appearance.isMage
+        val baseMp = if (isMage) 80 else 60
+        val levelMp = level.toInt() * (if (isMage) 6 else 5)
+        val intMp = (statInt * (if (isMage) 8L else 4L)).toInt()
+        return (baseMp + levelMp + intMp).coerceAtMost(9999)
+    }
+
+    val strDamageMultiplier: Float
+        get() = if (!appearance.isMage) 1f + (statStr * 0.012f) else 1f
+
+    fun intDamageMultiplier(isSkill: Boolean): Float =
+        if (appearance.isMage) 1f + (statInt * 0.015f)
+        else if (isSkill) 1f + (statInt * 0.010f)
+        else 1f
+
+    val vitDefBonus: Float
+        get() = (statVit * 0.004f).coerceAtMost(0.35f)
+
+    val agiSpeedBonus: Float
+        get() = (statAgi * 0.004f).coerceAtMost(0.28f)
+
+    val agiDodgeBonus: Float
+        get() = (statAgi * 0.0035f).coerceAtMost(0.22f)
+
+    val lukCritBonus: Float
+        get() = (statLuk * 0.004f).coerceAtMost(0.30f)
+
+    val lukGoldMultiplier: Float
+        get() = 1f + (statLuk * 0.006f).coerceAtMost(0.40f)
+
+    fun estimateDisplayAttack(equippedWeaponId: String?): Int {
+        val base = CombatCatalog.basePlayerAttack(level, swordLevel, powerScore)
+        val eqId = equippedWeaponId?.takeIf { countOf(it) > 0 }
+        val eqWeaponBonus = (GameCatalog.itemById[eqId]?.powerValue ?: 0) / 4
+        val wFx = GameCatalog.weaponEffectById[eqId]
+        val weaponElemMult = 1f + ((wFx?.bonusDamagePercent ?: 0) / 100f)
+        val classMult = if (appearance.isMage) intDamageMultiplier(isSkill = false) else strDamageMultiplier
+        return ((base + eqWeaponBonus) * classMult * weaponElemMult).toInt().coerceAtLeast(12)
     }
 
     fun effectiveDailyRaidCount(today: String): Long =

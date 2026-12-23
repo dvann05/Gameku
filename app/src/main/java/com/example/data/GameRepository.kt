@@ -246,7 +246,7 @@ class GameRepository(
             gold = save.gold.coerceIn(0L, 99999999L),
             xp = save.xp.coerceIn(0L, 99999999L),
             level = save.level.coerceIn(1L, 999L),
-            energy = save.energy.coerceIn(0L, 100L),
+            energy = save.energy.coerceIn(0L, save.maxEnergy),
             houseLevel = save.houseLevel.coerceIn(1L, 12L),
             axeLevel = save.axeLevel.coerceIn(1L, 5L),
             pickaxeLevel = save.pickaxeLevel.coerceIn(1L, 5L),
@@ -1060,7 +1060,7 @@ class GameRepository(
         "gold" to save.gold.coerceIn(0L, 99999999L),
         "xp" to save.xp.coerceIn(0L, 99999999L),
         "level" to save.level.coerceIn(1L, 999L),
-        "energy" to save.energy.coerceIn(0L, 100L),
+        "energy" to save.energy.coerceIn(0L, save.maxEnergy),
         "houseLevel" to save.houseLevel.coerceIn(1L, 12L),
         "powerScore" to save.powerScore.coerceIn(0L, 99999999L),
         "axeLevel" to save.axeLevel.coerceIn(1L, 5L),
@@ -1166,7 +1166,7 @@ class GameRepository(
         val rawDailyRaidCount = (data["dailyRaidCount"] as? Number)?.toLong()?.coerceIn(0L, 50L) ?: 0L
         val rawDailyRaidDate = (data["dailyRaidDate"] as? String)?.take(16) ?: ""
         val rawSp = (data["statPoints"] as? Number)?.toLong()?.coerceIn(0L, 9999L)
-            ?: if (parsedLv > 1L && (rawStr + rawInt + rawVit + rawAgi + rawLuk) == 0L) (parsedLv - 1L) * 5L else 0L
+            ?: if (parsedLv > 1L && (rawStr + rawInt + rawVit + rawAgi + rawLuk + rawSta) == 0L) (parsedLv - 1L) * 5L else 0L
 
         return PlayerSave(
             userId = data["userId"] as? String ?: fallbackUid,

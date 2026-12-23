@@ -23,6 +23,7 @@ enum class SfxType {
     CHOP,
     MINE,
     SWORD,
+    MAGE_ATTACK,
     MAGIC,
     SKILL,
     HIT,
@@ -73,6 +74,7 @@ class GameAudioManager(context: Context) {
         soundIds[SfxType.CHOP] = soundPool.load(appContext, R.raw.sfx_chop, 1)
         soundIds[SfxType.MINE] = soundPool.load(appContext, R.raw.sfx_mine, 1)
         soundIds[SfxType.SWORD] = soundPool.load(appContext, R.raw.sfx_sword, 1)
+        soundIds[SfxType.MAGE_ATTACK] = soundPool.load(appContext, R.raw.sfx_mage_attack, 1)
         soundIds[SfxType.MAGIC] = soundPool.load(appContext, R.raw.sfx_magic, 1)
         soundIds[SfxType.SKILL] = soundPool.load(appContext, R.raw.sfx_skill, 1)
         soundIds[SfxType.HIT] = soundPool.load(appContext, R.raw.sfx_hit, 1)
