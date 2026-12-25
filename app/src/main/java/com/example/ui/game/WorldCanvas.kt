@@ -201,6 +201,21 @@ fun WorldCanvas(
                     dstOffset = IntOffset(0, 0),
                     dstSize = IntSize(HouseInteriorBounds.WIDTH.toInt(), HouseInteriorBounds.HEIGHT.toInt())
                 )
+                // Warm, bright indoor ceiling & chandelier ambient glow (always bright day or night)
+                val lampWarmth = 0.14f + 0.03f * sin(t * 2.2f)
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFFFF4CC).copy(alpha = lampWarmth),
+                            Color(0xFFFFE09A).copy(alpha = lampWarmth * 0.45f),
+                            Color.Transparent
+                        ),
+                        center = Offset(HouseInteriorBounds.WIDTH * 0.5f, HouseInteriorBounds.HEIGHT * 0.45f),
+                        radius = HouseInteriorBounds.WIDTH * 0.55f
+                    ),
+                    topLeft = Offset(0f, 0f),
+                    size = Size(HouseInteriorBounds.WIDTH, HouseInteriorBounds.HEIGHT)
+                )
                 // Crisp golden exit door indicator on the doormat inside the house
                 val doorPulse = 0.55f + 0.30f * sin(t * 3.2f)
                 drawRoundRect(
@@ -409,7 +424,7 @@ fun WorldCanvas(
                     style = Stroke(width = 24f)
                 )
 
-                // 3. Subterranean Slate & Earth Cavern Floor
+                // 3. Subterranean Slate & Earth Cavern Floor (textured with atlas.texCrystalSlate + depth bevel)
                 drawRoundRect(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0xFF423E48), Color(0xFF333039), Color(0xFF26242C)),
@@ -419,6 +434,38 @@ fun WorldCanvas(
                     topLeft = Offset(115f, 130f),
                     size = Size(cW - 230f, cH - 210f),
                     cornerRadius = CornerRadius(82f, 82f)
+                )
+                // Tiled natural slate stone grain (viewport-culled for 60 FPS)
+                val slateTile = 320
+                val txStart = ((camX.toInt() / slateTile) * slateTile).coerceAtLeast(120)
+                val tyStart = ((camY.toInt() / slateTile) * slateTile).coerceAtLeast(135)
+                val txEnd = (camX + visibleW + slateTile).toInt().coerceAtMost((cW - 120f).toInt())
+                val tyEnd = (camY + visibleH + slateTile).toInt().coerceAtMost((cH - 90f).toInt())
+                var ty = tyStart
+                while (ty < tyEnd) {
+                    var tx = txStart
+                    while (tx < txEnd) {
+                        val drawW = (txEnd - tx).coerceAtMost(slateTile)
+                        val drawH = (tyEnd - ty).coerceAtMost(slateTile)
+                        if (drawW > 0 && drawH > 0) {
+                            drawImage(
+                                image = atlas.texCrystalSlate,
+                                dstOffset = IntOffset(tx, ty),
+                                dstSize = IntSize(drawW, drawH),
+                                alpha = 0.24f
+                            )
+                        }
+                        tx += slateTile
+                    }
+                    ty += slateTile
+                }
+                // Inner cavern wall shadow bevel for crisp 3D depth
+                drawRoundRect(
+                    color = Color(0xFF110F16).copy(alpha = 0.52f),
+                    topLeft = Offset(118f, 133f),
+                    size = Size(cW - 236f, cH - 216f),
+                    cornerRadius = CornerRadius(80f, 80f),
+                    style = Stroke(width = 18f)
                 )
 
                 // Deep North Crystal Vault Floor Tint (subtle cool cyan-violet mineral glow)
@@ -1235,17 +1282,20 @@ fun WorldCanvas(
         }
 
         // 15. Screen-Space Day–Night Cycle Lighting, Localized Lamp Glow, Fireflies & Light Rain
-        drawDayNightAndWeatherOverlay(
-            phase = state.dayTimePhase,
-            isRaining = state.isRaining,
-            t = state.worldTime,
-            viewW = viewW,
-            viewH = viewH,
-            camX = camX,
-            camY = camY,
-            zoom = zoom,
-            litLamps = visibleLamps
-        )
+        // Hanya diterapkan di area luar ruangan: di dalam rumah (Wilayahku) & di dalam Gua Tambang selalu terang dan bebas hujan
+        if (!state.inHouseInterior && !state.inMiningCave) {
+            drawDayNightAndWeatherOverlay(
+                phase = state.dayTimePhase,
+                isRaining = state.isRaining,
+                t = state.worldTime,
+                viewW = viewW,
+                viewH = viewH,
+                camX = camX,
+                camY = camY,
+                zoom = zoom,
+                litLamps = visibleLamps
+            )
+        }
     }
 }
 
@@ -1262,11 +1312,33 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
 
     // Homestead warm sunlit highlight (Heart of Lembah Agung)
     drawRoundRect(
-        color = Color(0xFF9BE06A).copy(alpha = 0.14f),
-        topLeft = Offset(775f + ox, 145f + oy),
-        size = Size(510f, 405f),
-        cornerRadius = CornerRadius(48f, 48f)
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFB6EE7E).copy(alpha = 0.22f), Color(0xFF9BE06A).copy(alpha = 0.08f), Color.Transparent),
+            center = Offset(1030f + ox, 347f + oy),
+            radius = 340f
+        ),
+        topLeft = Offset(725f + ox, 110f + oy),
+        size = Size(610f, 475f),
+        cornerRadius = CornerRadius(64f, 64f)
     )
+    // Soft painterly sunlit grass dapples around the village & meadow
+    val dapples = listOf(
+        Triple(440f + ox, 520f + oy, 220f),
+        Triple(1420f + ox, 440f + oy, 200f),
+        Triple(480f + ox, 1140f + oy, 240f),
+        Triple(1380f + ox, 1280f + oy, 230f)
+    )
+    for ((dx, dy, dr) in dapples) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFBCEE7A).copy(alpha = 0.14f), Color.Transparent),
+                center = Offset(dx, dy),
+                radius = dr
+            ),
+            radius = dr,
+            center = Offset(dx, dy)
+        )
+    }
 
     // Decorative wildflower tufts scattered deterministically around Alun-Alun
     val flowers = listOf(
@@ -1443,25 +1515,33 @@ private fun DrawScope.drawFrontierClouds(
 private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
     val ox = WorldBounds.OX
     val oy = WorldBounds.OY
+    val roadShadow = Color(0xFF284227).copy(alpha = 0.30f)
     val roadBorder = Color(0xFF8C6E45)
+    val roadInnerTrim = Color(0xFFE6D0A3).copy(alpha = 0.32f)
 
     // Main North-South avenue from House to Village Plaza
+    drawRoundRect(roadShadow, Offset(966f + ox, 416f + oy), Size(108f, 468f), CornerRadius(34f, 34f))
     drawRoundRect(roadBorder, Offset(972f + ox, 420f + oy), Size(96f, 460f), CornerRadius(30f, 30f))
     drawRoundRect(atlas.cobbleBrush, Offset(980f + ox, 426f + oy), Size(80f, 448f), CornerRadius(26f, 26f))
 
     // Northern scenic avenues looping left & right of Gerbang Wilayahku up into Bukit Kincir Utara
+    drawRoundRect(roadShadow, Offset(770f + ox, -44f + oy), Size(80f, 398f), CornerRadius(26f, 26f))
     drawRoundRect(roadBorder, Offset(776f + ox, -40f + oy), Size(68f, 390f), CornerRadius(22f, 22f))
     drawRoundRect(atlas.cobbleBrush, Offset(782f + ox, -34f + oy), Size(56f, 378f), CornerRadius(18f, 18f))
+    drawRoundRect(roadShadow, Offset(1204f + ox, -44f + oy), Size(80f, 398f), CornerRadius(26f, 26f))
     drawRoundRect(roadBorder, Offset(1210f + ox, -40f + oy), Size(68f, 390f), CornerRadius(22f, 22f))
     drawRoundRect(atlas.cobbleBrush, Offset(1216f + ox, -34f + oy), Size(56f, 378f), CornerRadius(18f, 18f))
 
     // East-West grand road connecting Taman Sakura Barat, Alun-Alun, Trade Board, and Pier
+    drawRoundRect(roadShadow, Offset(-4f + ox, 754f + oy), Size(1608f, 100f), CornerRadius(36f, 36f))
     drawRoundRect(roadBorder, Offset(0f + ox, 760f + oy), Size(1600f, 88f), CornerRadius(32f, 32f))
     drawRoundRect(atlas.cobbleBrush, Offset(6f + ox, 768f + oy), Size(1588f, 72f), CornerRadius(26f, 26f))
 
     // Expanded Grand Village Plaza Cobblestone Courtyard (wide & spacious!)
+    drawRoundRect(roadShadow, Offset(572f + ox, 492f + oy), Size(1056f, 836f), CornerRadius(62f, 62f))
     drawRoundRect(roadBorder, Offset(580f + ox, 500f + oy), Size(1040f, 820f), CornerRadius(58f, 58f))
     drawRoundRect(atlas.cobbleBrush, Offset(594f + ox, 514f + oy), Size(1012f, 792f), CornerRadius(52f, 52f))
+    drawRoundRect(roadInnerTrim, Offset(600f + ox, 520f + oy), Size(1000f, 780f), CornerRadius(48f, 48f), style = Stroke(3f))
     drawCircle(Color(0xFFE0C89A).copy(alpha = 0.58f), radius = 142f, center = Offset(1100f + ox, 900f + oy), style = Stroke(4.5f))
     drawCircle(Color(0xFFE0C89A).copy(alpha = 0.35f), radius = 96f, center = Offset(1100f + ox, 900f + oy), style = Stroke(3f))
 
@@ -1474,7 +1554,15 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     val ox = WorldBounds.OX
     val oy = WorldBounds.OY
 
-    // Sandy shore rim
+    // Soft outer grass bank + warm sandy shore rim
+    drawOval(
+        color = Color(0xFF284F32).copy(alpha = 0.28f),
+        topLeft = Offset(
+            WorldBounds.LAKE_CENTER_X - WorldBounds.LAKE_RADIUS_X - 38f,
+            WorldBounds.LAKE_CENTER_Y - WorldBounds.LAKE_RADIUS_Y - 38f
+        ),
+        size = Size((WorldBounds.LAKE_RADIUS_X + 38f) * 2f, (WorldBounds.LAKE_RADIUS_Y + 38f) * 2f)
+    )
     drawOval(
         color = Color(0xFFD9C08B),
         topLeft = Offset(
@@ -1483,7 +1571,7 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
         ),
         size = Size((WorldBounds.LAKE_RADIUS_X + 24f) * 2f, (WorldBounds.LAKE_RADIUS_Y + 24f) * 2f)
     )
-    // Hand-painted turquoise lake water texture
+    // Hand-painted turquoise lake water texture + shallow-to-deep depth gradient + foam shore
     drawOval(
         brush = atlas.waterBrush,
         topLeft = Offset(
@@ -1492,6 +1580,39 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
         ),
         size = Size(WorldBounds.LAKE_RADIUS_X * 2f, WorldBounds.LAKE_RADIUS_Y * 2f)
     )
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF0A4966).copy(alpha = 0.30f),
+                Color(0xFF157A9E).copy(alpha = 0.10f),
+                Color(0xFF80F2FF).copy(alpha = 0.16f)
+            ),
+            center = Offset(WorldBounds.LAKE_CENTER_X, WorldBounds.LAKE_CENTER_Y),
+            radius = WorldBounds.LAKE_RADIUS_X
+        ),
+        topLeft = Offset(
+            WorldBounds.LAKE_CENTER_X - WorldBounds.LAKE_RADIUS_X,
+            WorldBounds.LAKE_CENTER_Y - WorldBounds.LAKE_RADIUS_Y
+        ),
+        size = Size(WorldBounds.LAKE_RADIUS_X * 2f, WorldBounds.LAKE_RADIUS_Y * 2f)
+    )
+    val foamPulse = 0.32f + 0.16f * sin(t * 2.2f)
+    drawOval(
+        color = Color(0xFFE0F7FA).copy(alpha = foamPulse),
+        topLeft = Offset(
+            WorldBounds.LAKE_CENTER_X - WorldBounds.LAKE_RADIUS_X + 6f,
+            WorldBounds.LAKE_CENTER_Y - WorldBounds.LAKE_RADIUS_Y + 6f
+        ),
+        size = Size((WorldBounds.LAKE_RADIUS_X - 6f) * 2f, (WorldBounds.LAKE_RADIUS_Y - 6f) * 2f),
+        style = Stroke(width = 4.5f)
+    )
+    // Shimmering sunlit water sparkles
+    for (i in 0..5) {
+        val spAlpha = (0.20f + 0.60f * sin(t * 3.1f + i * 1.4f)).coerceIn(0f, 1f)
+        val sx = WorldBounds.LAKE_CENTER_X - 110f + (i % 3) * 110f + sin(t + i) * 10f
+        val sy = WorldBounds.LAKE_CENTER_Y - 65f + (i / 3) * 120f
+        drawCircle(Color.White.copy(alpha = spAlpha * 0.65f), radius = 3.2f, center = Offset(sx, sy))
+    }
 
     // Animated water ripples & fish shadow
     val r1 = 22f + ((t * 20f) % 36f)
@@ -2196,6 +2317,8 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
             ResourceNodeKind.OAK_TREE -> 142f
             else -> 156f
         }
+        // Soft grounded canopy shadow for rich 3D depth on terrain
+        drawGroundedShadow(cx = x, footY = y + 22f, width = 88f, height = 26f, alpha = 0.34f)
         drawSprite(
             bitmap = treeSprite,
             cx = x,
@@ -2227,6 +2350,8 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
             ResourceNodeKind.CRYSTAL_VEIN -> if ((node.x.toInt() % 2) == 0) atlas.rockCrystal else atlas.rockCrystalCyan
             else -> atlas.rockOre
         }
+        // Soft grounded contact shadow beneath rock/ore node
+        drawGroundedShadow(cx = x, footY = y + 18f, width = 66f, height = 20f, alpha = 0.38f)
         drawSprite(
             bitmap = rockSprite,
             cx = x,
@@ -3137,7 +3262,45 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
     }
 
     if (sunsetTint.alpha > 0.005f) {
-        drawRect(color = sunsetTint, topLeft = Offset.Zero, size = Size(viewW, viewH))
+        // Directional Golden Hour sunset wash (warm amber-gold to soft twilight rose)
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFFFFB74D).copy(alpha = sunsetTint.alpha * 1.15f),
+                    sunsetTint,
+                    Color(0xFF7B3F6B).copy(alpha = sunsetTint.alpha * 0.65f)
+                ),
+                start = Offset(viewW, 0f),
+                end = Offset(0f, viewH)
+            ),
+            topLeft = Offset.Zero,
+            size = Size(viewW, viewH)
+        )
+    } else if (nightFactor <= 0.02f && !isRaining) {
+        // Vibrant daytime golden sunlit wash from upper-left + drifting sunlit pollen motes
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFFF5CC).copy(alpha = 0.10f),
+                    Color(0xFFFFE082).copy(alpha = 0.03f),
+                    Color.Transparent
+                ),
+                center = Offset(viewW * 0.18f, viewH * 0.12f),
+                radius = viewW * 0.72f
+            ),
+            topLeft = Offset.Zero,
+            size = Size(viewW, viewH)
+        )
+        for (i in 0..11) {
+            val px = ((i * 197f + t * (14f + (i % 3) * 6f)) % (viewW + 40f)) - 20f
+            val py = ((i * 113f + sin(t * 1.1f + i) * 22f) % viewH + viewH) % viewH
+            val shimmer = (0.28f + 0.52f * sin(t * 2.6f + i * 1.4f)).coerceIn(0f, 1f)
+            drawCircle(
+                color = Color(0xFFFFF8DC).copy(alpha = shimmer * 0.34f),
+                radius = 1.8f + shimmer * 1.4f,
+                center = Offset(px, py)
+            )
+        }
     }
 
     // Crisp, NON-FOGGY Night Darkness using saveLayer + BlendMode.DstOut light cutouts!
@@ -3291,7 +3454,35 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
                 cap = StrokeCap.Round
             )
         }
+        // Subtle animated rain splash ripples on the ground
+        for (i in 0..13) {
+            val phaseRipple = (t * 1.8f + i * 0.37f) % 1f
+            val sx = ((i * 163f + 47f) % (viewW - 40f)) + 20f
+            val sy = ((i * 109f + 61f) % (viewH - 40f)) + 20f
+            val r = 3f + phaseRipple * 12f
+            drawOval(
+                color = Color(0xFFE1F5FE).copy(alpha = (1f - phaseRipple) * 0.36f),
+                topLeft = Offset(sx - r, sy - r * 0.45f),
+                size = Size(r * 2f, r * 0.9f),
+                style = Stroke(width = 1.2f)
+            )
+        }
     }
+
+    // Subtle RPG cinematic edge vignette (keeps center crystal clear, adds depth to all outdoor maps)
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color.Transparent,
+                Color(0xFF0A1410).copy(alpha = 0.14f)
+            ),
+            center = Offset(viewW * 0.5f, viewH * 0.5f),
+            radius = maxOf(viewW, viewH) * 0.72f
+        ),
+        topLeft = Offset.Zero,
+        size = Size(viewW, viewH)
+    )
 }
 
 private fun DrawScope.drawMageProjectiles(

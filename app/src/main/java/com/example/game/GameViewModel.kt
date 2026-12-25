@@ -2244,7 +2244,7 @@ class GameViewModel(
                             if (m.species.isFleeing) {
                                 // === GOBLIN PENCURI KADO: Agile fleeing & zigzag evasion AI (all maps!) ===
                                 windup = 0f
-                                if (!state.inEstate && state.activePanel == ActivePanel.NONE && distToPlayer < m.species.aggroRange) {
+                                if (!state.inEstate && !state.inHouseInterior && !state.inMiningCave && state.activePanel == ActivePanel.NONE && distToPlayer < m.species.aggroRange) {
                                     val rawAwayX = mx - px
                                     val rawAwayY = my - py
                                     val awayLen = hypot(rawAwayX, rawAwayY).coerceAtLeast(1f)
@@ -2341,6 +2341,8 @@ class GameViewModel(
                                 }
                             } else if (
                                 !state.inEstate &&
+                                !state.inHouseInterior &&
+                                !state.inMiningCave &&
                                 state.activePanel == ActivePanel.NONE &&
                                 playerInCombatZone &&
                                 distToPlayer < m.species.aggroRange &&
@@ -2488,7 +2490,7 @@ class GameViewModel(
                             bossPatrolPause = 0.8f
                         }
 
-                        if (!state.inEstate && state.activePanel == ActivePanel.NONE) {
+                        if (!state.inEstate && !state.inHouseInterior && !state.inMiningCave && state.activePanel == ActivePanel.NONE) {
                             val bossSpeed = when (activeRaid.bossId) {
                                 "golem_titan" -> 96f
                                 "ignis_dragon" -> 118f
@@ -3163,7 +3165,7 @@ class GameViewModel(
                         popups = updatedPopups,
                         nearbyTarget = target,
                         currentZone = zoneLabel,
-                        inCombatZone = !state.inEstate && WorldLayout.isCombatZone(px, py),
+                        inCombatZone = !state.inEstate && !state.inHouseInterior && !state.inMiningCave && WorldLayout.isCombatZone(px, py),
                         waypoint = nextWaypoint,
                         activeBuff = nextBuff,
                         activeCooking = nextCooking,
@@ -3223,7 +3225,7 @@ class GameViewModel(
         if (target == null) {
             val isMage = state.save.appearance.isMage
             emitSfx(if (isMage) SfxType.MAGE_ATTACK else SfxType.SWORD, volume = 0.72f)
-            if (isMage && !state.inEstate && !state.inHouseInterior) {
+            if (isMage && !state.inEstate && !state.inHouseInterior && !state.inMiningCave) {
                 val len = hypot(state.facingX, state.facingY).coerceAtLeast(0.01f)
                 val dirX = state.facingX / len
                 val dirY = state.facingY / len
@@ -3410,8 +3412,8 @@ class GameViewModel(
     fun performSkill2() {
         val state = _uiState.value
         if (state.loading || state.activePanel != ActivePanel.NONE) return
-        if (state.inEstate || state.inHouseInterior) {
-            showBanner("Wilayahku adalah zona damai — jurus petir hanya untuk berburu monster & Bos Raid!")
+        if (state.inEstate || state.inHouseInterior || state.inMiningCave) {
+            showBanner("Area ini adalah zona damai — jurus petir hanya untuk berburu monster & Bos Raid!")
             return
         }
         if (state.skill2.active) return

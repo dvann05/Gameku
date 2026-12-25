@@ -328,18 +328,11 @@ fun GameScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            // Top Bar: Non-overlapping Row (Left: Ruler Card + Zone/Party, Right: Dock + Party/Raid/Minimap)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            // Top-Left: Anchored independently so dynamic width changes never push Top-Right buttons
+            Column(
+                modifier = Modifier.align(Alignment.TopStart),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                // Top-Left: Row(Ruler Status Card + [Location, Weather] stacked vertically) + Mission Tracker Layer below Profile
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.Top
@@ -492,7 +485,9 @@ fun GameScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 color = DeepForestBg.copy(alpha = 0.78f),
                                 border = BorderStroke(1.dp, if (state.inCombatZone) CrimsonAlert.copy(alpha = 0.75f) else ForestBorder),
-                                modifier = Modifier.testTag("hud_zone_map_pill")
+                                modifier = Modifier
+                                    .widthIn(max = 128.dp)
+                                    .testTag("hud_zone_map_pill")
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -797,89 +792,91 @@ fun GameScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Top-Right: Scrollable Quick Feature Dock + Horizontal Row 2 (Party, Raid & Live Minimap)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+            // Top-Right: Anchored independently to TopEnd so buttons never shift
+            Column(
+                modifier = Modifier.align(Alignment.TopEnd),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", unreadDmUids.isNotEmpty(), drawableRes = R.drawable.ui_btn_sosial) {
+                        viewModel.openPanel(ActivePanel.SOCIAL)
+                    }
+                    HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false, drawableRes = R.drawable.ui_btn_tas) {
+                        viewModel.openPanel(ActivePanel.INVENTORY)
+                    }
+                    HudMenuButton(Icons.Filled.Castle, "Bangun", "hud_btn_build", false, drawableRes = R.drawable.ui_btn_bangun) {
+                        viewModel.openPanel(ActivePanel.BUILD)
+                    }
+                    HudMenuButton(Icons.Filled.Checkroom, "Kostum", "hud_btn_wardrobe", false, drawableRes = R.drawable.ui_btn_kostum) {
+                        viewModel.openPanel(ActivePanel.WARDROBE)
+                    }
+                    HudMenuButton(Icons.AutoMirrored.Filled.Assignment, "Misi", "hud_btn_quests", claimableQuestCount > 0, drawableRes = R.drawable.ui_btn_misi) {
+                        viewModel.openPanel(ActivePanel.QUESTS)
+                    }
+                    HudMenuButton(Icons.Filled.Storefront, "Trade", "hud_btn_trade", claimableTradeCount > 0, drawableRes = R.drawable.ui_btn_trade) {
+                        viewModel.openPanel(ActivePanel.TRADE)
+                    }
+                    HudMenuButton(Icons.Filled.EmojiEvents, "Rank", "hud_btn_rank", false, drawableRes = R.drawable.ui_btn_rank) {
+                        viewModel.openPanel(ActivePanel.LEADERBOARD)
+                    }
+                    HudMenuButton(Icons.Filled.Person, "Akun", "hud_btn_profile", false, drawableRes = R.drawable.ui_btn_akun) {
+                        viewModel.openPanel(ActivePanel.PROFILE)
+                    }
+                }
+
+                if (state.activePanel == ActivePanel.NONE) {
                     Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        HudMenuButton(Icons.Filled.Forum, "Sosial", "hud_btn_social", unreadDmUids.isNotEmpty(), drawableRes = R.drawable.ui_btn_sosial) {
-                            viewModel.openPanel(ActivePanel.SOCIAL)
-                        }
-                        HudMenuButton(Icons.Filled.ShoppingBag, "Tas", "hud_btn_inventory", false, drawableRes = R.drawable.ui_btn_tas) {
-                            viewModel.openPanel(ActivePanel.INVENTORY)
-                        }
-                        HudMenuButton(Icons.Filled.Castle, "Bangun", "hud_btn_build", false, drawableRes = R.drawable.ui_btn_bangun) {
-                            viewModel.openPanel(ActivePanel.BUILD)
-                        }
-                        HudMenuButton(Icons.Filled.Checkroom, "Kostum", "hud_btn_wardrobe", false, drawableRes = R.drawable.ui_btn_kostum) {
-                            viewModel.openPanel(ActivePanel.WARDROBE)
-                        }
-                        HudMenuButton(Icons.AutoMirrored.Filled.Assignment, "Misi", "hud_btn_quests", claimableQuestCount > 0, drawableRes = R.drawable.ui_btn_misi) {
-                            viewModel.openPanel(ActivePanel.QUESTS)
-                        }
-                        HudMenuButton(Icons.Filled.Storefront, "Trade", "hud_btn_trade", claimableTradeCount > 0, drawableRes = R.drawable.ui_btn_trade) {
-                            viewModel.openPanel(ActivePanel.TRADE)
-                        }
-                        HudMenuButton(Icons.Filled.EmojiEvents, "Rank", "hud_btn_rank", false, drawableRes = R.drawable.ui_btn_rank) {
-                            viewModel.openPanel(ActivePanel.LEADERBOARD)
-                        }
-                        HudMenuButton(Icons.Filled.Person, "Akun", "hud_btn_profile", false, drawableRes = R.drawable.ui_btn_akun) {
-                            viewModel.openPanel(ActivePanel.PROFILE)
-                        }
-                        HudMenuButton(Icons.Filled.Settings, "Atur", "hud_btn_settings", false, accentTint = SovereignGold) {
+                        HudMenuButton(
+                            icon = Icons.Filled.Settings,
+                            label = "Atur",
+                            tag = "hud_btn_settings",
+                            hasBadge = false,
+                            accentTint = SovereignGold
+                        ) {
                             viewModel.openPanel(ActivePanel.SETTINGS)
                         }
-                    }
-
-                    if (state.activePanel == ActivePanel.NONE) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.Top
+                        HudMenuButton(
+                            icon = Icons.Filled.Group,
+                            label = "Party",
+                            tag = "hud_btn_party",
+                            hasBadge = myParty != null,
+                            accentTint = LakeTurquoise,
+                            drawableRes = R.drawable.ui_btn_party
                         ) {
-                            HudMenuButton(
-                                icon = Icons.Filled.Group,
-                                label = "Party",
-                                tag = "hud_btn_party",
-                                hasBadge = myParty != null,
-                                accentTint = LakeTurquoise,
-                                drawableRes = R.drawable.ui_btn_party
-                            ) {
-                                viewModel.openPanel(ActivePanel.PARTY)
-                            }
-                            HudMenuButton(
-                                icon = Icons.Filled.LocalFireDepartment,
-                                label = "Raid",
-                                tag = "hud_btn_raid",
-                                hasBadge = raidBadge,
-                                accentTint = CrimsonAlert,
-                                drawableRes = R.drawable.ui_btn_raid
-                            ) {
-                                viewModel.openPanel(ActivePanel.RAID)
-                            }
-                            HudMenuButton(
-                                icon = Icons.Filled.Map,
-                                label = "",
-                                tag = "hud_btn_world_map",
-                                hasBadge = false,
-                                drawableRes = R.drawable.ui_btn_peta
-                            ) {
-                                viewModel.openPanel(ActivePanel.WORLD_MAP)
-                            }
-                            MinimapHud(
-                                state = state,
-                                activeRaid = activeRaid,
-                                partyTeammates = partyTeammates,
-                                onOpenWorldMap = { viewModel.openPanel(ActivePanel.WORLD_MAP) }
-                            )
+                            viewModel.openPanel(ActivePanel.PARTY)
                         }
+                        HudMenuButton(
+                            icon = Icons.Filled.LocalFireDepartment,
+                            label = "Raid",
+                            tag = "hud_btn_raid",
+                            hasBadge = raidBadge,
+                            accentTint = CrimsonAlert,
+                            drawableRes = R.drawable.ui_btn_raid
+                        ) {
+                            viewModel.openPanel(ActivePanel.RAID)
+                        }
+                        HudMenuButton(
+                            icon = Icons.Filled.Map,
+                            label = "",
+                            tag = "hud_btn_world_map",
+                            hasBadge = false,
+                            drawableRes = R.drawable.ui_btn_peta
+                        ) {
+                            viewModel.openPanel(ActivePanel.WORLD_MAP)
+                        }
+                        MinimapHud(
+                            state = state,
+                            activeRaid = activeRaid,
+                            partyTeammates = partyTeammates,
+                            onOpenWorldMap = { viewModel.openPanel(ActivePanel.WORLD_MAP) }
+                        )
                     }
                 }
             }

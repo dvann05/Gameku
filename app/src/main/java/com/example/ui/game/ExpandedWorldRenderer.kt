@@ -454,6 +454,7 @@ fun DrawScope.drawExpandedContinentTerrain(
     // =========================================================================
     // 3. GRAND INTERCONNECTED CONTINENT ROAD NETWORK (WEST, NORTH, EAST & SOUTH)
     // =========================================================================
+    val roadShadow = Color(0xFF284227).copy(alpha = 0.28f)
     val roadBorder = Color(0xFF7D613C).copy(alpha = 0.88f)
     fun drawRoadSegment(x1: Float, y1: Float, x2: Float, y2: Float, width: Float = 74f) {
         val minX = minOf(x1, x2) - width
@@ -461,6 +462,7 @@ fun DrawScope.drawExpandedContinentTerrain(
         val rw = abs(x2 - x1) + width * 2f
         val rh = abs(y2 - y1) + width * 2f
         if (!rectVisible(minX, minY, rw, rh, 60f)) return
+        drawLine(roadShadow, Offset(x1, y1), Offset(x2, y2), strokeWidth = width + 24f, cap = StrokeCap.Round)
         drawLine(roadBorder, Offset(x1, y1), Offset(x2, y2), strokeWidth = width + 14f, cap = StrokeCap.Round)
         drawLine(atlas.cobbleBrush, Offset(x1, y1), Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
     }
@@ -873,9 +875,27 @@ private fun DrawScope.drawContinentLake(
     // Soft feathered outer shoreline
     drawOval(shoreColor.copy(alpha = 0.45f), Offset(cx - rx - 38f, cy - ry - 34f), Size((rx + 38f) * 2f, (ry + 34f) * 2f))
     drawOval(shoreColor, Offset(cx - rx - 20f, cy - ry - 18f), Size((rx + 20f) * 2f, (ry + 18f) * 2f))
-    // Hand-painted lake water
+    // Hand-painted lake water + depth gradient + animated shoreline foam
     drawOval(brush = atlas.waterBrush, topLeft = Offset(cx - rx, cy - ry), size = Size(rx * 2f, ry * 2f))
     drawOval(color = tintColor, topLeft = Offset(cx - rx, cy - ry), size = Size(rx * 2f, ry * 2f))
+    if (!isFrozen) {
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF0A3D56).copy(alpha = 0.28f), Color.Transparent, Color(0xFF80F2FF).copy(alpha = 0.14f)),
+                center = Offset(cx, cy),
+                radius = maxOf(rx, ry)
+            ),
+            topLeft = Offset(cx - rx, cy - ry),
+            size = Size(rx * 2f, ry * 2f)
+        )
+        val foamA = 0.28f + 0.14f * sin(t * 2.0f + cx * 0.01f)
+        drawOval(
+            color = Color(0xFFE0F7FA).copy(alpha = foamA),
+            topLeft = Offset(cx - rx + 6f, cy - ry + 6f),
+            size = Size((rx - 6f) * 2f, (ry - 6f) * 2f),
+            style = Stroke(width = 4f)
+        )
+    }
 
     if (isFrozen) {
         // Gleaming glacial ice sheen & cracks
