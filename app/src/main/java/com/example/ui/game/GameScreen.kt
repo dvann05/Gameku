@@ -905,13 +905,18 @@ fun GameScreen(
             }
 
             // Bottom-Center: Rectangular RPG Dialog Bubble for House NPC (Luna) on Enter / Exit
+            LaunchedEffect(state.houseNpcDialog?.text) {
+                if (state.houseNpcDialog != null && state.activePanel == ActivePanel.NONE) {
+                    audio.playSfx(com.example.game.SfxEvent(SfxType.NPC_VOICE_LUNA, volume = 0.92f, pitchJitter = 0f))
+                }
+            }
             AnimatedVisibility(
                 visible = state.houseNpcDialog != null && state.activePanel == ActivePanel.NONE && !state.fishing.active,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = 16.dp, end = 76.dp)
             ) {
                 state.houseNpcDialog?.let { dlg ->
                     HouseNpcDialogBubble(
@@ -1863,8 +1868,8 @@ private fun HouseNpcDialogBubble(
         border = BorderStroke(1.8.dp, Color(0xFFC99B3B)),
         shadowElevation = 10.dp,
         modifier = Modifier
-            .fillMaxWidth(0.46f)
-            .widthIn(min = 240.dp, max = 380.dp)
+            .fillMaxWidth(0.42f)
+            .widthIn(min = 225.dp, max = 350.dp)
             .clickable(onClick = onDismiss)
     ) {
         Box(
