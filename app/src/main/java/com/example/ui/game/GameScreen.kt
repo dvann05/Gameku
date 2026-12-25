@@ -911,7 +911,7 @@ fun GameScreen(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp)
+                    .padding(bottom = 16.dp)
             ) {
                 state.houseNpcDialog?.let { dlg ->
                     HouseNpcDialogBubble(
@@ -928,7 +928,7 @@ fun GameScreen(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp)
+                    .padding(bottom = 16.dp)
             ) {
                 FishingMinigameOverlay(
                     fishing = state.fishing,
@@ -1739,7 +1739,7 @@ private fun HudMenuButton(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .alpha(if (hasBadge) 0.88f else 0.78f)
+                .alpha(if (hasBadge) 0.94f else 0.84f)
                 .testTag(tag)
         ) {
             Box(
@@ -1760,26 +1760,32 @@ private fun HudMenuButton(
                     )
                 }
                 if (hasBadge) {
-                    Box(
+                    Surface(
+                        shape = CircleShape,
+                        color = CrimsonAlert,
+                        border = BorderStroke(1.dp, Color(0xFFFFF3C4)),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(2.dp)
-                            .size(9.dp)
-                            .background(CrimsonAlert, CircleShape)
-                    )
+                            .size(10.dp)
+                    ) {}
                 }
             }
             if (label.isNotBlank()) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFFFF8E7),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .background(Color(0xB81E1208), RoundedCornerShape(5.dp))
-                        .padding(horizontal = 4.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(5.dp),
+                    color = Color(0xC81A1007),
+                    border = BorderStroke(0.6.dp, Color(0x66E8C36A))
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFFFF8E7),
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
             }
         }
         return
@@ -1788,13 +1794,25 @@ private fun HudMenuButton(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = DeepForestBg.copy(alpha = 0.86f),
-        border = BorderStroke(1.dp, if (hasBadge) accentTint else ForestBorder),
+        color = Color.Transparent,
+        border = BorderStroke(1.2.dp, if (hasBadge) accentTint else ForestBorder),
         modifier = Modifier
             .size(48.dp)
             .testTag(tag)
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            ForestPanelSurface.copy(alpha = 0.92f),
+                            DeepForestBg.copy(alpha = 0.90f)
+                        )
+                    )
+                )
+        ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -1840,13 +1858,13 @@ private fun HouseNpcDialogBubble(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
-        border = BorderStroke(2.2.dp, SovereignGold.copy(alpha = 0.96f)),
-        shadowElevation = 12.dp,
+        border = BorderStroke(1.8.dp, Color(0xFFC99B3B)),
+        shadowElevation = 10.dp,
         modifier = Modifier
-            .fillMaxWidth(0.66f)
-            .widthIn(min = 340.dp, max = 560.dp)
+            .fillMaxWidth(0.46f)
+            .widthIn(min = 240.dp, max = 380.dp)
             .clickable(onClick = onDismiss)
     ) {
         Box(
@@ -1855,24 +1873,24 @@ private fun HouseNpcDialogBubble(
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
-                            Color(0xF72C1D12),
-                            Color(0xF73D2919),
-                            Color(0xF5281A10)
+                            Color(0xFAFFF9EC),
+                            Color(0xFAFDF3DE),
+                            Color(0xFAF8EBD0)
                         )
                     )
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = Color.Transparent,
-                    border = BorderStroke(1.4.dp, SovereignGold.copy(alpha = 0.72f)),
-                    modifier = Modifier.size(86.dp)
+                    border = BorderStroke(1.2.dp, Color(0xFFC99B3B).copy(alpha = 0.8f)),
+                    modifier = Modifier.size(62.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.BottomCenter,
@@ -1881,8 +1899,8 @@ private fun HouseNpcDialogBubble(
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        Color(0xFF5A4330),
-                                        Color(0xFF2B1E16)
+                                        Color(0xFFFFFDF7),
+                                        Color(0xFFEEDDC0)
                                     )
                                 )
                             )
@@ -1898,7 +1916,7 @@ private fun HouseNpcDialogBubble(
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1907,24 +1925,24 @@ private fun HouseNpcDialogBubble(
                     ) {
                         Text(
                             text = dialog.speaker,
-                            color = SovereignGold,
-                            fontSize = 15.sp,
+                            color = Color(0xFF1A1410),
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
                         )
                         Text(
-                            text = "Ketuk untuk tutup ✕",
-                            color = Color(0xFFD9C2A3),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
+                            text = "Tutup ✕",
+                            color = Color(0xFF4A3D2F),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
                     }
                     Text(
                         text = dialog.text,
-                        color = Color(0xFFFFF8E8),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        color = Color(0xFF111111),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         softWrap = true,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,

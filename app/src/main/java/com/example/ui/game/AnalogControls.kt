@@ -143,6 +143,25 @@ fun VirtualAnalogJoystick(
             },
         contentAlignment = Alignment.Center
     ) {
+        // Subtle luminous emerald/gold directional ring glow while actively steering
+        if (active) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val knobCenter = Offset(size.width / 2f + knobOffset.x, size.height / 2f + knobOffset.y)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF4CE896).copy(alpha = 0.28f),
+                            Color(0xFFF2C14E).copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        center = knobCenter,
+                        radius = size.minDimension * 0.34f
+                    ),
+                    radius = size.minDimension * 0.34f,
+                    center = knobCenter
+                )
+            }
+        }
         // Ornate Medieval Compass Ring Dial (translucent so world stays clear)
         Image(
             painter = painterResource(id = R.drawable.ui_joy_base),
@@ -150,7 +169,7 @@ fun VirtualAnalogJoystick(
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(if (active) 0.88f else 0.72f)
+                .alpha(if (active) 0.90f else 0.74f)
         )
         // Emerald Crystal Thumb Knob (glides smoothly inside the compass ring)
         Image(
@@ -160,7 +179,7 @@ fun VirtualAnalogJoystick(
             modifier = Modifier
                 .offset { IntOffset(knobOffset.x.roundToInt(), knobOffset.y.roundToInt()) }
                 .size(if (active) 56.dp else 52.dp)
-                .alpha(if (active) 0.94f else 0.78f)
+                .alpha(if (active) 0.96f else 0.80f)
         )
     }
 }

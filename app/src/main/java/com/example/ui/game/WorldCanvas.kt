@@ -2913,24 +2913,34 @@ private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
         radius = ringRadius * 1.15f,
         center = Offset(cx, cy)
     )
-    // Crisp inner ring
+    // Crisp inner ring + subtle compass ticks
     drawCircle(
         color = outerColor.copy(alpha = 0.65f),
         radius = ringRadius * 0.84f,
         center = Offset(cx, cy),
         style = Stroke(width = 2.2f)
     )
-    // 4 rotating segmented RPG target brackets
+    // 4 rotating segmented RPG target brackets with crisp specular glint
     val rotDeg = (t * (if (isHostile) 72f else 46f)) % 360f
     for (seg in 0..3) {
+        val startA = rotDeg + seg * 90f
         drawArc(
             color = outerColor.copy(alpha = 0.94f),
-            startAngle = rotDeg + seg * 90f,
+            startAngle = startA,
             sweepAngle = 52f,
             useCenter = false,
             topLeft = Offset(cx - ringRadius, cy - ringRadius),
             size = Size(ringRadius * 2f, ringRadius * 2f),
             style = Stroke(width = 4.6f, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color.White.copy(alpha = 0.55f),
+            startAngle = startA + 8f,
+            sweepAngle = 18f,
+            useCenter = false,
+            topLeft = Offset(cx - ringRadius, cy - ringRadius),
+            size = Size(ringRadius * 2f, ringRadius * 2f),
+            style = Stroke(width = 1.6f, cap = StrokeCap.Round)
         )
     }
 }
@@ -3451,12 +3461,19 @@ private fun DrawScope.drawActionParticles(particles: List<com.example.game.World
         val col = Color(pt.colorHex).copy(alpha = alpha)
         when (pt.shape) {
             1 -> {
-                // Wood chip rectangle
+                // Wood chip rectangle with warm sunlit edge highlight
                 drawRoundRect(
                     color = col,
                     topLeft = Offset(pt.x - pt.size, pt.y - pt.size * 0.55f),
                     size = Size(pt.size * 2f, pt.size * 1.1f),
                     cornerRadius = CornerRadius(2f, 2f)
+                )
+                drawLine(
+                    color = Color(0xFFFFF3D1).copy(alpha = alpha * 0.55f),
+                    start = Offset(pt.x - pt.size * 0.75f, pt.y - pt.size * 0.35f),
+                    end = Offset(pt.x + pt.size * 0.75f, pt.y - pt.size * 0.35f),
+                    strokeWidth = 1.2f,
+                    cap = StrokeCap.Round
                 )
             }
             2 -> {
@@ -3487,7 +3504,9 @@ private fun DrawScope.drawActionParticles(particles: List<com.example.game.World
                 )
             }
             else -> {
-                drawCircle(col, radius = pt.size * (1f - progress * 0.35f), center = Offset(pt.x, pt.y))
+                val r = pt.size * (1f - progress * 0.35f)
+                drawCircle(col.copy(alpha = alpha * 0.30f), radius = r * 1.65f, center = Offset(pt.x, pt.y))
+                drawCircle(col, radius = r, center = Offset(pt.x, pt.y))
             }
         }
     }
@@ -3981,12 +4000,13 @@ private fun DrawScope.drawSkill2SkyStrikeVfx(
 }
 
 private fun DrawScope.drawAmbientAtmosphere(t: Float) {
-    // Gentle warm fireflies / sunlit pollen drifting across valley
-    for (i in 0..11) {
+    // Gentle warm two-layer luminous fireflies / sunlit pollen drifting across valley
+    for (i in 0..13) {
         val fx = ((i * 217f + t * (14f + (i % 3) * 5f)) % WorldBounds.WIDTH)
         val fy = 160f + (i * 113f % 1080f) + sin(t * 2f + i) * 18f
-        val alpha = 0.25f + 0.35f * sin(t * 3.2f + i * 1.3f)
-        drawCircle(Color(0xFFFFF5B8).copy(alpha = alpha), 4.5f, Offset(fx, fy))
+        val alpha = (0.28f + 0.40f * sin(t * 3.2f + i * 1.3f)).coerceIn(0.08f, 0.85f)
+        drawCircle(Color(0xFFFFE066).copy(alpha = alpha * 0.32f), 9.5f, Offset(fx, fy))
+        drawCircle(Color(0xFFFFF8CC).copy(alpha = alpha), 3.4f, Offset(fx, fy))
     }
 }
 

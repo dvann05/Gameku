@@ -1223,6 +1223,26 @@ fun DrawScope.drawLocalizedAtmosphere(
     val isSakura = (cx in 1720f..3320f && cy in 2360f..4480f)
     val isCrystal = (cx in 8040f..11100f && cy in 2360f..4820f) || (cx in 7040f..10600f && cy >= 7000f)
 
+    // Subtle localized biome atmospheric haze so each region has distinct mood & depth
+    val biomeMistColor = when {
+        isSnow -> Color(0xFFD6F3FF).copy(alpha = 0.08f)
+        isVolcanic -> Color(0xFFFF5722).copy(alpha = 0.08f)
+        isSakura -> Color(0xFFFFB6D5).copy(alpha = 0.07f)
+        isCrystal -> Color(0xFF8C7BFF).copy(alpha = 0.07f)
+        else -> null
+    }
+    if (biomeMistColor != null) {
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.Transparent, biomeMistColor),
+                center = Offset(cx, cy),
+                radius = maxOf(visibleW, visibleH) * 0.68f
+            ),
+            topLeft = Offset(camX, camY),
+            size = Size(visibleW, visibleH)
+        )
+    }
+
     val count = if (isSnow || isSakura) 26 else 20
     for (i in 0 until count) {
         val seedX = ((i * 397 + 131) % 1000) / 1000f

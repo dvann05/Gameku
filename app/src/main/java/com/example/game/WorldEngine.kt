@@ -1967,35 +1967,35 @@ object WorldLayout {
             ResourceNode(id, kind, x, y, hp, hp)
         return listOf(
             // South-West & South-East Entry Galleries (Batu & Besi)
-            cNode("cave_stone_1", ResourceNodeKind.STONE_ROCK, 740f, 1380f, 3),
-            cNode("cave_stone_2", ResourceNodeKind.STONE_ROCK, 480f, 1340f, 3),
-            cNode("cave_stone_3", ResourceNodeKind.STONE_ROCK, 1660f, 1380f, 3),
-            cNode("cave_stone_4", ResourceNodeKind.STONE_ROCK, 1920f, 1340f, 3),
-            cNode("cave_stone_5", ResourceNodeKind.STONE_ROCK, 330f, 1140f, 3),
-            cNode("cave_stone_6", ResourceNodeKind.STONE_ROCK, 2070f, 1140f, 3),
-            cNode("cave_stone_7", ResourceNodeKind.STONE_ROCK, 1200f, 1150f, 3),
+            cNode("cave_stone_1", ResourceNodeKind.STONE_ROCK, 740f, 1380f, 12),
+            cNode("cave_stone_2", ResourceNodeKind.STONE_ROCK, 480f, 1340f, 12),
+            cNode("cave_stone_3", ResourceNodeKind.STONE_ROCK, 1660f, 1380f, 12),
+            cNode("cave_stone_4", ResourceNodeKind.STONE_ROCK, 1920f, 1340f, 12),
+            cNode("cave_stone_5", ResourceNodeKind.STONE_ROCK, 330f, 1140f, 12),
+            cNode("cave_stone_6", ResourceNodeKind.STONE_ROCK, 2070f, 1140f, 12),
+            cNode("cave_stone_7", ResourceNodeKind.STONE_ROCK, 1200f, 1150f, 12),
             // West & East Ore Galleries (Bijih Besi)
-            cNode("cave_iron_1", ResourceNodeKind.IRON_VEIN, 360f, 890f, 4),
-            cNode("cave_iron_2", ResourceNodeKind.IRON_VEIN, 620f, 940f, 4),
-            cNode("cave_iron_3", ResourceNodeKind.IRON_VEIN, 810f, 820f, 4),
-            cNode("cave_iron_4", ResourceNodeKind.IRON_VEIN, 410f, 660f, 4),
-            cNode("cave_iron_5", ResourceNodeKind.IRON_VEIN, 2040f, 890f, 4),
-            cNode("cave_iron_6", ResourceNodeKind.IRON_VEIN, 1780f, 940f, 4),
-            cNode("cave_iron_7", ResourceNodeKind.IRON_VEIN, 1590f, 820f, 4),
-            cNode("cave_iron_8", ResourceNodeKind.IRON_VEIN, 1990f, 660f, 4),
+            cNode("cave_iron_1", ResourceNodeKind.IRON_VEIN, 360f, 890f, 16),
+            cNode("cave_iron_2", ResourceNodeKind.IRON_VEIN, 620f, 940f, 16),
+            cNode("cave_iron_3", ResourceNodeKind.IRON_VEIN, 810f, 820f, 16),
+            cNode("cave_iron_4", ResourceNodeKind.IRON_VEIN, 410f, 660f, 16),
+            cNode("cave_iron_5", ResourceNodeKind.IRON_VEIN, 2040f, 890f, 16),
+            cNode("cave_iron_6", ResourceNodeKind.IRON_VEIN, 1780f, 940f, 16),
+            cNode("cave_iron_7", ResourceNodeKind.IRON_VEIN, 1590f, 820f, 16),
+            cNode("cave_iron_8", ResourceNodeKind.IRON_VEIN, 1990f, 660f, 16),
             // Central-North Gold Veins (Bijih Emas)
-            cNode("cave_gold_1", ResourceNodeKind.GOLD_VEIN, 970f, 950f, 5),
-            cNode("cave_gold_2", ResourceNodeKind.GOLD_VEIN, 1430f, 950f, 5),
-            cNode("cave_gold_3", ResourceNodeKind.GOLD_VEIN, 860f, 590f, 5),
-            cNode("cave_gold_4", ResourceNodeKind.GOLD_VEIN, 1540f, 590f, 5),
-            cNode("cave_gold_5", ResourceNodeKind.GOLD_VEIN, 470f, 420f, 5),
-            cNode("cave_gold_6", ResourceNodeKind.GOLD_VEIN, 1930f, 420f, 5),
+            cNode("cave_gold_1", ResourceNodeKind.GOLD_VEIN, 970f, 950f, 22),
+            cNode("cave_gold_2", ResourceNodeKind.GOLD_VEIN, 1430f, 950f, 22),
+            cNode("cave_gold_3", ResourceNodeKind.GOLD_VEIN, 860f, 590f, 22),
+            cNode("cave_gold_4", ResourceNodeKind.GOLD_VEIN, 1540f, 590f, 22),
+            cNode("cave_gold_5", ResourceNodeKind.GOLD_VEIN, 470f, 420f, 22),
+            cNode("cave_gold_6", ResourceNodeKind.GOLD_VEIN, 1930f, 420f, 22),
             // Deep North Crystal Vault (Kristal Murni)
-            cNode("cave_crys_1", ResourceNodeKind.CRYSTAL_VEIN, 1200f, 610f, 6),
-            cNode("cave_crys_2", ResourceNodeKind.CRYSTAL_VEIN, 990f, 380f, 6),
-            cNode("cave_crys_3", ResourceNodeKind.CRYSTAL_VEIN, 1410f, 380f, 6),
-            cNode("cave_crys_4", ResourceNodeKind.CRYSTAL_VEIN, 690f, 300f, 6),
-            cNode("cave_crys_5", ResourceNodeKind.CRYSTAL_VEIN, 1710f, 300f, 6)
+            cNode("cave_crys_1", ResourceNodeKind.CRYSTAL_VEIN, 1200f, 610f, 30),
+            cNode("cave_crys_2", ResourceNodeKind.CRYSTAL_VEIN, 990f, 380f, 30),
+            cNode("cave_crys_3", ResourceNodeKind.CRYSTAL_VEIN, 1410f, 380f, 30),
+            cNode("cave_crys_4", ResourceNodeKind.CRYSTAL_VEIN, 690f, 300f, 30),
+            cNode("cave_crys_5", ResourceNodeKind.CRYSTAL_VEIN, 1710f, 300f, 30)
         )
     }
 

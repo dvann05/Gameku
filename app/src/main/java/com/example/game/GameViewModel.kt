@@ -3847,7 +3847,12 @@ class GameViewModel(
         }
 
         val toolPower = if (node.isTree) state.save.axeLevel.toInt() else state.save.pickaxeLevel.toInt()
-        val newHp = (node.hp - toolPower).coerceAtLeast(0)
+        val effectiveHitDamage = if (inCave) {
+            toolPower.coerceAtMost((node.maxHp / 3).coerceAtLeast(1))
+        } else {
+            toolPower
+        }
+        val newHp = (node.hp - effectiveHitDamage).coerceAtLeast(0)
         val nowMs = System.currentTimeMillis()
         val destroyed = newHp == 0
         if (destroyed) {
@@ -3863,7 +3868,8 @@ class GameViewModel(
 
         if (destroyed) {
             val hasForge = updatedSave.structures.contains("forge")
-            val bonusYield = (toolPower - 1) + if (!node.isTree && hasForge) 1 else 0
+            val caveBonus = if (inCave) 1 else 0
+            val bonusYield = (toolPower - 1) + (if (!node.isTree && hasForge) 1 else 0) + caveBonus
             val drop: Pair<String, Int> = when (node.kind) {
                 ResourceNodeKind.PINE_TREE -> node.treeDropItemId to (3 + bonusYield)
                 ResourceNodeKind.OAK_TREE -> node.treeDropItemId to (4 + bonusYield)
@@ -3897,7 +3903,7 @@ class GameViewModel(
             newPopups += createPopup("+${drop.second} $itemName", node.x, node.y - 36f, color)
             newPopups += createPopup("+$xpGain XP", node.x + 18f, node.y - 62f, 0xFF3CCB7F)
         } else {
-            newPopups += createPopup("-$toolPower", node.x, node.y - 32f, 0xFFF7F2E4)
+            newPopups += createPopup("-$effectiveHitDamage", node.x, node.y - 32f, 0xFFF7F2E4)
         }
 
         val updatedNodes = nodePool.map {
