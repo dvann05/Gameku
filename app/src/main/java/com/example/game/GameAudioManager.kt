@@ -39,8 +39,12 @@ enum class SfxType {
     NPC_VOICE_ELDER,
     NPC_VOICE_SMITH,
     NPC_VOICE_MERCHANT,
+    NPC_VOICE_ANGLER,
     NPC_VOICE_SANTA,
-    NPC_VOICE_LUNA
+    NPC_VOICE_LUNA,
+    NPC_VOICE_LUNA_BYE,
+    NPC_VOICE_LUNA_HAPPY,
+    NPC_VOICE_LUNA_CHAT
 }
 
 data class SfxEvent(
@@ -101,8 +105,12 @@ class GameAudioManager(context: Context) {
         soundIds[SfxType.NPC_VOICE_ELDER] = soundPool.load(appContext, R.raw.sfx_npc_elder, 1)
         soundIds[SfxType.NPC_VOICE_SMITH] = soundPool.load(appContext, R.raw.sfx_npc_smith, 1)
         soundIds[SfxType.NPC_VOICE_MERCHANT] = soundPool.load(appContext, R.raw.sfx_npc_merchant, 1)
+        soundIds[SfxType.NPC_VOICE_ANGLER] = soundPool.load(appContext, R.raw.sfx_npc_angler, 1)
         soundIds[SfxType.NPC_VOICE_SANTA] = soundPool.load(appContext, R.raw.sfx_npc_santa, 1)
         soundIds[SfxType.NPC_VOICE_LUNA] = soundPool.load(appContext, R.raw.sfx_npc_luna, 1)
+        soundIds[SfxType.NPC_VOICE_LUNA_BYE] = soundPool.load(appContext, R.raw.sfx_npc_luna_bye, 1)
+        soundIds[SfxType.NPC_VOICE_LUNA_HAPPY] = soundPool.load(appContext, R.raw.sfx_npc_luna_happy, 1)
+        soundIds[SfxType.NPC_VOICE_LUNA_CHAT] = soundPool.load(appContext, R.raw.sfx_npc_luna_chat, 1)
         soundIds[SfxType.LEVELUP] = soundPool.load(appContext, R.raw.sfx_levelup, 1)
         soundIds[SfxType.UI_CLICK] = soundPool.load(appContext, R.raw.sfx_ui_click, 1)
     }

@@ -290,7 +290,8 @@ class GameViewModel(
         val sfx = when (npcId) {
             "elder_arya" -> SfxType.NPC_VOICE_ELDER
             "smith_raka" -> SfxType.NPC_VOICE_SMITH
-            "merchant_sari", "angler_laras" -> SfxType.NPC_VOICE_MERCHANT
+            "merchant_sari" -> SfxType.NPC_VOICE_MERCHANT
+            "angler_laras" -> SfxType.NPC_VOICE_ANGLER
             "santa_claus" -> SfxType.NPC_VOICE_SANTA
             else -> SfxType.NPC_VOICE_ELDER
         }

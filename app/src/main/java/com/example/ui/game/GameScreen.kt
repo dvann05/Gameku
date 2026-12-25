@@ -906,8 +906,16 @@ fun GameScreen(
 
             // Bottom-Center: Rectangular RPG Dialog Bubble for House NPC (Luna) on Enter / Exit
             LaunchedEffect(state.houseNpcDialog?.text) {
-                if (state.houseNpcDialog != null && state.activePanel == ActivePanel.NONE) {
-                    audio.playSfx(SfxType.NPC_VOICE_LUNA, volume = 0.92f, pitchJitter = 0f)
+                val dlg = state.houseNpcDialog
+                if (dlg != null && state.activePanel == ActivePanel.NONE) {
+                    val lower = dlg.text.lowercase()
+                    val lunaSfx = when {
+                        lower.contains("hati-hati") || lower.contains("pergi") || lower.contains("selamat jalan") || lower.contains("sampai jumpa") -> SfxType.NPC_VOICE_LUNA_BYE
+                        lower.contains("terima kasih") || lower.contains("yeay") || lower.contains("wah") || lower.contains("baru") -> SfxType.NPC_VOICE_LUNA_HAPPY
+                        lower.contains("selamat datang") || lower.contains("pulang") -> SfxType.NPC_VOICE_LUNA
+                        else -> SfxType.NPC_VOICE_LUNA_CHAT
+                    }
+                    audio.playSfx(lunaSfx, volume = 0.92f, pitchJitter = 0f)
                 }
             }
             AnimatedVisibility(
