@@ -35,7 +35,11 @@ enum class SfxType {
     FISH_CATCH,
     BUILD,
     LEVELUP,
-    UI_CLICK
+    UI_CLICK,
+    NPC_VOICE_ELDER,
+    NPC_VOICE_SMITH,
+    NPC_VOICE_MERCHANT,
+    NPC_VOICE_SANTA
 }
 
 data class SfxEvent(
@@ -93,6 +97,10 @@ class GameAudioManager(context: Context) {
         soundIds[SfxType.FISH_CAST] = soundPool.load(appContext, R.raw.sfx_fish_cast, 1)
         soundIds[SfxType.FISH_CATCH] = soundPool.load(appContext, R.raw.sfx_fish_catch, 1)
         soundIds[SfxType.BUILD] = soundPool.load(appContext, R.raw.sfx_build, 1)
+        soundIds[SfxType.NPC_VOICE_ELDER] = soundPool.load(appContext, R.raw.sfx_npc_elder, 1)
+        soundIds[SfxType.NPC_VOICE_SMITH] = soundPool.load(appContext, R.raw.sfx_npc_smith, 1)
+        soundIds[SfxType.NPC_VOICE_MERCHANT] = soundPool.load(appContext, R.raw.sfx_npc_merchant, 1)
+        soundIds[SfxType.NPC_VOICE_SANTA] = soundPool.load(appContext, R.raw.sfx_npc_santa, 1)
         soundIds[SfxType.LEVELUP] = soundPool.load(appContext, R.raw.sfx_levelup, 1)
         soundIds[SfxType.UI_CLICK] = soundPool.load(appContext, R.raw.sfx_ui_click, 1)
     }

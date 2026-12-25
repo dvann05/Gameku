@@ -1125,7 +1125,8 @@ fun WorldCanvas(
             // Villager NPCs
             for (npc in GameCatalog.npcs) {
                 if (!inView(npc.worldX, npc.worldY)) continue
-                depthQueue.add((npc.worldY + 24f) to { drawVillagerNpc(npc, t, labelPaint, subPaint, atlas) })
+                val showBubble = !state.inEstate && hypot(state.playerX - npc.worldX, state.playerY - npc.worldY) < 220f
+                depthQueue.add((npc.worldY + 24f) to { drawVillagerNpc(npc, t, labelPaint, subPaint, atlas, showBubble) })
             }
 
             // Event Natal: NPC Sinterklas (Alun-Alun), Pohon Natal Besar Kelap-Kelip & Manusia Salju (Semua Map)
@@ -1133,7 +1134,8 @@ fun WorldCanvas(
             if (christmasActive) {
                 if (inView(ChristmasEvent.SANTA_X, ChristmasEvent.SANTA_Y)) {
                     depthQueue.add((ChristmasEvent.SANTA_Y + 24f) to {
-                        drawSantaClausNpc(t, labelPaint, subPaint, atlas)
+                        val santaBubble = !state.inEstate && hypot(state.playerX - ChristmasEvent.SANTA_X, state.playerY - ChristmasEvent.SANTA_Y) < 230f
+                        drawSantaClausNpc(t, labelPaint, subPaint, atlas, santaBubble)
                     })
                 }
                 for (tree in ChristmasEvent.christmasTrees) {
@@ -2775,7 +2777,53 @@ private fun DrawScope.drawPenRoofBadges(
     }
 }
 
-private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, subPaint: Paint, atlas: GameSpriteAtlas) {
+private fun DrawScope.drawNpcAmbientBubble(cx: Float, topY: Float, text: String) {
+    val textPaint = Paint().apply {
+        color = android.graphics.Color.parseColor("#14110F")
+        textSize = 21f
+        isAntiAlias = true
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
+    val textW = textPaint.measureText(text)
+    val padX = 18f
+    val boxW = (textW + padX * 2f).coerceAtLeast(120f)
+    val boxH = 42f
+    val left = cx - boxW / 2f
+    val top = topY - boxH
+
+    // Light cream RPG speech bubble with warm gold border & pointer tail
+    drawRoundRect(
+        color = Color(0xF8FFF9EC),
+        topLeft = Offset(left, top),
+        size = Size(boxW, boxH),
+        cornerRadius = CornerRadius(12f, 12f)
+    )
+    drawRoundRect(
+        color = Color(0xFFC99B3B),
+        topLeft = Offset(left, top),
+        size = Size(boxW, boxH),
+        cornerRadius = CornerRadius(12f, 12f),
+        style = Stroke(width = 2.6f)
+    )
+    val tail = Path().apply {
+        moveTo(cx - 8f, top + boxH)
+        lineTo(cx, top + boxH + 10f)
+        lineTo(cx + 8f, top + boxH)
+        close()
+    }
+    drawPath(tail, Color(0xF8FFF9EC))
+    drawContext.canvas.nativeCanvas.drawText(text, cx, top + boxH * 0.67f, textPaint)
+}
+
+private fun DrawScope.drawVillagerNpc(
+    npc: NpcDef,
+    t: Float,
+    labelPaint: Paint,
+    subPaint: Paint,
+    atlas: GameSpriteAtlas,
+    showAmbientBubble: Boolean = false
+) {
     val breathe = sin(t * 2.6f + npc.worldX * 0.02f)
     val x = npc.worldX
     val y = npc.worldY
@@ -2800,9 +2848,25 @@ private fun DrawScope.drawVillagerNpc(npc: NpcDef, t: Float, labelPaint: Paint, 
 
     drawContext.canvas.nativeCanvas.drawText(npc.name, x, npc.worldY + 46f, labelPaint)
     drawContext.canvas.nativeCanvas.drawText(npc.role, x, npc.worldY - 62f, subPaint)
+    if (showAmbientBubble) {
+        val line = when (npc.id) {
+            "elder_arya" -> "Yōkoso! Hati-hati berpetualang!"
+            "smith_raka" -> "Irasshai! Ayo tempa senjata!"
+            "merchant_sari" -> "Irasshaimase! Ada barang bagus!"
+            "angler_laras" -> "Irasshaimase! Ayo memancing!"
+            else -> "Yōkoso, Petualang!"
+        }
+        drawNpcAmbientBubble(x, npc.worldY - 84f + breathe * 2f, line)
+    }
 }
 
-private fun DrawScope.drawSantaClausNpc(t: Float, labelPaint: Paint, subPaint: Paint, atlas: GameSpriteAtlas) {
+private fun DrawScope.drawSantaClausNpc(
+    t: Float,
+    labelPaint: Paint,
+    subPaint: Paint,
+    atlas: GameSpriteAtlas,
+    showAmbientBubble: Boolean = false
+) {
     val x = ChristmasEvent.SANTA_X
     val y = ChristmasEvent.SANTA_Y
     val breathe = sin(t * 2.8f)
@@ -2827,6 +2891,9 @@ private fun DrawScope.drawSantaClausNpc(t: Float, labelPaint: Paint, subPaint: P
     )
     drawContext.canvas.nativeCanvas.drawText("Sinterklas", x, y + 48f, labelPaint)
     drawContext.canvas.nativeCanvas.drawText("🎁 Tukar Kado Natal", x, y - 76f, subPaint)
+    if (showAmbientBubble) {
+        drawNpcAmbientBubble(x, y - 98f + breathe * 2f, "Merī Kurisumasu! Kumpulkan Kado!")
+    }
 }
 
 private fun DrawScope.drawChristmasTreeProp(prop: ChristmasPropCoord, t: Float, atlas: GameSpriteAtlas) {

@@ -279,6 +279,24 @@ class GameViewModel(
     private val _sfxEvents = MutableSharedFlow<SfxEvent>(extraBufferCapacity = 32)
     val sfxEvents: SharedFlow<SfxEvent> = _sfxEvents.asSharedFlow()
 
+    private val lastNpcVoiceMs = mutableMapOf<String, Long>()
+
+    private fun playNpcJapaneseVoice(npcId: String, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val last = lastNpcVoiceMs[npcId] ?: 0L
+        if (!force && now - last < 10_000L) return
+        if (force && now - last < 1_800L) return
+        lastNpcVoiceMs[npcId] = now
+        val sfx = when (npcId) {
+            "elder_arya" -> SfxType.NPC_VOICE_ELDER
+            "smith_raka" -> SfxType.NPC_VOICE_SMITH
+            "merchant_sari", "angler_laras" -> SfxType.NPC_VOICE_MERCHANT
+            "santa_claus" -> SfxType.NPC_VOICE_SANTA
+            else -> SfxType.NPC_VOICE_ELDER
+        }
+        emitSfx(sfx, volume = 0.92f, pitchJitter = 0f)
+    }
+
     private fun emitSfx(type: SfxType, volume: Float = 0.80f, pitchJitter: Float = 0.06f) {
         _sfxEvents.tryEmit(SfxEvent(type, volume, pitchJitter))
     }
@@ -3049,6 +3067,14 @@ class GameViewModel(
                         else -> findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, activeRaid, nextBossX, nextBossY)
                     }
 
+                    if (!state.inEstate && !state.inHouseInterior && !state.inMiningCave && state.activePanel == ActivePanel.NONE) {
+                        when (val nt = target) {
+                            is NearbyTarget.Villager -> playNpcJapaneseVoice(nt.npc.id, force = false)
+                            is NearbyTarget.SantaClaus -> playNpcJapaneseVoice("santa_claus", force = false)
+                            else -> Unit
+                        }
+                    }
+
                     val zoneLabel = when {
                         state.inHouseInterior -> "Dalam Rumah (Lv.${updatedSave.houseLevel})"
                         state.inMiningCave -> "Gua Tambang"
@@ -3288,10 +3314,14 @@ class GameViewModel(
                 "stone_workshop" -> openPanel(ActivePanel.STONE_WORKSHOP)
                 else -> pickupEstateStructure(target.structureId)
             }
-            is NearbyTarget.Villager -> _uiState.update {
-                it.copy(activePanel = ActivePanel.NPC_DIALOG, activeNpc = target.npc)
+            is NearbyTarget.Villager -> {
+                playNpcJapaneseVoice(target.npc.id, force = true)
+                _uiState.update {
+                    it.copy(activePanel = ActivePanel.NPC_DIALOG, activeNpc = target.npc)
+                }
             }
             is NearbyTarget.SantaClaus -> if (ChristmasEvent.isActive()) {
+                playNpcJapaneseVoice("santa_claus", force = true)
                 openPanel(ActivePanel.SANTA_EXCHANGE)
             }
             is NearbyTarget.TradeBoard -> openPanel(ActivePanel.TRADE)
