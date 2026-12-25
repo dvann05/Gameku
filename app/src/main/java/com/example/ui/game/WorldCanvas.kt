@@ -2779,41 +2779,41 @@ private fun DrawScope.drawPenRoofBadges(
 
 private fun DrawScope.drawNpcAmbientBubble(cx: Float, topY: Float, text: String) {
     val textPaint = Paint().apply {
-        color = android.graphics.Color.parseColor("#14110F")
-        textSize = 21f
+        color = android.graphics.Color.BLACK
+        textSize = 16f
         isAntiAlias = true
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
     val textW = textPaint.measureText(text)
-    val padX = 18f
-    val boxW = (textW + padX * 2f).coerceAtLeast(120f)
-    val boxH = 42f
+    val padX = 12f
+    val boxW = (textW + padX * 2f).coerceAtLeast(88f)
+    val boxH = 30f
     val left = cx - boxW / 2f
     val top = topY - boxH
 
-    // Light cream RPG speech bubble with warm gold border & pointer tail
+    // Compact white speech bubble with crisp black text & pointer tail
     drawRoundRect(
-        color = Color(0xF8FFF9EC),
+        color = Color(0xFAFFFFFF),
         topLeft = Offset(left, top),
         size = Size(boxW, boxH),
-        cornerRadius = CornerRadius(12f, 12f)
+        cornerRadius = CornerRadius(10f, 10f)
     )
     drawRoundRect(
-        color = Color(0xFFC99B3B),
+        color = Color(0xFF2B2B2B),
         topLeft = Offset(left, top),
         size = Size(boxW, boxH),
-        cornerRadius = CornerRadius(12f, 12f),
-        style = Stroke(width = 2.6f)
+        cornerRadius = CornerRadius(10f, 10f),
+        style = Stroke(width = 1.8f)
     )
     val tail = Path().apply {
-        moveTo(cx - 8f, top + boxH)
-        lineTo(cx, top + boxH + 10f)
-        lineTo(cx + 8f, top + boxH)
+        moveTo(cx - 6f, top + boxH)
+        lineTo(cx, top + boxH + 7f)
+        lineTo(cx + 6f, top + boxH)
         close()
     }
-    drawPath(tail, Color(0xF8FFF9EC))
-    drawContext.canvas.nativeCanvas.drawText(text, cx, top + boxH * 0.67f, textPaint)
+    drawPath(tail, Color(0xFAFFFFFF))
+    drawContext.canvas.nativeCanvas.drawText(text, cx, top + boxH * 0.68f, textPaint)
 }
 
 private fun DrawScope.drawVillagerNpc(
@@ -2850,13 +2850,13 @@ private fun DrawScope.drawVillagerNpc(
     drawContext.canvas.nativeCanvas.drawText(npc.role, x, npc.worldY - 62f, subPaint)
     if (showAmbientBubble) {
         val line = when (npc.id) {
-            "elder_arya" -> "Yōkoso! Hati-hati berpetualang!"
-            "smith_raka" -> "Irasshai! Ayo tempa senjata!"
-            "merchant_sari" -> "Irasshaimase! Ada barang bagus!"
-            "angler_laras" -> "Irasshaimase! Ayo memancing!"
-            else -> "Yōkoso, Petualang!"
+            "elder_arya" -> "Selamat datang! Hati-hati ya!"
+            "smith_raka" -> "Ayo tempa senjata baru!"
+            "merchant_sari" -> "Selamat datang! Ada barang bagus!"
+            "angler_laras" -> "Ayo memancing di danau!"
+            else -> "Halo, Petualang!"
         }
-        drawNpcAmbientBubble(x, npc.worldY - 84f + breathe * 2f, line)
+        drawNpcAmbientBubble(x, npc.worldY - 80f + breathe * 2f, line)
     }
 }
 
@@ -2892,7 +2892,7 @@ private fun DrawScope.drawSantaClausNpc(
     drawContext.canvas.nativeCanvas.drawText("Sinterklas", x, y + 48f, labelPaint)
     drawContext.canvas.nativeCanvas.drawText("🎁 Tukar Kado Natal", x, y - 76f, subPaint)
     if (showAmbientBubble) {
-        drawNpcAmbientBubble(x, y - 98f + breathe * 2f, "Merī Kurisumasu! Kumpulkan Kado!")
+        drawNpcAmbientBubble(x, y - 94f + breathe * 2f, "Selamat Natal! Kumpulkan Kado!")
     }
 }
 
