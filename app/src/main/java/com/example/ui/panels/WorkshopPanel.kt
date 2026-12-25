@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -187,63 +190,84 @@ fun WorkshopPanel(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .heightIn(max = 112.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = "Sedang Diolah Tukang (${workshopJobs.size}):",
                             color = SovereignGold,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            fontSize = 10.sp
                         )
-                        workshopJobs.forEach { job ->
-                            val outName = GameCatalog.itemById[job.outputItemId]?.name ?: job.outputItemId
-                            val outIcon = itemIconRes(job.outputItemId)
-                            val remMs = (job.finishAtMs - nowMs).coerceAtLeast(0L)
-                            val remSec = ((remMs + 999L) / 1000L).toInt()
-                            val totalMs = (job.totalSec.coerceAtLeast(1) * 1000L).toFloat()
-                            val progress = (1f - remMs / totalMs).coerceIn(0f, 1f)
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        workshopJobs.chunked(3).forEach { rowJobs ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowJobs.forEach { job ->
+                                    val outName = GameCatalog.itemById[job.outputItemId]?.name ?: job.outputItemId
+                                    val outIcon = itemIconRes(job.outputItemId)
+                                    val remMs = (job.finishAtMs - nowMs).coerceAtLeast(0L)
+                                    val remSec = ((remMs + 999L) / 1000L).toInt()
+                                    val totalMs = (job.totalSec.coerceAtLeast(1) * 1000L).toFloat()
+                                    val progress = (1f - remMs / totalMs).coerceIn(0f, 1f)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = ForestCardSurface.copy(alpha = 0.92f),
+                                        border = BorderStroke(0.8.dp, ForestBorder),
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        if (outIcon != null) {
-                                            Image(
-                                                painter = painterResource(id = outIcon),
-                                                contentDescription = outName,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.size(18.dp)
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                if (outIcon != null) {
+                                                    Image(
+                                                        painter = painterResource(id = outIcon),
+                                                        contentDescription = outName,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "${job.outputQty}x $outName",
+                                                    color = ParchmentText,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 10.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                            Text(
+                                                text = if (remSec <= 0) "Selesai!" else "⏱ ${formatWorkshopDuration(remSec)}",
+                                                color = MeadowEmerald,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 9.sp,
+                                                maxLines = 1
+                                            )
+                                            LinearProgressIndicator(
+                                                progress = { progress },
+                                                color = MeadowEmerald,
+                                                trackColor = ForestBorder.copy(alpha = 0.55f),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(4.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
                                             )
                                         }
-                                        Text(
-                                            text = "${job.outputQty}x $outName",
-                                            color = ParchmentText,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 11.sp
-                                        )
                                     }
-                                    Text(
-                                        text = if (remSec <= 0) "Selesai!" else "⏱ ${formatWorkshopDuration(remSec)}",
-                                        color = MeadowEmerald,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
-                                    )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { progress },
-                                    color = MeadowEmerald,
-                                    trackColor = ForestBorder.copy(alpha = 0.55f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                )
+                                repeat(3 - rowJobs.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
