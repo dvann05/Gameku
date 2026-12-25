@@ -1125,7 +1125,7 @@ fun WorldCanvas(
             // Villager NPCs
             for (npc in GameCatalog.npcs) {
                 if (!inView(npc.worldX, npc.worldY)) continue
-                val showBubble = !state.inEstate && hypot(state.playerX - npc.worldX, state.playerY - npc.worldY) < 220f
+                val showBubble = !state.inEstate && kotlin.math.hypot(state.playerX - npc.worldX, state.playerY - npc.worldY) < 220f
                 depthQueue.add((npc.worldY + 24f) to { drawVillagerNpc(npc, t, labelPaint, subPaint, atlas, showBubble) })
             }
 
@@ -1134,7 +1134,7 @@ fun WorldCanvas(
             if (christmasActive) {
                 if (inView(ChristmasEvent.SANTA_X, ChristmasEvent.SANTA_Y)) {
                     depthQueue.add((ChristmasEvent.SANTA_Y + 24f) to {
-                        val santaBubble = !state.inEstate && hypot(state.playerX - ChristmasEvent.SANTA_X, state.playerY - ChristmasEvent.SANTA_Y) < 230f
+                        val santaBubble = !state.inEstate && kotlin.math.hypot(state.playerX - ChristmasEvent.SANTA_X, state.playerY - ChristmasEvent.SANTA_Y) < 230f
                         drawSantaClausNpc(t, labelPaint, subPaint, atlas, santaBubble)
                     })
                 }

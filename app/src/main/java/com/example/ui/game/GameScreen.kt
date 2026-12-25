@@ -907,7 +907,7 @@ fun GameScreen(
             // Bottom-Center: Rectangular RPG Dialog Bubble for House NPC (Luna) on Enter / Exit
             LaunchedEffect(state.houseNpcDialog?.text) {
                 if (state.houseNpcDialog != null && state.activePanel == ActivePanel.NONE) {
-                    audio.playSfx(com.example.game.SfxEvent(SfxType.NPC_VOICE_LUNA, volume = 0.92f, pitchJitter = 0f))
+                    audio.playSfx(SfxType.NPC_VOICE_LUNA, volume = 0.92f, pitchJitter = 0f)
                 }
             }
             AnimatedVisibility(
