@@ -199,29 +199,60 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
     val stretchY = (1f + sin(phase * 2f) * (if (directionalSheet != null) 0.025f else 0.045f)) - coilSquash + lungeFactor * 0.06f
     val stretchX = (1f - sin(phase * 2f) * (if (directionalSheet != null) 0.02f else 0.03f)) + coilSquash * 1.1f + lungeFactor * 0.04f
 
-    // Subtle elite ground aura for apex Lv.20+ monsters
+    // Elite ground aura & rotating arcane brackets for apex Lv.20+ monsters
     if (m.species.level >= 20) {
-        val auraPulse = 0.16f + 0.08f * sin(t * 3.4f + seed)
+        val auraPulse = 0.20f + 0.10f * sin(t * 3.4f + seed)
+        val auraR = if (m.species.level >= 27) 54f else 44f
         drawCircle(
-            color = m.species.accentColor.copy(alpha = auraPulse),
-            radius = if (m.species.level >= 27) 48f else 40f,
-            center = Offset(m.x, m.y + 10f)
+            brush = Brush.radialGradient(
+                colors = listOf(m.species.accentColor.copy(alpha = auraPulse), Color.Transparent),
+                center = Offset(m.x, m.y + 12f),
+                radius = auraR
+            ),
+            radius = auraR,
+            center = Offset(m.x, m.y + 12f)
         )
+        val rotDeg = (t * 42f + seed * 30f) % 360f
+        for (seg in 0..3) {
+            drawArc(
+                color = m.species.accentColor.copy(alpha = auraPulse + 0.22f),
+                startAngle = rotDeg + seg * 90f,
+                sweepAngle = 46f,
+                useCenter = false,
+                topLeft = Offset(m.x - auraR * 0.78f, m.y + 12f - auraR * 0.36f),
+                size = Size(auraR * 1.56f, auraR * 0.72f),
+                style = Stroke(width = 2.4f, cap = StrokeCap.Round)
+            )
+        }
     }
 
-    // Attack windup telegraph ring
+    // Attack windup telegraph danger ring (crisp radial warning + expanding fill)
     if (m.windupTimer > 0f) {
-        val ringR = m.species.attackRange * (0.48f + windupRatio * 0.52f)
+        val maxR = m.species.attackRange
+        val ringR = maxR * (0.42f + windupRatio * 0.58f)
         drawCircle(
-            color = Color(0xFFFF5252).copy(alpha = 0.22f + windupRatio * 0.34f),
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFF5252).copy(alpha = 0.12f + windupRatio * 0.24f),
+                    Color(0xFFFF1744).copy(alpha = 0.24f + windupRatio * 0.26f)
+                ),
+                center = Offset(m.x, m.y + 8f),
+                radius = ringR.coerceAtLeast(12f)
+            ),
             radius = ringR,
             center = Offset(m.x, m.y + 8f)
         )
         drawCircle(
-            color = m.species.accentColor.copy(alpha = 0.55f + windupRatio * 0.35f),
+            color = Color(0xFFFF8A80).copy(alpha = 0.45f + windupRatio * 0.42f),
+            radius = maxR,
+            center = Offset(m.x, m.y + 8f),
+            style = Stroke(width = 2.2f)
+        )
+        drawCircle(
+            color = m.species.accentColor.copy(alpha = 0.62f + windupRatio * 0.34f),
             radius = ringR,
             center = Offset(m.x, m.y + 8f),
-            style = Stroke(width = 3f)
+            style = Stroke(width = 3.2f)
         )
     }
 
@@ -343,49 +374,84 @@ fun DrawScope.drawWorldMonster(m: WorldMonster, t: Float, labelPaint: Paint, atl
         }
         val impactX = x + cos(strikeAngle) * 32f
         val impactY = y - 16f + sin(strikeAngle) * 28f
+        val blastR = 24f + (1f - strikeAlpha) * 26f
         drawCircle(
-            color = m.species.accentColor.copy(alpha = strikeAlpha * 0.35f),
-            radius = 22f + (1f - strikeAlpha) * 22f,
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = strikeAlpha * 0.55f), m.species.accentColor.copy(alpha = strikeAlpha * 0.38f), Color.Transparent),
+                center = Offset(impactX, impactY),
+                radius = blastR
+            ),
+            radius = blastR,
             center = Offset(impactX, impactY)
         )
         drawCircle(
-            color = Color.White.copy(alpha = strikeAlpha * 0.72f),
-            radius = 14f + (1f - strikeAlpha) * 18f,
+            color = Color.White.copy(alpha = strikeAlpha * 0.78f),
+            radius = 14f + (1f - strikeAlpha) * 20f,
             center = Offset(impactX, impactY),
-            style = Stroke(width = 4f * strikeAlpha + 1.5f)
+            style = Stroke(width = 4.2f * strikeAlpha + 1.4f)
         )
     }
 
-    // Impact burst sparks when struck
+    // Impact burst flash & radiant sparks when struck
     if (m.hitFlashTimer > 0f) {
         val p = 1f - (m.hitFlashTimer / 0.22f).coerceIn(0f, 1f)
+        val flashR = 26f + p * 22f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFF8DC).copy(alpha = (1f - p) * 0.55f), Color(0xFFFFCA28).copy(alpha = (1f - p) * 0.24f), Color.Transparent),
+                center = Offset(x, y - 16f),
+                radius = flashR
+            ),
+            radius = flashR,
+            center = Offset(x, y - 16f)
+        )
         for (i in 0..5) {
             val ang = i * (PI.toFloat() / 3f) + 0.4f
-            val r = 14f + p * 34f
-            drawCircle(
-                color = Color(0xFFFFE082).copy(alpha = (1f - p) * 0.9f),
-                radius = 5f * (1f - p) + 1.5f,
-                center = Offset(x + cos(ang) * r, y - 16f + sin(ang) * r)
-            )
+            val r = 14f + p * 36f
+            val sx = x + cos(ang) * r
+            val sy = y - 16f + sin(ang) * r
+            val spR = 5.2f * (1f - p) + 1.5f
+            drawCircle(Color(0xFFFFB74D).copy(alpha = (1f - p) * 0.45f), spR * 1.9f, Offset(sx, sy))
+            drawCircle(Color(0xFFFFF8DC).copy(alpha = (1f - p) * 0.95f), spR, Offset(sx, sy))
         }
     }
 
-    // Monster HP Bar & Level Label
+    // Sleek Beveled Monster HP Bar & Level Label
     val ratio = (m.hp.toFloat() / m.maxHp.toFloat()).coerceIn(0f, 1f)
     val isElite = m.species.level >= 15
-    val barW = if (isElite) 76f else 64f
+    val barW = if (isElite) 78f else 66f
+    val barH = if (isElite) 11f else 10f
     val barY = y - targetHeight + 10f
-    drawRoundRect(Color(0xFF14181C), Offset(x - barW / 2f, barY), Size(barW, 10f), CornerRadius(4f, 4f))
+    val barLeft = x - barW / 2f
+    drawRoundRect(Color(0xE0101418), Offset(barLeft, barY), Size(barW, barH), CornerRadius(5f, 5f))
+    val (hpStart, hpEnd) = when {
+        m.species == MonsterSpecies.GIFT_GOBLIN -> Color(0xFFFFB300) to Color(0xFFFFE57F)
+        m.species.level >= 25 -> Color(0xFFD50000) to Color(0xFFFF6E40)
+        isElite -> Color(0xFFE64A19) to Color(0xFFFFAB40)
+        else -> Color(0xFFC62828) to Color(0xFFFF6B6B)
+    }
+    val fillW = (barW - 2.4f) * ratio
+    if (fillW > 1f) {
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(hpStart, hpEnd), startX = barLeft, endX = barLeft + barW),
+            topLeft = Offset(barLeft + 1.2f, barY + 1.2f),
+            size = Size(fillW, barH - 2.4f),
+            cornerRadius = CornerRadius(3.5f, 3.5f)
+        )
+        // Subtle glossy top sheen
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.28f),
+            topLeft = Offset(barLeft + 2f, barY + 1.8f),
+            size = Size((fillW - 1.6f).coerceAtLeast(0f), (barH - 2.4f) * 0.36f),
+            cornerRadius = CornerRadius(2f, 2f)
+        )
+    }
     drawRoundRect(
-        color = when {
-            m.species == MonsterSpecies.GIFT_GOBLIN -> Color(0xFFFFD54F)
-            m.species.level >= 25 -> Color(0xFFFF5252)
-            isElite -> Color(0xFFFF7043)
-            else -> Color(0xFFE85D5D)
-        },
-        topLeft = Offset(x - barW / 2f + 1f, barY + 1f),
-        size = Size((barW - 2f) * ratio, 8f),
-        cornerRadius = CornerRadius(3f, 3f)
+        color = if (isElite) Color(0xFFF2C14E).copy(alpha = 0.72f) else Color(0xFF424B54).copy(alpha = 0.80f),
+        topLeft = Offset(barLeft, barY),
+        size = Size(barW, barH),
+        cornerRadius = CornerRadius(5f, 5f),
+        style = Stroke(width = if (isElite) 1.4f else 1.0f)
     )
     val titlePrefix = when {
         m.species == MonsterSpecies.GIFT_GOBLIN -> "🎁 "
@@ -431,30 +497,60 @@ fun DrawScope.drawRaidBossEntity(
 
     // AoE Boss Telegraph Danger Circle centered on Boss's LIVE position
     if (telegraphProgress > 0f) {
+        val fillR = (235f * telegraphProgress).coerceAtLeast(16f)
         drawCircle(
-            color = Color(0xFFFF3D3D).copy(alpha = 0.18f + telegraphProgress * 0.30f),
-            radius = 235f * telegraphProgress,
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFF1744).copy(alpha = 0.14f + telegraphProgress * 0.20f),
+                    Color(0xFFFF3D3D).copy(alpha = 0.28f + telegraphProgress * 0.26f)
+                ),
+                center = Offset(bx, by + 16f),
+                radius = fillR
+            ),
+            radius = fillR,
             center = Offset(bx, by + 16f)
         )
         drawCircle(
-            color = glow.copy(alpha = 0.88f),
+            color = Color(0xFFFF5252).copy(alpha = 0.42f),
             radius = 235f,
             center = Offset(bx, by + 16f),
-            style = Stroke(width = 5.5f)
+            style = Stroke(width = 12f)
         )
+        drawCircle(
+            color = glow.copy(alpha = 0.92f),
+            radius = 235f,
+            center = Offset(bx, by + 16f),
+            style = Stroke(width = 5f)
+        )
+        // Cardinal danger ticks on outer telegraph boundary
+        for (k in 0..3) {
+            val a = k * (PI.toFloat() * 0.5f) + t * 0.8f
+            val x1 = bx + cos(a) * 218f
+            val y1 = by + 16f + sin(a) * 218f
+            val x2 = bx + cos(a) * 246f
+            val y2 = by + 16f + sin(a) * 246f
+            drawLine(glow.copy(alpha = 0.90f), Offset(x1, y1), Offset(x2, y2), strokeWidth = 4.5f, cap = StrokeCap.Round)
+        }
     }
 
-    // Colossal Grounded Shadow & Elemental Aura
+    // Colossal Grounded Shadow, Elemental Aura & Orbiting Boss Energy Wisps
     drawGroundedShadow(bx, footY - 8f, targetHeight * 0.78f, targetHeight * 0.22f, alpha = 0.62f)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(glow.copy(alpha = 0.30f + 0.14f * sin(t * 3.8f)), Color.Transparent),
+            colors = listOf(glow.copy(alpha = 0.34f + 0.14f * sin(t * 3.8f)), Color.Transparent),
             center = Offset(bx, by - 12f),
-            radius = targetHeight * 0.56f
+            radius = targetHeight * 0.58f
         ),
-        radius = targetHeight * 0.56f,
+        radius = targetHeight * 0.58f,
         center = Offset(bx, by - 12f)
     )
+    for (w in 0..5) {
+        val wa = t * 1.4f + w * (PI.toFloat() / 3f)
+        val wx = bx + cos(wa) * (targetHeight * 0.38f)
+        val wy = by + 8f + sin(wa) * (targetHeight * 0.16f) + sin(t * 3.5f + w) * 8f
+        drawCircle(glow.copy(alpha = 0.28f), 12f, Offset(wx, wy))
+        drawCircle(Color.White.copy(alpha = 0.78f), 3.6f, Offset(wx, wy))
+    }
 
     // 4-Directional Run & Fight Sprite Sheet Animation
     val bossSheets = atlas.getRaidBossSheet(raid.bossId)
@@ -500,29 +596,56 @@ fun DrawScope.drawRaidBossEntity(
         scaleY = bossBreathe
     )
 
-    // Impact burst sparks when struck
+    // Impact burst flash & glowing sparks when struck
     if (bossHitFlash > 0f) {
         val p = 1f - (bossHitFlash / 0.26f).coerceIn(0f, 1f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = (1f - p) * 0.50f), glow.copy(alpha = (1f - p) * 0.30f), Color.Transparent),
+                center = Offset(bx, by - 36f),
+                radius = 58f + p * 44f
+            ),
+            radius = 58f + p * 44f,
+            center = Offset(bx, by - 36f)
+        )
         for (i in 0..7) {
             val ang = i * (PI.toFloat() / 4f) + 0.3f
-            val r = 28f + p * 64f
-            drawCircle(
-                color = glow.copy(alpha = (1f - p) * 0.9f),
-                radius = 7f * (1f - p) + 2f,
-                center = Offset(bx + cos(ang) * r, by - 40f + sin(ang) * r)
-            )
+            val r = 28f + p * 68f
+            val sx = bx + cos(ang) * r
+            val sy = by - 40f + sin(ang) * r
+            val spR = 7.2f * (1f - p) + 2f
+            drawCircle(glow.copy(alpha = (1f - p) * 0.42f), spR * 2.1f, Offset(sx, sy))
+            drawCircle(Color.White.copy(alpha = (1f - p) * 0.92f), spR * 0.75f, Offset(sx, sy))
         }
     }
 
-    // World Boss Nameplate & Colossal HP Bar
-    val hpBarW = 210f
-    val hpBarY = footY - targetHeight - 16f
-    drawRoundRect(Color(0xFF140D10), Offset(bx - hpBarW / 2f, hpBarY), Size(hpBarW, 16f), CornerRadius(8f, 8f))
+    // World Boss Nameplate & Ornate Gold-Trimmed Colossal HP Bar
+    val hpBarW = 224f
+    val hpBarH = 18f
+    val hpBarY = footY - targetHeight - 18f
+    val hpBarLeft = bx - hpBarW / 2f
+    drawRoundRect(Color(0xEB140B10), Offset(hpBarLeft, hpBarY), Size(hpBarW, hpBarH), CornerRadius(9f, 9f))
+    val fillW = (hpBarW - 4f) * raid.hpFraction
+    if (fillW > 1f) {
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(Color(0xFFD50000), Color(0xFFFF5252), glow), startX = hpBarLeft, endX = hpBarLeft + hpBarW),
+            topLeft = Offset(hpBarLeft + 2f, hpBarY + 2f),
+            size = Size(fillW, hpBarH - 4f),
+            cornerRadius = CornerRadius(7f, 7f)
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.26f),
+            topLeft = Offset(hpBarLeft + 4f, hpBarY + 2.8f),
+            size = Size((fillW - 4f).coerceAtLeast(0f), 4.5f),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+    }
     drawRoundRect(
-        brush = Brush.horizontalGradient(listOf(Color(0xFFFF5252), glow)),
-        topLeft = Offset(bx - hpBarW / 2f + 2f, hpBarY + 2f),
-        size = Size((hpBarW - 4f) * raid.hpFraction, 12f),
-        cornerRadius = CornerRadius(6f, 6f)
+        color = Color(0xFFF2C14E).copy(alpha = 0.88f),
+        topLeft = Offset(hpBarLeft, hpBarY),
+        size = Size(hpBarW, hpBarH),
+        cornerRadius = CornerRadius(9f, 9f),
+        style = Stroke(width = 2.0f)
     )
     drawContext.canvas.nativeCanvas.drawText("★ BOS RAID: ${raid.bossName}", bx, hpBarY - 10f, labelPaint)
 }
@@ -716,12 +839,8 @@ fun DrawScope.drawPartyTeammate(
         }
     }
 
-    // Grounded contact shadow (same proportion as local hero)
-    drawOval(
-        Color(0xFF0E1D14).copy(alpha = 0.46f),
-        Offset(cx - 26f, cy + 12f),
-        Size(52f, 16f)
-    )
+    // Two-stage grounded contact shadow (matching local hero depth)
+    drawGroundedShadow(cx, cy + 20f, 52f, 16f, alpha = 0.46f)
 
     // Selection ring when tapped, or subtle Party synergy ring for party members
     if (isSelected) {
@@ -910,12 +1029,29 @@ fun DrawScope.drawPartyTeammate(
             if (facingUp) -6f else -4f
         }
         if (isSkill) {
-            // Aether spin shockwave ring
+            // Aether spin shockwave ring + soft cyan radial glow
+            val spinAlpha = (1f - swingProgress).coerceIn(0f, 1f)
+            val spinR = 42f + swingProgress * 56f
             drawCircle(
-                color = Color(0xFF4FC3F7).copy(alpha = (1f - swingProgress) * 0.55f),
-                radius = 42f + swingProgress * 54f,
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF4FC3F7).copy(alpha = spinAlpha * 0.28f), Color.Transparent),
+                    center = Offset(cx, cy - 8f),
+                    radius = spinR
+                ),
+                radius = spinR,
+                center = Offset(cx, cy - 8f)
+            )
+            drawCircle(
+                color = Color(0xFF4FC3F7).copy(alpha = spinAlpha * 0.65f),
+                radius = spinR,
                 center = Offset(cx, cy - 8f),
-                style = Stroke(width = 5f)
+                style = Stroke(width = 5.5f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = spinAlpha * 0.72f),
+                radius = spinR * 0.86f,
+                center = Offset(cx, cy - 8f),
+                style = Stroke(width = 2.0f)
             )
         }
         if (isCombatSwing && swingActive) {
@@ -928,14 +1064,35 @@ fun DrawScope.drawPartyTeammate(
                 else -> 0f
             }
             val arcR = 46f
+            val arcAlpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.90f)
+            val sweep = 110f * swingProgress.coerceIn(0.25f, 1f)
+            // Outer elemental bloom crescent + crisp white-tinted inner edge
             drawArc(
-                color = fxColor.copy(alpha = (1f - swingProgress * 0.7f).coerceIn(0.15f, 0.85f)),
+                color = fxColor.copy(alpha = arcAlpha * 0.42f),
+                startAngle = baseAngle - 58f,
+                sweepAngle = sweep + 6f,
+                useCenter = false,
+                topLeft = Offset(cx - arcR - 2f, cy - arcR - 2f),
+                size = Size((arcR + 2f) * 2f, (arcR + 2f) * 2f),
+                style = Stroke(width = 13f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = fxColor.copy(alpha = arcAlpha),
                 startAngle = baseAngle - 55f,
-                sweepAngle = 110f * swingProgress.coerceIn(0.25f, 1f),
+                sweepAngle = sweep,
                 useCenter = false,
                 topLeft = Offset(cx - arcR, cy - arcR),
                 size = Size(arcR * 2f, arcR * 2f),
-                style = Stroke(width = 6.5f, cap = StrokeCap.Round)
+                style = Stroke(width = 6.2f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Color.White.copy(alpha = arcAlpha * 0.85f),
+                startAngle = baseAngle - 52f,
+                sweepAngle = sweep * 0.86f,
+                useCenter = false,
+                topLeft = Offset(cx - arcR + 1.5f, cy - arcR + 1.5f),
+                size = Size((arcR - 1.5f) * 2f, (arcR - 1.5f) * 2f),
+                style = Stroke(width = 2.4f, cap = StrokeCap.Round)
             )
         }
         val swordHeight = if (isStaff) {
@@ -1086,19 +1243,52 @@ fun DrawScope.drawPartyTeammate(
 fun DrawScope.drawSpecialSkillWave(px: Float, py: Float, flashTimer: Float) {
     if (flashTimer <= 0f) return
     val progress = 1f - (flashTimer / 0.55f).coerceIn(0f, 1f)
-    val radius = 38f + progress * 175f
+    val radius = 38f + progress * 182f
     val alpha = (1f - progress).coerceIn(0f, 1f)
     drawCircle(
-        color = Color(0xFFB888FF).copy(alpha = alpha * 0.28f),
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFE0B8FF).copy(alpha = alpha * 0.42f),
+                Color(0xFF69D4F5).copy(alpha = alpha * 0.24f),
+                Color.Transparent
+            ),
+            center = Offset(px, py),
+            radius = radius
+        ),
         radius = radius,
         center = Offset(px, py)
     )
     drawCircle(
-        color = Color(0xFFF2C14E).copy(alpha = alpha * 0.9f),
+        color = Color(0xFFB888FF).copy(alpha = alpha * 0.50f),
         radius = radius,
         center = Offset(px, py),
-        style = Stroke(width = 7f * alpha + 2f)
+        style = Stroke(width = 14f * alpha + 3f)
     )
+    drawCircle(
+        color = Color(0xFFF2C14E).copy(alpha = alpha * 0.92f),
+        radius = radius,
+        center = Offset(px, py),
+        style = Stroke(width = 5.5f * alpha + 1.8f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = alpha * 0.82f),
+        radius = radius * 0.78f,
+        center = Offset(px, py),
+        style = Stroke(width = 2.4f * alpha + 0.8f)
+    )
+    // Radiating arcane slash streaks
+    for (i in 0..7) {
+        val ang = i * (PI.toFloat() / 4f) + progress * 0.55f
+        val rInner = radius * 0.56f
+        val rOuter = radius * 1.04f
+        drawLine(
+            color = (if (i % 2 == 0) Color(0xFFFFF5B8) else Color(0xFF80F2FF)).copy(alpha = alpha * 0.85f),
+            start = Offset(px + cos(ang) * rInner, py + sin(ang) * rInner),
+            end = Offset(px + cos(ang) * rOuter, py + sin(ang) * rOuter),
+            strokeWidth = 3.2f * alpha + 1f,
+            cap = StrokeCap.Round
+        )
+    }
 }
 
 fun DrawScope.drawWaypointGuideArrow(
@@ -1111,30 +1301,59 @@ fun DrawScope.drawWaypointGuideArrow(
     val dist = WorldLayout.distance(px, py, waypoint.worldX, waypoint.worldY)
     val wpColor = Color(waypoint.colorHex)
 
-    // Pulsing destination pillar beacon
+    // Glowing vertical destination beacon pillar & expanding ground ring
     val beaconPulse = 0.55f + 0.45f * sin(t * 5f)
-    drawCircle(wpColor.copy(alpha = 0.25f * beaconPulse), 54f, Offset(waypoint.worldX, waypoint.worldY))
-    drawCircle(wpColor, 26f, Offset(waypoint.worldX, waypoint.worldY), style = Stroke(width = 5f))
-    drawContext.canvas.nativeCanvas.drawText("Tujuan: ${waypoint.label}", waypoint.worldX, waypoint.worldY - 34f, labelPaint)
+    val ringExpand = (t * 0.85f) % 1f
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, wpColor.copy(alpha = 0.28f * beaconPulse), wpColor.copy(alpha = 0.08f)),
+            startY = waypoint.worldY - 170f,
+            endY = waypoint.worldY + 10f
+        ),
+        topLeft = Offset(waypoint.worldX - 24f, waypoint.worldY - 170f),
+        size = Size(48f, 180f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(wpColor.copy(alpha = 0.36f * beaconPulse), Color.Transparent),
+            center = Offset(waypoint.worldX, waypoint.worldY),
+            radius = 58f
+        ),
+        radius = 58f,
+        center = Offset(waypoint.worldX, waypoint.worldY)
+    )
+    drawCircle(
+        color = wpColor.copy(alpha = (1f - ringExpand) * 0.72f),
+        radius = 22f + ringExpand * 46f,
+        center = Offset(waypoint.worldX, waypoint.worldY),
+        style = Stroke(width = 3.2f)
+    )
+    drawCircle(wpColor, 26f, Offset(waypoint.worldX, waypoint.worldY), style = Stroke(width = 4.5f))
+    drawContext.canvas.nativeCanvas.drawText("Tujuan: ${waypoint.label}", waypoint.worldX, waypoint.worldY - 36f, labelPaint)
 
     if (dist < 110f) return
 
-    // Floating directional compass chevron orbiting around player
+    // Floating directional compass chevron orbiting around player with crisp glow & outline
     val angle = atan2(waypoint.worldY - py, waypoint.worldX - px)
     val orbitDist = 72f + sin(t * 6f) * 5f
-    val tipX = px + cos(angle) * (orbitDist + 16f)
-    val tipY = py + sin(angle) * (orbitDist + 16f)
-    val leftX = px + cos(angle - 0.24f) * (orbitDist - 4f)
-    val leftY = py + sin(angle - 0.24f) * (orbitDist - 4f)
-    val rightX = px + cos(angle + 0.24f) * (orbitDist - 4f)
-    val rightY = py + sin(angle + 0.24f) * (orbitDist - 4f)
+    val tipX = px + cos(angle) * (orbitDist + 18f)
+    val tipY = py + sin(angle) * (orbitDist + 18f)
+    val leftX = px + cos(angle - 0.25f) * (orbitDist - 4f)
+    val leftY = py + sin(angle - 0.25f) * (orbitDist - 4f)
+    val notchX = px + cos(angle) * (orbitDist + 2f)
+    val notchY = py + sin(angle) * (orbitDist + 2f)
+    val rightX = px + cos(angle + 0.25f) * (orbitDist - 4f)
+    val rightY = py + sin(angle + 0.25f) * (orbitDist - 4f)
 
+    drawCircle(wpColor.copy(alpha = 0.26f), 18f, Offset(notchX, notchY))
     val arrow = Path().apply {
         moveTo(tipX, tipY)
         lineTo(leftX, leftY)
+        lineTo(notchX, notchY)
         lineTo(rightX, rightY)
         close()
     }
     drawPath(arrow, wpColor)
-    drawPath(arrow, Color(0xFF102016), style = Stroke(width = 2.5f))
+    drawPath(arrow, Color(0xFF102016), style = Stroke(width = 2.6f))
+    drawCircle(Color.White.copy(alpha = 0.85f), 2.5f, Offset(px + cos(angle) * (orbitDist + 10f), py + sin(angle) * (orbitDist + 10f)))
 }

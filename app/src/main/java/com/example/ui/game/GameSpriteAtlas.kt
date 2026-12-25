@@ -1014,18 +1014,39 @@ fun DrawScope.drawGroundedShadow(
     height: Float,
     alpha: Float = 0.42f
 ) {
+    // 1. Soft directional ambient penumbra (gently cast toward lower-right from upper-left sun)
+    val penW = width * 1.12f
+    val penH = height * 1.12f
+    val penCx = cx + width * 0.05f
+    val penCy = footY + height * 0.08f
     drawOval(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF0A170E).copy(alpha = alpha),
-                Color(0xFF0A170E).copy(alpha = alpha * 0.45f),
+                Color(0xFF0B1C12).copy(alpha = alpha * 0.62f),
+                Color(0xFF0A170E).copy(alpha = alpha * 0.24f),
+                Color.Transparent
+            ),
+            center = Offset(penCx, penCy),
+            radius = (penW * 0.56f).coerceAtLeast(10f)
+        ),
+        topLeft = Offset(penCx - penW / 2f, penCy - penH / 2f),
+        size = Size(penW, penH)
+    )
+    // 2. Crisp contact occlusion core right beneath feet/base so sprites never look pasted on
+    val coreW = width * 0.72f
+    val coreH = height * 0.68f
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF050E09).copy(alpha = (alpha * 0.88f).coerceAtMost(0.75f)),
+                Color(0xFF08140C).copy(alpha = alpha * 0.34f),
                 Color.Transparent
             ),
             center = Offset(cx, footY),
-            radius = (width * 0.55f).coerceAtLeast(10f)
+            radius = (coreW * 0.54f).coerceAtLeast(8f)
         ),
-        topLeft = Offset(cx - width / 2f, footY - height / 2f),
-        size = Size(width, height)
+        topLeft = Offset(cx - coreW / 2f, footY - coreH / 2f),
+        size = Size(coreW, coreH)
     )
 }
 
@@ -1035,11 +1056,26 @@ fun DrawScope.drawBuildingFoundation(
     width: Float,
     height: Float
 ) {
-    // Subtle, tightly tucked ambient shadow strictly under/behind the building footprint
-    // (never extends far below the sprite's bottom edge, preventing any "floating" illusion!)
-    val clampedH = height.coerceAtMost(34f)
-    drawGroundedShadow(cx, footY - clampedH * 0.18f, width * 0.90f, clampedH * 0.85f, alpha = 0.28f)
-    drawGroundedShadow(cx, footY - clampedH * 0.06f, width * 0.78f, clampedH * 0.44f, alpha = 0.22f)
+    // Tightly tucked 3-layer architectural ground shadow:
+    // soft sunlight cast shadow + warm earth rim + crisp contact occlusion under walls
+    val clampedH = height.coerceAtMost(36f)
+    // Soft directional drop shadow toward lower-right
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF07130B).copy(alpha = 0.24f),
+                Color(0xFF07130B).copy(alpha = 0.10f),
+                Color.Transparent
+            ),
+            center = Offset(cx + width * 0.08f, footY + clampedH * 0.08f),
+            radius = (width * 0.58f).coerceAtLeast(16f)
+        ),
+        topLeft = Offset(cx + width * 0.08f - width * 0.52f, footY - clampedH * 0.34f),
+        size = Size(width * 1.04f, clampedH * 0.96f)
+    )
+    // Tucked under-footprint ambient occlusion
+    drawGroundedShadow(cx, footY - clampedH * 0.16f, width * 0.88f, clampedH * 0.82f, alpha = 0.30f)
+    drawGroundedShadow(cx, footY - clampedH * 0.04f, width * 0.76f, clampedH * 0.42f, alpha = 0.24f)
 }
 
 fun DrawScope.drawSprite(
@@ -1078,7 +1114,7 @@ fun DrawScope.drawSprite(
                 dstSize = IntSize(drawW, drawH),
                 alpha = alpha,
                 colorFilter = colorFilter,
-                filterQuality = FilterQuality.Medium
+                filterQuality = FilterQuality.High
             )
         }
     } else {
@@ -1088,7 +1124,7 @@ fun DrawScope.drawSprite(
             dstSize = IntSize(drawW, drawH),
             alpha = alpha,
             colorFilter = colorFilter,
-            filterQuality = FilterQuality.Medium
+            filterQuality = FilterQuality.High
         )
     }
 }

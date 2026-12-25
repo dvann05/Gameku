@@ -417,37 +417,48 @@ fun DrawScope.drawExpandedContinentTerrain(
 
     // L. ALL 3 DISTINCT RAID BOSS ARENAS (Tier I Crystal, Tier II Volcanic, Tier III Abyssal)
     for (arena in WorldBounds.raidArenas) {
-        if (!pointVisible(arena.arenaX, arena.arenaY, arena.arenaRadius + 140f)) continue
+        if (!pointVisible(arena.arenaX, arena.arenaY, arena.arenaRadius + 160f)) continue
         val ax = arena.arenaX
         val ay = arena.arenaY
         val ar = arena.arenaRadius
         val primary = Color(arena.primaryHex)
         val glow = Color(arena.glowHex)
+        val pulse = 0.55f + 0.30f * sin(t * 2.6f + arena.tier)
         val darkCenter = when (arena.tier) {
-            1 -> Color(0xFF0E2438).copy(alpha = 0.72f)
-            3 -> Color(0xFF220B2E).copy(alpha = 0.76f)
-            else -> Color(0xFF2B1214).copy(alpha = 0.72f)
+            1 -> Color(0xFF0C2236).copy(alpha = 0.74f)
+            3 -> Color(0xFF200A2C).copy(alpha = 0.78f)
+            else -> Color(0xFF2B1114).copy(alpha = 0.74f)
         }
+        // Ambient ritual crater floor glow
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(primary.copy(alpha = 0.24f), darkCenter, Color.Transparent),
+                colors = listOf(primary.copy(alpha = 0.30f * pulse), darkCenter, Color.Transparent),
                 center = Offset(ax, ay),
-                radius = ar + 60f
+                radius = ar + 68f
             ),
-            radius = ar + 60f,
+            radius = ar + 68f,
             center = Offset(ax, ay)
         )
-        drawCircle(primary.copy(alpha = 0.58f + 0.25f * sin(t * 2.5f + arena.tier)), radius = ar, center = Offset(ax, ay), style = Stroke(width = 8f))
-        drawCircle(glow.copy(alpha = 0.45f), radius = ar * 0.68f, center = Offset(ax, ay), style = Stroke(width = 4f))
-        drawCircle(primary.copy(alpha = 0.35f), radius = ar * 0.34f, center = Offset(ax, ay), style = Stroke(width = 3f))
+        // Outer etched ritual border with soft bloom
+        drawCircle(primary.copy(alpha = 0.22f * pulse), radius = ar + 8f, center = Offset(ax, ay), style = Stroke(width = 16f))
+        drawCircle(primary.copy(alpha = 0.62f + 0.24f * sin(t * 2.5f + arena.tier)), radius = ar, center = Offset(ax, ay), style = Stroke(width = 7.5f))
+        drawCircle(glow.copy(alpha = 0.48f), radius = ar * 0.68f, center = Offset(ax, ay), style = Stroke(width = 3.8f))
+        drawCircle(primary.copy(alpha = 0.40f), radius = ar * 0.34f, center = Offset(ax, ay), style = Stroke(width = 3f))
+        // Slowly rotating arcane rune spokes & glowing perimeter sigil orbs
+        val spin = t * 0.16f * (if (arena.tier == 2) -1f else 1f)
         for (i in 0 until 8) {
-            val ang = i * (PI.toFloat() / 4f)
+            val ang = i * (PI.toFloat() / 4f) + spin
             drawLine(
-                color = glow.copy(alpha = 0.38f),
+                color = glow.copy(alpha = 0.36f),
                 start = Offset(ax + cos(ang) * ar * 0.36f, ay + sin(ang) * ar * 0.36f),
                 end = Offset(ax + cos(ang) * ar * 0.96f, ay + sin(ang) * ar * 0.96f),
-                strokeWidth = 3f
+                strokeWidth = 2.8f,
+                cap = StrokeCap.Round
             )
+            val orbX = ax + cos(ang) * ar
+            val orbY = ay + sin(ang) * ar
+            drawCircle(glow.copy(alpha = 0.35f * pulse), radius = 12f, center = Offset(orbX, orbY))
+            drawCircle(Color.White.copy(alpha = 0.72f * pulse), radius = 4.2f, center = Offset(orbX, orbY))
         }
     }
 
@@ -622,18 +633,21 @@ fun DrawScope.drawExpandedContinentTerrain(
         val wetSandPath = Path()
         val oceanPath = Path()
         val foamPath = Path()
+        val foamPath2 = Path()
         val foamShift = sin(t * 2.2f) * 10f
         var x = 0f
         while (x <= 7280f) {
             val sy = WorldLayout.oceanShoreY(x)
             if (x == 0f) {
-                wetSandPath.moveTo(0f, sy - 42f)
+                wetSandPath.moveTo(0f, sy - 46f)
                 oceanPath.moveTo(0f, sy)
-                foamPath.moveTo(0f, sy + 16f + foamShift)
+                foamPath.moveTo(0f, sy + 14f + foamShift)
+                foamPath2.moveTo(0f, sy + 52f + sin(t * 1.9f + 1.4f) * 11f)
             } else {
-                wetSandPath.lineTo(x, sy - 42f)
+                wetSandPath.lineTo(x, sy - 46f)
                 oceanPath.lineTo(x, sy)
-                foamPath.lineTo(x, sy + 16f + sin(t * 2.4f + x * 0.006f) * 9f)
+                foamPath.lineTo(x, sy + 14f + sin(t * 2.4f + x * 0.006f) * 9f)
+                foamPath2.lineTo(x, sy + 52f + sin(t * 1.9f + x * 0.005f + 1.4f) * 10f)
             }
             x += 120f
         }
@@ -645,13 +659,41 @@ fun DrawScope.drawExpandedContinentTerrain(
         oceanPath.lineTo(0f, WorldBounds.HEIGHT)
         oceanPath.close()
 
-        // Wet golden shoreline band
+        // Wet golden shoreline band with subtle darkened water-edge rim
         drawPath(wetSandPath, color = Color(0xFFC8A66A).copy(alpha = 0.72f))
-        // Hand-painted turquoise ocean water texture
+        // Hand-painted turquoise ocean water texture + coastal shallow-to-deep vertical gradient
         drawPath(oceanPath, brush = atlas.waterBrush)
-        drawPath(oceanPath, color = Color(0xFF0B698B).copy(alpha = 0.22f))
-        // Animated seafoam crest
-        drawPath(foamPath, color = Color.White.copy(alpha = 0.65f), style = Stroke(width = 10f, cap = StrokeCap.Round))
+        drawPath(
+            oceanPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFF4BE0E8).copy(alpha = 0.22f),
+                    Color(0xFF0E6E91).copy(alpha = 0.26f),
+                    Color(0xFF063752).copy(alpha = 0.44f)
+                ),
+                startY = 9000f,
+                endY = WorldBounds.HEIGHT
+            )
+        )
+        // Dual animated seafoam wave crests (foreground bright crest + trailing surf line)
+        drawPath(foamPath2, color = Color(0xFFCCF6FF).copy(alpha = 0.36f), style = Stroke(width = 7f, cap = StrokeCap.Round))
+        drawPath(foamPath, color = Color.White.copy(alpha = 0.72f), style = Stroke(width = 10f, cap = StrokeCap.Round))
+        drawPath(foamPath, color = Color(0xFF80F2FF).copy(alpha = 0.32f), style = Stroke(width = 18f, cap = StrokeCap.Round))
+
+        // Sparkling sunlit ocean diamond glints
+        val glintStart = ((cullMinX / 220f).toInt() * 220f).coerceAtLeast(120f)
+        val glintEnd = cullMaxX.coerceAtMost(7150f)
+        var gx = glintStart
+        while (gx <= glintEnd) {
+            val gy = WorldLayout.oceanShoreY(gx) + 95f + ((gx.toInt() % 3) * 58f)
+            val shimmer = (0.18f + 0.75f * sin(t * 3.4f + gx * 0.015f)).coerceIn(0f, 1f)
+            if (shimmer > 0.35f) {
+                val sr = 3.5f + shimmer * 3.5f
+                drawLine(Color.White.copy(alpha = shimmer * 0.65f), Offset(gx - sr * 1.4f, gy), Offset(gx + sr * 1.4f, gy), strokeWidth = 2f, cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = shimmer * 0.55f), Offset(gx, gy - sr), Offset(gx, gy + sr), strokeWidth = 1.8f, cap = StrokeCap.Round)
+            }
+            gx += 220f
+        }
 
         // 2 Walkable Coastal Wooden Piers (Teluk Senja Barat & Pantai Zamrud)
         if (pointVisible(1420f, 9110f, 260f)) {
@@ -796,21 +838,28 @@ private fun DrawScope.drawNaturalRiver(
         y += 95f
     }
 
-    // Layered riverbank: soft grass shadow -> warm sandy pebbles -> water texture -> flowing foam glints
-    drawPath(riverPath, Color(0xFF284F32).copy(alpha = 0.32f), style = Stroke(width = riverWidth + 56f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(riverPath, Color(0xFFD5BE8A).copy(alpha = 0.85f), style = Stroke(width = riverWidth + 28f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    // Layered riverbank: soft grass shadow -> warm sandy pebbles -> shallow turquoise edge -> deep river core
+    drawPath(riverPath, Color(0xFF21452B).copy(alpha = 0.34f), style = Stroke(width = riverWidth + 58f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(riverPath, Color(0xFFD5BE8A).copy(alpha = 0.88f), style = Stroke(width = riverWidth + 30f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(riverPath, Color(0xFF8BEAF5).copy(alpha = 0.34f), style = Stroke(width = riverWidth + 8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     drawPath(riverPath, brush = atlas.waterBrush, style = Stroke(width = riverWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(riverPath, Color(0xFF1A84A8).copy(alpha = 0.20f), style = Stroke(width = riverWidth * 0.62f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(riverPath, Color(0xFF0F6B8C).copy(alpha = 0.26f), style = Stroke(width = riverWidth * 0.62f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(riverPath, Color(0xFF07425C).copy(alpha = 0.18f), style = Stroke(width = riverWidth * 0.30f, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-    // Animated downstream shimmer dashes
-    val flowOffset = (t * 48f) % 140f
-    var fy = ((segStart / 140f).toInt() * 140f) + flowOffset
+    // Animated downstream shimmer dashes + sunlit specular glints
+    val flowOffset = (t * 52f) % 130f
+    var fy = ((segStart / 130f).toInt() * 130f) + flowOffset
     while (fy < segEnd) {
         val cx = centerXFn(fy)
-        val cx2 = centerXFn((fy + 42f).coerceAtMost(yEnd))
-        drawLine(Color.White.copy(alpha = 0.36f), Offset(cx - 18f, fy), Offset(cx2 - 14f, fy + 42f), strokeWidth = 4f, cap = StrokeCap.Round)
-        drawLine(Color.White.copy(alpha = 0.28f), Offset(cx + 20f, fy + 16f), Offset(cx2 + 16f, fy + 52f), strokeWidth = 3f, cap = StrokeCap.Round)
-        fy += 140f
+        val cx2 = centerXFn((fy + 46f).coerceAtMost(yEnd))
+        drawLine(Color(0xFFE0FAFF).copy(alpha = 0.42f), Offset(cx - 22f, fy), Offset(cx2 - 17f, fy + 46f), strokeWidth = 4.2f, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.34f), Offset(cx + 22f, fy + 16f), Offset(cx2 + 17f, fy + 56f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+        drawLine(Color(0xFF9BF2FF).copy(alpha = 0.26f), Offset(cx - 2f, fy + 32f), Offset(cx2 + 2f, fy + 76f), strokeWidth = 2.6f, cap = StrokeCap.Round)
+        val sparkle = (0.25f + 0.65f * sin(t * 4.2f + fy * 0.04f)).coerceIn(0f, 1f)
+        if (sparkle > 0.52f) {
+            drawCircle(Color.White.copy(alpha = sparkle * 0.72f), radius = 2.8f, center = Offset(cx + sin(fy * 0.03f) * 26f, fy + 24f))
+        }
+        fy += 130f
     }
 }
 
@@ -820,44 +869,75 @@ private fun DrawScope.drawWoodenRiverBridge(cx: Float, cy: Float, halfSpan: Floa
     val w = halfSpan * 2f
     val h = bridgeHalfH * 2f
 
-    // Drop shadow onto river
-    drawRoundRect(Color(0xFF0A2430).copy(alpha = 0.38f), Offset(left + 6f, top + 12f), Size(w, h), CornerRadius(14f, 14f))
+    // Water wake shimmer & deep drop shadow onto river
+    drawRoundRect(Color(0xFFCCF5FF).copy(alpha = 0.26f), Offset(left - 6f, top + h - 2f), Size(w + 12f, 18f), CornerRadius(10f, 10f))
+    drawRoundRect(Color(0xFF071D28).copy(alpha = 0.44f), Offset(left + 7f, top + 13f), Size(w, h), CornerRadius(14f, 14f))
     // Outer dark timber frame
-    drawRoundRect(Color(0xFF5D3A1A), Offset(left, top), Size(w, h), CornerRadius(12f, 12f))
-    // Warm plank deck
-    drawRoundRect(Color(0xFFA67342), Offset(left + 6f, top + 8f), Size(w - 12f, h - 16f), CornerRadius(8f, 8f))
-    // Vertical deck planks
+    drawRoundRect(Color(0xFF4F2F14), Offset(left, top), Size(w, h), CornerRadius(12f, 12f))
+    // Warm sunlit oak plank deck with subtle center highlight gradient
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFFB8834E), Color(0xFFA67342), Color(0xFF8C5D32)),
+            startY = top + 8f,
+            endY = top + h - 8f
+        ),
+        topLeft = Offset(left + 6f, top + 8f),
+        size = Size(w - 12f, h - 16f),
+        cornerRadius = CornerRadius(8f, 8f)
+    )
+    // Vertical deck planks with top bevel edge
     var px = left + 18f
     while (px < left + w - 12f) {
-        drawLine(Color(0xFF6B4220).copy(alpha = 0.72f), Offset(px, top + 9f), Offset(px, top + h - 9f), strokeWidth = 3f)
+        drawLine(Color(0xFF5A3518).copy(alpha = 0.76f), Offset(px, top + 9f), Offset(px, top + h - 9f), strokeWidth = 3.2f)
+        drawLine(Color(0xFFE0B17A).copy(alpha = 0.34f), Offset(px + 2.4f, top + 10f), Offset(px + 2.4f, top + h - 10f), strokeWidth = 1.4f)
         px += 20f
     }
-    // Top & bottom timber guardrails + corner posts
-    drawRoundRect(Color(0xFF4E2F14), Offset(left - 4f, top - 4f), Size(w + 8f, 14f), CornerRadius(5f, 5f))
-    drawRoundRect(Color(0xFF4E2F14), Offset(left - 4f, top + h - 10f), Size(w + 8f, 14f), CornerRadius(5f, 5f))
+    // Top & bottom timber guardrails + sunlit top rim + brass-capped posts
+    drawRoundRect(Color(0xFF472910), Offset(left - 4f, top - 4f), Size(w + 8f, 14f), CornerRadius(5f, 5f))
+    drawLine(Color(0xFFC9945E).copy(alpha = 0.55f), Offset(left, top - 1f), Offset(left + w, top - 1f), strokeWidth = 2f)
+    drawRoundRect(Color(0xFF472910), Offset(left - 4f, top + h - 10f), Size(w + 8f, 14f), CornerRadius(5f, 5f))
+    drawLine(Color(0xFFC9945E).copy(alpha = 0.45f), Offset(left, top + h - 7f), Offset(left + w, top + h - 7f), strokeWidth = 2f)
     for (postX in listOf(left, left + w * 0.33f, left + w * 0.67f, left + w)) {
-        drawCircle(Color(0xFFD9A66C), 8f, Offset(postX, top + 3f))
-        drawCircle(Color(0xFFD9A66C), 8f, Offset(postX, top + h - 3f))
+        drawCircle(Color(0xFF3A200C), 9.5f, Offset(postX, top + 3f))
+        drawCircle(Color(0xFFE6B97A), 6.5f, Offset(postX, top + 2.5f))
+        drawCircle(Color(0xFFFFF0C8).copy(alpha = 0.75f), 2.5f, Offset(postX - 1.5f, top + 1f))
+        drawCircle(Color(0xFF3A200C), 9.5f, Offset(postX, top + h - 3f))
+        drawCircle(Color(0xFFE6B97A), 6.5f, Offset(postX, top + h - 3.5f))
+        drawCircle(Color(0xFFFFF0C8).copy(alpha = 0.75f), 2.5f, Offset(postX - 1.5f, top + h - 5f))
     }
 }
 
 private fun DrawScope.drawWoodenPierVertical(cx: Float, topY: Float, bottomY: Float, width: Float) {
     val left = cx - width / 2f
     val h = bottomY - topY
-    drawRoundRect(Color(0xFF092330).copy(alpha = 0.38f), Offset(left + 8f, topY + 10f), Size(width, h), CornerRadius(12f, 12f))
-    drawRoundRect(Color(0xFF5B381A), Offset(left, topY), Size(width, h), CornerRadius(10f, 10f))
-    drawRoundRect(Color(0xFFA87444), Offset(left + 7f, topY + 6f), Size(width - 14f, h - 12f), CornerRadius(7f, 7f))
+    // Soft water reflection ripple around pier pilings + cast shadow
+    drawRoundRect(Color(0xFFB8F2FF).copy(alpha = 0.24f), Offset(left - 5f, topY + 6f), Size(width + 10f, h + 4f), CornerRadius(14f, 14f))
+    drawRoundRect(Color(0xFF071D28).copy(alpha = 0.42f), Offset(left + 8f, topY + 10f), Size(width, h), CornerRadius(12f, 12f))
+    drawRoundRect(Color(0xFF523216), Offset(left, topY), Size(width, h), CornerRadius(10f, 10f))
+    drawRoundRect(
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color(0xFFB8834E), Color(0xFFA87444), Color(0xFF8C5D32)),
+            startX = left + 7f,
+            endX = left + width - 7f
+        ),
+        topLeft = Offset(left + 7f, topY + 6f),
+        size = Size(width - 14f, h - 12f),
+        cornerRadius = CornerRadius(7f, 7f)
+    )
     var py = topY + 18f
     while (py < bottomY - 12f) {
-        drawLine(Color(0xFF6B4220).copy(alpha = 0.72f), Offset(left + 8f, py), Offset(left + width - 8f, py), strokeWidth = 3f)
+        drawLine(Color(0xFF5D3818).copy(alpha = 0.74f), Offset(left + 8f, py), Offset(left + width - 8f, py), strokeWidth = 3f)
+        drawLine(Color(0xFFE0B17A).copy(alpha = 0.34f), Offset(left + 9f, py + 2.2f), Offset(left + width - 9f, py + 2.2f), strokeWidth = 1.3f)
         py += 18f
     }
-    // Wooden mooring bollards
+    // Wooden mooring bollards with sunlit brass/wood top highlight
     for (by in listOf(topY + 16f, (topY + bottomY) / 2f, bottomY - 16f)) {
-        drawCircle(Color(0xFF4A2B11), 9f, Offset(left + 6f, by))
-        drawCircle(Color(0xFFD9A86C), 5f, Offset(left + 6f, by))
-        drawCircle(Color(0xFF4A2B11), 9f, Offset(left + width - 6f, by))
-        drawCircle(Color(0xFFD9A86C), 5f, Offset(left + width - 6f, by))
+        drawCircle(Color(0xFF3E220D), 9.5f, Offset(left + 6f, by))
+        drawCircle(Color(0xFFE2B376), 5.6f, Offset(left + 6f, by))
+        drawCircle(Color(0xFFFFF2CF).copy(alpha = 0.7f), 2.1f, Offset(left + 4.5f, by - 1.5f))
+        drawCircle(Color(0xFF3E220D), 9.5f, Offset(left + width - 6f, by))
+        drawCircle(Color(0xFFE2B376), 5.6f, Offset(left + width - 6f, by))
+        drawCircle(Color(0xFFFFF2CF).copy(alpha = 0.7f), 2.1f, Offset(left + width - 7.5f, by - 1.5f))
     }
 }
 
@@ -872,8 +952,8 @@ private fun DrawScope.drawContinentLake(
     atlas: GameSpriteAtlas,
     isFrozen: Boolean = false
 ) {
-    // Soft feathered outer shoreline
-    drawOval(shoreColor.copy(alpha = 0.45f), Offset(cx - rx - 38f, cy - ry - 34f), Size((rx + 38f) * 2f, (ry + 34f) * 2f))
+    // Soft feathered outer shoreline + damp inner sand rim
+    drawOval(shoreColor.copy(alpha = 0.42f), Offset(cx - rx - 40f, cy - ry - 36f), Size((rx + 40f) * 2f, (ry + 36f) * 2f))
     drawOval(shoreColor, Offset(cx - rx - 20f, cy - ry - 18f), Size((rx + 20f) * 2f, (ry + 18f) * 2f))
     // Hand-painted lake water + depth gradient + animated shoreline foam
     drawOval(brush = atlas.waterBrush, topLeft = Offset(cx - rx, cy - ry), size = Size(rx * 2f, ry * 2f))
@@ -881,30 +961,54 @@ private fun DrawScope.drawContinentLake(
     if (!isFrozen) {
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF0A3D56).copy(alpha = 0.28f), Color.Transparent, Color(0xFF80F2FF).copy(alpha = 0.14f)),
+                colors = listOf(Color(0xFF07364F).copy(alpha = 0.34f), Color(0xFF106C8A).copy(alpha = 0.08f), Color(0xFF8BF3FF).copy(alpha = 0.20f)),
                 center = Offset(cx, cy),
                 radius = maxOf(rx, ry)
             ),
             topLeft = Offset(cx - rx, cy - ry),
             size = Size(rx * 2f, ry * 2f)
         )
-        val foamA = 0.28f + 0.14f * sin(t * 2.0f + cx * 0.01f)
+        // Soft sunlit caustic sheen rings drifting slowly across water surface
+        val causticShift = sin(t * 1.1f + cx * 0.01f) * 14f
+        drawOval(
+            color = Color(0xFFB2F7FF).copy(alpha = 0.14f),
+            topLeft = Offset(cx - rx * 0.56f + causticShift, cy - ry * 0.46f),
+            size = Size(rx * 1.1f, ry * 0.82f),
+            style = Stroke(width = 3.5f)
+        )
+        val foamA = 0.30f + 0.16f * sin(t * 2.0f + cx * 0.01f)
         drawOval(
             color = Color(0xFFE0F7FA).copy(alpha = foamA),
             topLeft = Offset(cx - rx + 6f, cy - ry + 6f),
             size = Size((rx - 6f) * 2f, (ry - 6f) * 2f),
-            style = Stroke(width = 4f)
+            style = Stroke(width = 4.5f)
         )
     }
 
     if (isFrozen) {
-        // Gleaming glacial ice sheen & cracks
-        drawLine(Color.White.copy(alpha = 0.65f), Offset(cx - rx * 0.55f, cy - ry * 0.25f), Offset(cx + rx * 0.42f, cy + ry * 0.35f), strokeWidth = 3.5f)
-        drawLine(Color.White.copy(alpha = 0.50f), Offset(cx - rx * 0.15f, cy + ry * 0.42f), Offset(cx + rx * 0.52f, cy - ry * 0.30f), strokeWidth = 2.5f)
+        // Gleaming glacial ice specular sheen + crystalline fracture highlights
+        drawOval(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent, Color(0xFFB3E5FC).copy(alpha = 0.24f)),
+                start = Offset(cx - rx * 0.7f, cy - ry * 0.7f),
+                end = Offset(cx + rx * 0.7f, cy + ry * 0.7f)
+            ),
+            topLeft = Offset(cx - rx * 0.85f, cy - ry * 0.85f),
+            size = Size(rx * 1.7f, ry * 1.7f)
+        )
+        drawLine(Color.White.copy(alpha = 0.70f), Offset(cx - rx * 0.55f, cy - ry * 0.25f), Offset(cx + rx * 0.42f, cy + ry * 0.35f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.54f), Offset(cx - rx * 0.15f, cy + ry * 0.42f), Offset(cx + rx * 0.52f, cy - ry * 0.30f), strokeWidth = 2.5f, cap = StrokeCap.Round)
     } else {
         val r1 = 24f + ((t * 18f) % 44f)
         val a1 = (1f - ((t * 18f) % 44f) / 44f) * 0.55f
         drawCircle(Color.White.copy(alpha = a1), radius = r1, center = Offset(cx - rx * 0.2f, cy - ry * 0.15f), style = Stroke(3f))
+        // 3 twinkling water diamond sparkles
+        for (i in 0..2) {
+            val sp = (0.2f + 0.7f * sin(t * 3.2f + i * 2.1f + cx * 0.01f)).coerceIn(0f, 1f)
+            val sx = cx + (i - 1) * rx * 0.42f
+            val sy = cy + (if (i == 1) -ry * 0.25f else ry * 0.22f)
+            drawCircle(Color.White.copy(alpha = sp * 0.70f), radius = 2.4f + sp * 1.6f, center = Offset(sx, sy))
+        }
     }
 }
 
@@ -1119,7 +1223,7 @@ fun DrawScope.drawLocalizedAtmosphere(
     val isSakura = (cx in 1720f..3320f && cy in 2360f..4480f)
     val isCrystal = (cx in 8040f..11100f && cy in 2360f..4820f) || (cx in 7040f..10600f && cy >= 7000f)
 
-    val count = if (isSnow || isSakura) 24 else 18
+    val count = if (isSnow || isSakura) 26 else 20
     for (i in 0 until count) {
         val seedX = ((i * 397 + 131) % 1000) / 1000f
         val seedY = ((i * 673 + 257) % 1000) / 1000f
@@ -1128,32 +1232,47 @@ fun DrawScope.drawLocalizedAtmosphere(
             isSnow -> {
                 val px = camX + ((seedX * visibleW + t * (28f + (i % 4) * 8f) + sin(t * 1.4f + i) * 24f) % visibleW + visibleW) % visibleW
                 val py = camY + ((seedY * visibleH + t * (46f + (i % 3) * 14f)) % visibleH + visibleH) % visibleH
-                drawCircle(Color.White.copy(alpha = 0.72f), radius = 2.6f + (i % 3) * 1.1f, center = Offset(px, py))
+                val r = 2.4f + (i % 3) * 1.1f
+                drawCircle(Color(0xFFB3E5FC).copy(alpha = 0.30f), radius = r * 2.1f, center = Offset(px, py))
+                drawCircle(Color.White.copy(alpha = 0.82f), radius = r, center = Offset(px, py))
             }
             isSakura -> {
-                val px = camX + ((seedX * visibleW + t * (24f + (i % 3) * 8f) + sin(t * 1.8f + i) * 26f) % visibleW + visibleW) % visibleW
+                val px = camX + ((seedX * visibleW + t * (24f + (i % 3) * 8f) + sin(t * 1.8f + i) * 28f) % visibleW + visibleW) % visibleW
                 val py = camY + ((seedY * visibleH + t * (28f + (i % 4) * 7f)) % visibleH + visibleH) % visibleH
-                val petalCol = if (i % 2 == 0) Color(0xFFFFA6C9) else Color(0xFFFFD1E6)
-                drawOval(petalCol.copy(alpha = 0.80f), Offset(px, py), Size(8f, 4.5f))
+                val flutter = sin(t * 3.4f + i * 1.7f)
+                val petalCol = if (i % 2 == 0) Color(0xFFFF9EC4) else Color(0xFFFFD6E9)
+                val pw = 8.5f
+                val ph = (3.0f + abs(flutter) * 3.2f)
+                drawOval(Color(0xFFFF6CA8).copy(alpha = 0.22f), Offset(px - 2f, py + 2f), Size(pw + 2f, ph + 1f))
+                drawOval(petalCol.copy(alpha = 0.88f), Offset(px, py), Size(pw, ph))
+                drawCircle(Color.White.copy(alpha = 0.65f), radius = 1.6f, center = Offset(px + pw * 0.35f, py + ph * 0.35f))
             }
             isVolcanic -> {
                 val px = camX + ((seedX * visibleW + sin(t * 2.2f + i) * 24f) % visibleW + visibleW) % visibleW
                 val py = camY + ((seedY * visibleH - t * (38f + (i % 4) * 10f)) % visibleH + visibleH) % visibleH
                 val glow = 0.45f + 0.45f * sin(t * 5f + i)
-                drawCircle(Color(0xFFFF6E40).copy(alpha = glow), radius = 3.2f + (i % 2) * 1.4f, center = Offset(px, py))
+                val r = 2.8f + (i % 2) * 1.3f
+                drawCircle(Color(0xFFFF3D00).copy(alpha = glow * 0.34f), radius = r * 2.6f, center = Offset(px, py))
+                drawCircle(Color(0xFFFF7043).copy(alpha = glow * 0.90f), radius = r, center = Offset(px, py))
+                drawCircle(Color(0xFFFFF59D).copy(alpha = glow * 0.85f), radius = r * 0.45f, center = Offset(px, py))
             }
             isCrystal -> {
                 val px = camX + ((seedX * visibleW + sin(t * 1.2f + i) * 22f) % visibleW + visibleW) % visibleW
                 val py = camY + ((seedY * visibleH - t * 18f) % visibleH + visibleH) % visibleH
                 val glow = 0.35f + 0.50f * sin(t * 3.8f + i)
                 val col = if (i % 2 == 0) Color(0xFF64E3FF) else Color(0xFFC792FF)
-                drawCircle(col.copy(alpha = glow), radius = 3.2f, center = Offset(px, py))
+                val s = 4.2f + (i % 2) * 1.4f
+                drawCircle(col.copy(alpha = glow * 0.30f), radius = s * 2.2f, center = Offset(px, py))
+                drawLine(col.copy(alpha = glow), Offset(px - s, py), Offset(px + s, py), strokeWidth = 1.8f, cap = StrokeCap.Round)
+                drawLine(col.copy(alpha = glow), Offset(px, py - s), Offset(px, py + s), strokeWidth = 1.8f, cap = StrokeCap.Round)
+                drawCircle(Color.White.copy(alpha = glow * 0.88f), radius = 1.6f, center = Offset(px, py))
             }
             else -> {
                 val px = camX + ((seedX * visibleW + sin(t * 0.9f + i * 1.3f) * 32f) % visibleW + visibleW) % visibleW
                 val py = camY + ((seedY * visibleH + cos(t * 1.1f + i * 0.8f) * 24f) % visibleH + visibleH) % visibleH
                 val pulse = 0.25f + 0.55f * (0.5f + 0.5f * sin(t * 3.2f + i))
-                drawCircle(Color(0xFFFFF199).copy(alpha = pulse), radius = 3.4f, center = Offset(px, py))
+                drawCircle(Color(0xFFFFEA70).copy(alpha = pulse * 0.28f), radius = 8.5f, center = Offset(px, py))
+                drawCircle(Color(0xFFFFF5B8).copy(alpha = pulse * 0.92f), radius = 2.8f, center = Offset(px, py))
             }
         }
     }

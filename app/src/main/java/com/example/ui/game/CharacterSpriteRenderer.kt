@@ -42,9 +42,10 @@ fun DrawScope.drawHeroCharacter(
         translate(left = cx, top = cy)
         scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
     }) {
-        // 1. Ground Shadow
+        // 1. Two-Stage Grounded Shadow (ambient penumbra + crisp contact core)
         if (showShadow) {
-            drawOval(Color(0xFF102216).copy(alpha = 0.48f), Offset(-21f, 14f), Size(42f, 15f))
+            drawOval(Color(0xFF0D1E13).copy(alpha = 0.24f), Offset(-24f, 13f), Size(50f, 18f))
+            drawOval(Color(0xFF08140C).copy(alpha = 0.44f), Offset(-18f, 15f), Size(36f, 12f))
         }
 
         // 2. Back Aura Halo (Ground ring & glow)
@@ -162,7 +163,10 @@ fun DrawScope.drawHeroCharacter(
                 // Steel pauldrons + breastplate highlight + crest
                 drawCircle(Color(0xFFB5C4D1), 8f, Offset(-16f, -7f + breathe))
                 drawCircle(Color(0xFFB5C4D1), 8f, Offset(16f, -7f + breathe))
+                drawCircle(Color.White.copy(alpha = 0.45f), 2.5f, Offset(-18f, -9.5f + breathe))
+                drawCircle(Color.White.copy(alpha = 0.45f), 2.5f, Offset(14f, -9.5f + breathe))
                 drawRoundRect(Color(0xFFA2B3C2), Offset(-11f, -9f + breathe), Size(22f, 18f), CornerRadius(6f, 6f))
+                drawLine(Color.White.copy(alpha = 0.5f), Offset(-8f, -6f + breathe), Offset(6f, -6f + breathe), strokeWidth = 2f, cap = StrokeCap.Round)
                 drawCircle(outfitAccent, 4.5f, Offset(0f, 0f + breathe))
             }
             "duke_velvet" -> {
@@ -176,6 +180,8 @@ fun DrawScope.drawHeroCharacter(
                 // Obsidian-gold imperial coat with shoulder mantles and ruby crest
                 drawCircle(outfitAccent, 8.5f, Offset(-17f, -7f + breathe))
                 drawCircle(outfitAccent, 8.5f, Offset(17f, -7f + breathe))
+                drawCircle(Color(0xFFFFF6C2).copy(alpha = 0.6f), 2.8f, Offset(-19f, -9.5f + breathe))
+                drawCircle(Color(0xFFFFF6C2).copy(alpha = 0.6f), 2.8f, Offset(15f, -9.5f + breathe))
                 drawRoundRect(outfitAccent, Offset(-14f, -12f + breathe), Size(28f, 6f), CornerRadius(4f, 4f))
                 drawLine(outfitAccent, Offset(-11f, -6f + breathe), Offset(0f, 14f + breathe), 3.5f)
                 drawLine(outfitAccent, Offset(11f, -6f + breathe), Offset(0f, 14f + breathe), 3.5f)
@@ -292,14 +298,16 @@ fun DrawScope.drawHeroCharacter(
             }
         }
 
-        // 11. Front Orbiting Prestige Aura Particles
+        // 11. Front Orbiting Prestige Aura Particles with Soft Glow Halos
         when (appearance.auraId) {
             "aura_leaf" -> {
                 for (i in 0..3) {
                     val a = worldTime * 2.4f + i * (PI.toFloat() / 2f)
                     val ox = cos(a) * 28f
                     val oy = -8f + sin(a) * 14f
+                    drawCircle(Color(0xFF3CCB7F).copy(alpha = 0.34f), 7.5f, Offset(ox, oy))
                     drawCircle(Color(0xFF5CE698), 3.5f, Offset(ox, oy))
+                    drawCircle(Color(0xFFE6FFF0).copy(alpha = 0.85f), 1.4f, Offset(ox - 0.8f, oy - 0.8f))
                 }
             }
             "aura_gold" -> {
@@ -307,7 +315,9 @@ fun DrawScope.drawHeroCharacter(
                     val a = worldTime * 2.8f + i * (2f * PI.toFloat() / 5f)
                     val ox = cos(a) * 32f
                     val oy = -10f + sin(a) * 16f
+                    drawCircle(Color(0xFFF2C14E).copy(alpha = 0.36f), 8.2f, Offset(ox, oy))
                     drawCircle(Color(0xFFFFF4B8), 3.6f, Offset(ox, oy))
+                    drawCircle(Color.White.copy(alpha = 0.9f), 1.5f, Offset(ox, oy))
                 }
             }
             "aura_aether" -> {
@@ -316,23 +326,34 @@ fun DrawScope.drawHeroCharacter(
                     val ox = cos(a) * 35f
                     val oy = -12f + sin(a) * 19f
                     val c = if (i % 2 == 0) Color(0xFFC49BFF) else Color(0xFF69D4F5)
+                    drawCircle(c.copy(alpha = 0.34f), 9.2f, Offset(ox, oy))
                     drawCircle(c, 4.2f, Offset(ox, oy))
+                    drawCircle(Color.White.copy(alpha = 0.88f), 1.6f, Offset(ox, oy))
                 }
             }
         }
 
-        // 12. Tool Swing Arc FX (in world gameplay)
+        // 12. Double-Layered Tool Swing Arc FX (wide golden bloom + crisp core)
         if (swingTimer > 0f) {
             val ratio = (swingTimer / 0.28f).coerceIn(0f, 1f)
             val angleDeg = kotlin.math.atan2(facingY, facingX) * 180f / PI.toFloat()
             drawArc(
-                color = Color(0xFFFFF1A8).copy(alpha = ratio),
+                color = Color(0xFFFFD54F).copy(alpha = ratio * 0.40f),
+                startAngle = angleDeg - 54f,
+                sweepAngle = 108f,
+                useCenter = false,
+                topLeft = Offset(-46f, -46f),
+                size = Size(92f, 92f),
+                style = Stroke(width = 14f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Color(0xFFFFF8DC).copy(alpha = ratio * 0.95f),
                 startAngle = angleDeg - 50f,
                 sweepAngle = 100f,
                 useCenter = false,
                 topLeft = Offset(-44f, -44f),
                 size = Size(88f, 88f),
-                style = Stroke(width = 8f, cap = StrokeCap.Round)
+                style = Stroke(width = 6.5f, cap = StrokeCap.Round)
             )
         }
     }

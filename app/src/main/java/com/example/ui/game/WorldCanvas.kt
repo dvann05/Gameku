@@ -202,7 +202,7 @@ fun WorldCanvas(
                     dstSize = IntSize(HouseInteriorBounds.WIDTH.toInt(), HouseInteriorBounds.HEIGHT.toInt())
                 )
                 // Warm, bright indoor ceiling & chandelier ambient glow (always bright day or night)
-                val lampWarmth = 0.14f + 0.03f * sin(t * 2.2f)
+                val lampWarmth = 0.15f + 0.03f * sin(t * 2.2f)
                 drawOval(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -216,6 +216,49 @@ fun WorldCanvas(
                     topLeft = Offset(0f, 0f),
                     size = Size(HouseInteriorBounds.WIDTH, HouseInteriorBounds.HEIGHT)
                 )
+                // Soft diagonal sunlit window shafts & cozy hearth glow for placed fireplaces/stoves
+                for (winX in listOf(380f, 800f, 1220f)) {
+                    val beam = Path().apply {
+                        moveTo(winX - 42f, 130f)
+                        lineTo(winX + 42f, 130f)
+                        lineTo(winX + 120f, 470f)
+                        lineTo(winX - 10f, 470f)
+                        close()
+                    }
+                    drawPath(
+                        path = beam,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color(0xFFFFF8DC).copy(alpha = 0.15f), Color(0xFFFFE8A6).copy(alpha = 0.04f), Color.Transparent),
+                            startY = 130f,
+                            endY = 470f
+                        )
+                    )
+                }
+                for (f in state.houseFurniture) {
+                    if (f.itemId == "furn_fireplace" || f.itemId == "furn_stove") {
+                        val hearthFlick = 0.88f + 0.12f * sin(t * 7.5f + f.x * 0.05f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFFFFAB40).copy(alpha = 0.28f * hearthFlick),
+                                    Color(0xFFFF7043).copy(alpha = 0.10f * hearthFlick),
+                                    Color.Transparent
+                                ),
+                                center = Offset(f.x, f.y + 18f),
+                                radius = 155f
+                            ),
+                            radius = 155f,
+                            center = Offset(f.x, f.y + 18f)
+                        )
+                    }
+                }
+                // Subtle sunlit indoor dust motes
+                for (mIdx in 0..11) {
+                    val mx = 220f + ((mIdx * 173f + t * 8f) % 1160f)
+                    val my = 200f + ((mIdx * 97f + sin(t * 1.1f + mIdx) * 18f) % 520f)
+                    val ma = (0.18f + 0.22f * sin(t * 2.4f + mIdx * 1.6f)).coerceIn(0f, 1f)
+                    drawCircle(Color(0xFFFFF5CC).copy(alpha = ma), 2.4f, Offset(mx, my))
+                }
                 // Crisp golden exit door indicator on the doormat inside the house
                 val doorPulse = 0.55f + 0.30f * sin(t * 3.2f)
                 drawRoundRect(
@@ -522,42 +565,67 @@ fun WorldCanvas(
                     )
                 }
 
-                // 5. Warm & Crystal Floor Light Pools under Cave Lamps
+                // 5. Warm & Crystal Floor Light Pools under Cave Lamps (dual-layer volumetric glow)
                 for ((lx, ly) in MiningCaveBounds.stoneLamps) {
                     val flick = 0.92f + 0.08f * sin(t * 5.2f + lx * 0.03f)
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFC15E).copy(alpha = 0.34f * flick), Color(0xFFFF9800).copy(alpha = 0.10f), Color.Transparent),
+                            colors = listOf(
+                                Color(0xFFFFE082).copy(alpha = 0.36f * flick),
+                                Color(0xFFFFA726).copy(alpha = 0.14f * flick),
+                                Color.Transparent
+                            ),
                             center = Offset(lx, ly - 16f),
-                            radius = 190f
+                            radius = 205f
                         ),
-                        radius = 190f,
+                        radius = 205f,
                         center = Offset(lx, ly - 16f)
                     )
+                    drawCircle(Color(0xFFFFF3C4).copy(alpha = 0.26f * flick), 34f, Offset(lx, ly - 52f))
                 }
                 for ((lx, ly) in MiningCaveBounds.crystalLamps) {
                     val pulse = 0.88f + 0.12f * sin(t * 3.6f + lx * 0.02f)
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF64E3FF).copy(alpha = 0.36f * pulse), Color(0xFF9B6BFF).copy(alpha = 0.12f), Color.Transparent),
+                            colors = listOf(
+                                Color(0xFF80F2FF).copy(alpha = 0.40f * pulse),
+                                Color(0xFF9B6BFF).copy(alpha = 0.15f * pulse),
+                                Color.Transparent
+                            ),
                             center = Offset(lx, ly - 16f),
-                            radius = 210f
+                            radius = 225f
                         ),
-                        radius = 210f,
+                        radius = 225f,
                         center = Offset(lx, ly - 16f)
                     )
+                    drawCircle(Color(0xFFE0FAFF).copy(alpha = 0.28f * pulse), 36f, Offset(lx, ly - 56f))
                 }
 
-                // 6. Sunlit South Cave Exit Tunnel + Pulsing "KELUAR GUA" Indicator
+                // 6. Sunlit South Cave Exit Tunnel + Sunbeam Shaft + Pulsing "KELUAR GUA" Indicator
                 val exitPulse = 0.55f + 0.30f * sin(t * 3.0f)
+                val exitShaft = Path().apply {
+                    moveTo(MiningCaveBounds.EXIT_X - 88f, MiningCaveBounds.EXIT_Y + 60f)
+                    lineTo(MiningCaveBounds.EXIT_X + 88f, MiningCaveBounds.EXIT_Y + 60f)
+                    lineTo(MiningCaveBounds.EXIT_X + 145f, MiningCaveBounds.EXIT_Y - 190f)
+                    lineTo(MiningCaveBounds.EXIT_X - 145f, MiningCaveBounds.EXIT_Y - 190f)
+                    close()
+                }
+                drawPath(
+                    path = exitShaft,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color(0xFFFFE599).copy(alpha = 0.16f), Color(0xFFFFF4C2).copy(alpha = 0.34f)),
+                        startY = MiningCaveBounds.EXIT_Y - 190f,
+                        endY = MiningCaveBounds.EXIT_Y + 60f
+                    )
+                )
                 drawOval(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFFF0B8).copy(alpha = 0.48f), Color(0xFFF2C14E).copy(alpha = 0.16f), Color.Transparent),
+                        colors = listOf(Color(0xFFFFF0B8).copy(alpha = 0.52f), Color(0xFFF2C14E).copy(alpha = 0.18f), Color.Transparent),
                         center = Offset(MiningCaveBounds.EXIT_X, MiningCaveBounds.EXIT_Y + 25f),
-                        radius = 165f
+                        radius = 175f
                     ),
-                    topLeft = Offset(MiningCaveBounds.EXIT_X - 165f, MiningCaveBounds.EXIT_Y - 120f),
-                    size = Size(330f, 220f)
+                    topLeft = Offset(MiningCaveBounds.EXIT_X - 175f, MiningCaveBounds.EXIT_Y - 125f),
+                    size = Size(350f, 230f)
                 )
                 drawRoundRect(
                     color = Color(0xFF14181F).copy(alpha = 0.82f),
@@ -717,18 +785,17 @@ fun WorldCanvas(
                     )
                 }
 
-                // Ambient subterranean crystal & gold dust motes drifting softly in cave air
+                // Ambient subterranean crystal & gold dust motes drifting softly in cave air with glow halos
                 for (i in 0 until 24) {
                     val mx = 220f + ((i * 239) % 1960) + sin(t * 0.9f + i * 1.3f) * 28f
                     val my = 240f + ((i * 181) % 1200) + cos(t * 0.7f + i * 0.9f) * 22f
                     if (!inCaveView(mx, my)) continue
                     val isCrystalZone = my < 620f
-                    val moteAlpha = 0.22f + 0.25f * (0.5f + 0.5f * sin(t * 2.8f + i * 1.7f))
-                    drawCircle(
-                        color = (if (isCrystalZone) Color(0xFF7BE8FF) else Color(0xFFFFD97D)).copy(alpha = moteAlpha),
-                        radius = if (i % 3 == 0) 3.2f else 2.2f,
-                        center = Offset(mx, my)
-                    )
+                    val moteAlpha = 0.24f + 0.28f * (0.5f + 0.5f * sin(t * 2.8f + i * 1.7f))
+                    val moteCol = if (isCrystalZone) Color(0xFF7BE8FF) else Color(0xFFFFD97D)
+                    val r = if (i % 3 == 0) 3.2f else 2.2f
+                    drawCircle(moteCol.copy(alpha = moteAlpha * 0.32f), r * 2.8f, Offset(mx, my))
+                    drawCircle(moteCol.copy(alpha = moteAlpha), r, Offset(mx, my))
                 }
 
                 // Floating Popups inside Cave
@@ -1340,7 +1407,7 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
         )
     }
 
-    // Decorative wildflower tufts scattered deterministically around Alun-Alun
+    // Decorative wildflower tufts with swaying blades & golden stamens around Alun-Alun
     val flowers = listOf(
         Offset(830f + ox, 640f + oy) to Color(0xFFF6D55C),
         Offset(860f + ox, 665f + oy) to Color(0xFFFF8A65),
@@ -1353,9 +1420,15 @@ private fun DrawScope.drawTerrainAndBiomes(t: Float, atlas: GameSpriteAtlas) {
     )
     val sway = sin(t * 2.2f) * 2.5f
     for ((pos, col) in flowers) {
-        drawCircle(Color(0xFF2D5B34), radius = 12f, center = pos)
-        drawCircle(col, radius = 4.5f, center = Offset(pos.x - 5f + sway, pos.y - 4f))
-        drawCircle(col, radius = 4f, center = Offset(pos.x + 5f + sway, pos.y + 2f))
+        drawOval(Color(0xFF1A3D22).copy(alpha = 0.35f), Offset(pos.x - 14f, pos.y - 3f), Size(28f, 14f))
+        drawCircle(Color(0xFF2D6638), radius = 12f, center = pos)
+        drawLine(Color(0xFF4CA855), Offset(pos.x - 8f, pos.y + 3f), Offset(pos.x - 12f + sway, pos.y - 10f), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        drawLine(Color(0xFF5DC464), Offset(pos.x + 8f, pos.y + 3f), Offset(pos.x + 11f + sway, pos.y - 9f), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        drawCircle(col, radius = 4.6f, center = Offset(pos.x - 5f + sway, pos.y - 4f))
+        drawCircle(Color(0xFFFFF59D), radius = 1.6f, center = Offset(pos.x - 5f + sway, pos.y - 4f))
+        drawCircle(col, radius = 4.2f, center = Offset(pos.x + 5f + sway, pos.y + 2f))
+        drawCircle(Color(0xFFFFF59D), radius = 1.5f, center = Offset(pos.x + 5f + sway, pos.y + 2f))
+        drawCircle(col.copy(alpha = 0.9f), radius = 3.6f, center = Offset(pos.x + 1f + sway * 0.8f, pos.y - 8f))
     }
 
     // Perimeter valley stone border
@@ -1542,8 +1615,36 @@ private fun DrawScope.drawVillageRoads(atlas: GameSpriteAtlas) {
     drawRoundRect(roadBorder, Offset(580f + ox, 500f + oy), Size(1040f, 820f), CornerRadius(58f, 58f))
     drawRoundRect(atlas.cobbleBrush, Offset(594f + ox, 514f + oy), Size(1012f, 792f), CornerRadius(52f, 52f))
     drawRoundRect(roadInnerTrim, Offset(600f + ox, 520f + oy), Size(1000f, 780f), CornerRadius(48f, 48f), style = Stroke(3f))
-    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.58f), radius = 142f, center = Offset(1100f + ox, 900f + oy), style = Stroke(4.5f))
-    drawCircle(Color(0xFFE0C89A).copy(alpha = 0.35f), radius = 96f, center = Offset(1100f + ox, 900f + oy), style = Stroke(3f))
+    // Ornate Nusantara Stone Mandala Medallion at the heart of Alun-Alun
+    val mCx = 1100f + ox
+    val mCy = 900f + oy
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFF2DFB4).copy(alpha = 0.24f), Color(0xFFCBB182).copy(alpha = 0.10f), Color.Transparent),
+            center = Offset(mCx, mCy),
+            radius = 150f
+        ),
+        radius = 150f,
+        center = Offset(mCx, mCy)
+    )
+    drawCircle(Color(0xFFE5CE9E).copy(alpha = 0.62f), radius = 144f, center = Offset(mCx, mCy), style = Stroke(5.0f))
+    drawCircle(Color(0xFF8C6E45).copy(alpha = 0.40f), radius = 136f, center = Offset(mCx, mCy), style = Stroke(2.0f))
+    drawCircle(Color(0xFFE5CE9E).copy(alpha = 0.44f), radius = 96f, center = Offset(mCx, mCy), style = Stroke(3.2f))
+    for (s in 0..7) {
+        val a = s * (PI.toFloat() / 4f)
+        drawLine(
+            color = Color(0xFFE8D5A8).copy(alpha = 0.36f),
+            start = Offset(mCx + cos(a) * 44f, mCy + sin(a) * 44f),
+            end = Offset(mCx + cos(a) * 134f, mCy + sin(a) * 134f),
+            strokeWidth = 2.6f,
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = Color(0xFFF5E3B8).copy(alpha = 0.48f),
+            radius = 5.5f,
+            center = Offset(mCx + cos(a) * 118f, mCy + sin(a) * 118f)
+        )
+    }
 
     // Trail to Forest & Quarry
     drawRoundRect(atlas.cobbleBrush, Offset(620f + ox, 315f + oy), Size(380f, 46f), CornerRadius(20f, 20f), alpha = 0.85f)
@@ -1606,12 +1707,27 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
         size = Size((WorldBounds.LAKE_RADIUS_X - 6f) * 2f, (WorldBounds.LAKE_RADIUS_Y - 6f) * 2f),
         style = Stroke(width = 4.5f)
     )
-    // Shimmering sunlit water sparkles
+    // Drifting sunlit water caustics across the turquoise lake
+    for (c in 0..4) {
+        val cxC = WorldBounds.LAKE_CENTER_X - 115f + (c % 3) * 110f + sin(t * 0.9f + c * 1.5f) * 18f
+        val cyC = WorldBounds.LAKE_CENTER_Y - 52f + (c / 3) * 105f + cos(t * 0.8f + c * 1.1f) * 10f
+        val ca = 0.14f + 0.08f * sin(t * 1.9f + c * 1.7f)
+        drawOval(
+            color = Color(0xFFB2F5FF).copy(alpha = ca),
+            topLeft = Offset(cxC - 34f, cyC - 11f),
+            size = Size(68f, 22f),
+            style = Stroke(width = 2.2f)
+        )
+    }
+    // Shimmering sunlit 4-point diamond water sparkles
     for (i in 0..5) {
-        val spAlpha = (0.20f + 0.60f * sin(t * 3.1f + i * 1.4f)).coerceIn(0f, 1f)
+        val spAlpha = (0.20f + 0.65f * sin(t * 3.1f + i * 1.4f)).coerceIn(0f, 1f)
         val sx = WorldBounds.LAKE_CENTER_X - 110f + (i % 3) * 110f + sin(t + i) * 10f
         val sy = WorldBounds.LAKE_CENTER_Y - 65f + (i / 3) * 120f
-        drawCircle(Color.White.copy(alpha = spAlpha * 0.65f), radius = 3.2f, center = Offset(sx, sy))
+        val gl = 5.5f + spAlpha * 3.5f
+        drawLine(Color.White.copy(alpha = spAlpha * 0.78f), Offset(sx - gl, sy), Offset(sx + gl, sy), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = spAlpha * 0.78f), Offset(sx, sy - gl * 0.75f), Offset(sx, sy + gl * 0.75f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        drawCircle(Color.White.copy(alpha = spAlpha * 0.85f), radius = 2.2f, center = Offset(sx, sy))
     }
 
     // Animated water ripples & fish shadow
@@ -1632,12 +1748,24 @@ private fun DrawScope.drawLakeAndPier(t: Float, atlas: GameSpriteAtlas) {
     drawSprite(atlas.lakeLily, cx = 2040f + ox, bottomY = 1040f + oy + lilyBob, targetHeight = 82f)
     drawSprite(atlas.lakeLily, cx = 1790f + ox, bottomY = 1235f + oy - lilyBob, targetHeight = 74f, flipX = true)
 
-    // Gently bobbing Wooden Rowboat on the turquoise lake
+    // Gently bobbing Wooden Rowboat with subtle water reflection ripple
     val boatBob = sin(t * 2.1f) * 3.5f
     val boatTilt = sin(t * 1.6f) * 2.4f
+    drawOval(
+        color = Color(0xFFE0F7FA).copy(alpha = 0.28f + 0.12f * sin(t * 2.4f)),
+        topLeft = Offset(1910f + ox, 1146f + oy + boatBob * 0.5f),
+        size = Size(90f, 34f),
+        style = Stroke(width = 2.2f)
+    )
     drawSprite(atlas.lakeBoat, cx = 1955f + ox, bottomY = 1175f + oy + boatBob, targetHeight = 86f, rotationDegrees = boatTilt)
 
-    // Hand-Painted Wooden Fishing Dock extending onto the water
+    // Hand-Painted Wooden Fishing Dock extending onto the water + piling water shimmer
+    drawOval(
+        color = Color(0xFFE0F7FA).copy(alpha = 0.30f + 0.10f * sin(t * 2.2f)),
+        topLeft = Offset(1642f + ox, 1020f + oy),
+        size = Size(92f, 32f),
+        style = Stroke(width = 2f)
+    )
     drawSprite(atlas.lakeDock, cx = 1665f + ox, bottomY = 1048f + oy, targetHeight = 148f)
 }
 
@@ -1652,28 +1780,53 @@ private fun DrawScope.drawEstateTerrain(houseLevel: Int, t: Float, labelPaint: P
         topLeft = Offset.Zero,
         size = Size(estW, estH)
     )
-    // Gentle sunlit courtyard around the Player House
+    // Gentle sunlit courtyard around the Player House (soft radial glow)
     drawRoundRect(
-        color = Color(0xFFA8E874).copy(alpha = 0.16f),
-        topLeft = Offset(880f, 195f),
-        size = Size(500f, 385f),
-        cornerRadius = CornerRadius(52f, 52f)
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFBDF284).copy(alpha = 0.24f), Color(0xFF9BE06A).copy(alpha = 0.08f), Color.Transparent),
+            center = Offset(1130f, 385f),
+            radius = 300f
+        ),
+        topLeft = Offset(860f, 185f),
+        size = Size(540f, 405f),
+        cornerRadius = CornerRadius(56f, 56f)
     )
-    // Cobblestone entrance walkway from South Exit Gate to House (extends dynamically with expansion!)
+    // Cobblestone entrance walkway from South Exit Gate to House (with soft ground shadow & decorative flowerbeds)
     val roadBorder = Color(0xFF8C6E45)
     val roadLen = (gateY - 470f).coerceAtLeast(900f)
+    drawRoundRect(Color(0xFF284227).copy(alpha = 0.26f), Offset(1050f, 466f), Size(100f, roadLen + 8f), CornerRadius(30f, 30f))
     drawRoundRect(roadBorder, Offset(1056f, 470f), Size(88f, roadLen), CornerRadius(26f, 26f))
     drawRoundRect(atlas.cobbleBrush, Offset(1064f, 476f), Size(72f, roadLen - 12f), CornerRadius(22f, 22f))
+    val estSway = sin(t * 2.1f) * 2f
+    for (fy in listOf(610f, 890f, 1170f)) {
+        if (fy < gateY - 120f) {
+            for (fx in listOf(1022f, 1178f)) {
+                drawCircle(Color(0xFF2B6436), 11f, Offset(fx, fy))
+                drawCircle(Color(0xFFFFD54F), 4f, Offset(fx - 4f + estSway, fy - 3f))
+                drawCircle(Color(0xFFFF8A65), 3.6f, Offset(fx + 4f + estSway, fy + 2f))
+            }
+        }
+    }
 
-    // South Exit Gate Archway pad
+    // South Exit Gate Archway pad with warm pulsing golden welcome glow
+    val gatePulse = 0.58f + 0.30f * sin(t * 2.8f)
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFF2C14E).copy(alpha = 0.28f * gatePulse), Color.Transparent),
+            center = Offset(EstateBounds.EXIT_GATE_X, gateY),
+            radius = 155f
+        ),
+        topLeft = Offset(EstateBounds.EXIT_GATE_X - 155f, gateY - 72f),
+        size = Size(310f, 144f)
+    )
     drawRoundRect(
-        color = Color(0xFF3E6B47).copy(alpha = 0.78f),
+        color = Color(0xFF294D33).copy(alpha = 0.84f),
         topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, gateY - 38f),
         size = Size(230f, 76f),
         cornerRadius = CornerRadius(20f, 20f)
     )
     drawRoundRect(
-        color = Color(0xFFF2C14E),
+        color = Color(0xFFF2C14E).copy(alpha = 0.72f + 0.28f * gatePulse),
         topLeft = Offset(EstateBounds.EXIT_GATE_X - 115f, gateY - 38f),
         size = Size(230f, 76f),
         cornerRadius = CornerRadius(20f, 20f),
@@ -2350,6 +2503,20 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
             ResourceNodeKind.CRYSTAL_VEIN -> if ((node.x.toInt() % 2) == 0) atlas.rockCrystal else atlas.rockCrystalCyan
             else -> atlas.rockOre
         }
+        // Subtle radiant ground aura beneath Crystal Veins
+        if (node.kind == ResourceNodeKind.CRYSTAL_VEIN) {
+            val cryPulse = 0.18f + 0.10f * sin(t * 3.0f + node.x * 0.02f)
+            val cryCol = if ((node.x.toInt() % 2) == 0) Color(0xFFB888FF) else Color(0xFF64E3FF)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(cryCol.copy(alpha = cryPulse), Color.Transparent),
+                    center = Offset(x, y + 12f),
+                    radius = 48f
+                ),
+                topLeft = Offset(x - 48f, y - 14f),
+                size = Size(96f, 52f)
+            )
+        }
         // Soft grounded contact shadow beneath rock/ore node
         drawGroundedShadow(cx = x, footY = y + 18f, width = 66f, height = 20f, alpha = 0.38f)
         drawSprite(
@@ -2368,24 +2535,35 @@ private fun DrawScope.drawResourceNode(node: ResourceNode, t: Float, atlas: Game
                 val ang = i * (PI.toFloat() / 3f) + 0.25f
                 val dist = 14f + p * 38f
                 val sparkCol = if (node.kind == ResourceNodeKind.CRYSTAL_VEIN) Color(0xFF80F2FF) else Color(0xFFFFE082)
-                drawCircle(
-                    color = sparkCol.copy(alpha = (1f - p) * 0.95f),
-                    radius = 4.5f * (1f - p) + 1.5f,
-                    center = Offset(node.x + cos(ang) * dist, y - 14f + sin(ang) * dist)
-                )
+                val sx = node.x + cos(ang) * dist
+                val sy = y - 14f + sin(ang) * dist
+                drawCircle(sparkCol.copy(alpha = (1f - p) * 0.42f), 8f * (1f - p) + 2f, Offset(sx, sy))
+                drawCircle(Color.White.copy(alpha = (1f - p) * 0.95f), 4.0f * (1f - p) + 1.2f, Offset(sx, sy))
             }
         }
         if (node.kind == ResourceNodeKind.CRYSTAL_VEIN || node.kind == ResourceNodeKind.GOLD_VEIN) {
-            val shimmer = 0.35f + 0.55f * sin(t * 4.5f + node.x)
-            drawCircle(Color.White.copy(alpha = shimmer), 4f, Offset(x + 12f, y - 22f))
+            val shimmer = (0.25f + 0.70f * sin(t * 4.5f + node.x)).coerceIn(0f, 1f)
+            val gx = x + 12f
+            val gy = y - 22f
+            val gl = 5f + shimmer * 5f
+            val tint = if (node.kind == ResourceNodeKind.CRYSTAL_VEIN) Color(0xFFB8F6FF) else Color(0xFFFFF1A8)
+            drawLine(tint.copy(alpha = shimmer * 0.85f), Offset(gx - gl, gy), Offset(gx + gl, gy), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawLine(tint.copy(alpha = shimmer * 0.85f), Offset(gx, gy - gl), Offset(gx, gy + gl), strokeWidth = 2f, cap = StrokeCap.Round)
+            drawCircle(Color.White.copy(alpha = shimmer), 2.8f, Offset(gx, gy))
         }
     }
 
-    // Mini HP bar when partially damaged
+    // Mini beveled HP bar when partially damaged
     if (node.hp < node.maxHp) {
-        val ratio = node.hp.toFloat() / node.maxHp.toFloat()
-        drawRoundRect(Color(0xFF121F18), Offset(x - 24f, y - 72f), Size(48f, 8f), CornerRadius(4f, 4f))
-        drawRoundRect(Color(0xFF3CCB7F), Offset(x - 23f, y - 71f), Size(46f * ratio, 6f), CornerRadius(3f, 3f))
+        val ratio = (node.hp.toFloat() / node.maxHp.toFloat()).coerceIn(0f, 1f)
+        drawRoundRect(Color(0xE0101D16), Offset(x - 25f, y - 73f), Size(50f, 9f), CornerRadius(4.5f, 4.5f))
+        drawRoundRect(
+            brush = Brush.horizontalGradient(listOf(Color(0xFF2E9E60), Color(0xFF5CE698)), startX = x - 24f, endX = x + 24f),
+            topLeft = Offset(x - 23.5f, y - 71.5f),
+            size = Size(47f * ratio, 6f),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+        drawRoundRect(Color(0x80FFFFFF), Offset(x - 25f, y - 73f), Size(50f, 9f), CornerRadius(4.5f, 4.5f), style = Stroke(1f))
     }
 }
 
@@ -2717,22 +2895,44 @@ private fun DrawScope.drawSnowmanProp(prop: ChristmasPropCoord, t: Float, atlas:
 }
 
 private fun DrawScope.drawTargetRing(target: NearbyTarget, t: Float) {
-    val pulse = 1f + 0.14f * sin(t * 6f)
+    val pulse = 1f + 0.10f * sin(t * 5.5f)
     val isHostile = target is NearbyTarget.Monster || target is NearbyTarget.RaidBoss
-    val ringRadius = if (target is NearbyTarget.RaidBoss) 118f else 42f
+    val ringRadius = (if (target is NearbyTarget.RaidBoss) 118f else 42f) * pulse
     val outerColor = if (isHostile) Color(0xFFFF5252) else Color(0xFFF2C14E)
     val fillColor = if (isHostile) Color(0xFFFF5252) else Color(0xFF3CCB7F)
+    val cx = target.worldX
+    val cy = target.worldY + 8f
+
+    // Soft radial ground glow
     drawCircle(
-        color = outerColor.copy(alpha = 0.85f),
-        radius = ringRadius * pulse,
-        center = Offset(target.worldX, target.worldY + 6f),
-        style = Stroke(width = 4.5f)
+        brush = Brush.radialGradient(
+            colors = listOf(fillColor.copy(alpha = 0.28f), fillColor.copy(alpha = 0.08f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = ringRadius * 1.15f
+        ),
+        radius = ringRadius * 1.15f,
+        center = Offset(cx, cy)
     )
+    // Crisp inner ring
     drawCircle(
-        color = fillColor.copy(alpha = 0.22f),
-        radius = (ringRadius - 6f) * pulse,
-        center = Offset(target.worldX, target.worldY + 6f)
+        color = outerColor.copy(alpha = 0.65f),
+        radius = ringRadius * 0.84f,
+        center = Offset(cx, cy),
+        style = Stroke(width = 2.2f)
     )
+    // 4 rotating segmented RPG target brackets
+    val rotDeg = (t * (if (isHostile) 72f else 46f)) % 360f
+    for (seg in 0..3) {
+        drawArc(
+            color = outerColor.copy(alpha = 0.94f),
+            startAngle = rotDeg + seg * 90f,
+            sweepAngle = 52f,
+            useCenter = false,
+            topLeft = Offset(cx - ringRadius, cy - ringRadius),
+            size = Size(ringRadius * 2f, ringRadius * 2f),
+            style = Stroke(width = 4.6f, cap = StrokeCap.Round)
+        )
+    }
 }
 
 private fun DrawScope.drawTeleportVfx(
@@ -3102,11 +3302,69 @@ private fun DrawScope.drawPlayerCharacter(
         )
     }
 
-    // Cosmetic Aura Ring underneath hero
+    // Cosmetic Prestige Aura underneath hero (radial glow + pulsing ring + orbiting light motes)
+    val wt = state.worldTime
     when (state.save.appearance.auraId) {
-        "aura_leaf" -> drawOval(Color(0xFF3CCB7F).copy(alpha = 0.30f), Offset(cx - 34f, cy + 6f), Size(68f, 24f))
-        "aura_gold" -> drawOval(Color(0xFFF2C14E).copy(alpha = 0.45f), Offset(cx - 36f, cy + 5f), Size(72f, 26f), style = Stroke(3.5f))
-        "aura_aether" -> drawOval(Color(0xFFA77BFF).copy(alpha = 0.50f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.5f))
+        "aura_leaf" -> {
+            val p = 0.24f + 0.10f * sin(wt * 3.2f)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF3CCB7F).copy(alpha = p), Color.Transparent),
+                    center = Offset(cx, cy + 18f),
+                    radius = 44f
+                ),
+                topLeft = Offset(cx - 44f, cy - 2f),
+                size = Size(88f, 40f)
+            )
+            drawOval(Color(0xFF5CE698).copy(alpha = 0.45f), Offset(cx - 34f, cy + 6f), Size(68f, 24f), style = Stroke(2.4f))
+            for (i in 0..2) {
+                val a = wt * 2.2f + i * (2f * PI.toFloat() / 3f)
+                val ox = cx + cos(a) * 32f
+                val oy = cy + 12f + sin(a) * 11f
+                drawCircle(Color(0xFF5CE698).copy(alpha = 0.78f), 2.8f, Offset(ox, oy))
+            }
+        }
+        "aura_gold" -> {
+            val p = 0.30f + 0.12f * sin(wt * 3.8f)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFE082).copy(alpha = p), Color(0xFFF2C14E).copy(alpha = p * 0.45f), Color.Transparent),
+                    center = Offset(cx, cy + 18f),
+                    radius = 50f
+                ),
+                topLeft = Offset(cx - 50f, cy - 4f),
+                size = Size(100f, 44f)
+            )
+            drawOval(Color(0xFFF2C14E).copy(alpha = 0.62f), Offset(cx - 36f, cy + 5f), Size(72f, 26f), style = Stroke(3.2f))
+            for (i in 0..3) {
+                val a = wt * 2.6f + i * (PI.toFloat() / 2f)
+                val ox = cx + cos(a) * 35f
+                val oy = cy + 10f + sin(a) * 12f
+                drawCircle(Color(0xFFF2C14E).copy(alpha = 0.35f), 6f, Offset(ox, oy))
+                drawCircle(Color(0xFFFFF8DC).copy(alpha = 0.90f), 2.6f, Offset(ox, oy))
+            }
+        }
+        "aura_aether" -> {
+            val p = 0.34f + 0.12f * sin(wt * 4.0f)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFA77BFF).copy(alpha = p), Color(0xFF69D4F5).copy(alpha = p * 0.42f), Color.Transparent),
+                    center = Offset(cx, cy + 18f),
+                    radius = 56f
+                ),
+                topLeft = Offset(cx - 56f, cy - 6f),
+                size = Size(112f, 48f)
+            )
+            drawOval(Color(0xFFA77BFF).copy(alpha = 0.68f), Offset(cx - 38f, cy + 4f), Size(76f, 28f), style = Stroke(3.4f))
+            for (i in 0..4) {
+                val a = wt * 3.0f + i * (2f * PI.toFloat() / 5f)
+                val ox = cx + cos(a) * 38f
+                val oy = cy + 8f + sin(a) * 13f
+                val c = if (i % 2 == 0) Color(0xFFC49BFF) else Color(0xFF69D4F5)
+                drawCircle(c.copy(alpha = 0.36f), 7f, Offset(ox, oy))
+                drawCircle(Color.White.copy(alpha = 0.90f), 2.6f, Offset(ox, oy))
+            }
+        }
     }
 
     // Equipped weapon / held item resolution (cached bitmaps, zero allocation per frame)
@@ -3202,8 +3460,9 @@ private fun DrawScope.drawActionParticles(particles: List<com.example.game.World
                 )
             }
             2 -> {
-                // Diamond spark (ore / critical hit)
-                val s = pt.size * (1.25f - progress * 0.4f)
+                // Radiant diamond spark (ore / critical hit) with soft outer bloom & white core
+                val s = pt.size * (1.28f - progress * 0.4f)
+                drawCircle(col.copy(alpha = alpha * 0.36f), s * 1.35f, Offset(pt.x, pt.y))
                 val path = Path().apply {
                     moveTo(pt.x, pt.y - s)
                     lineTo(pt.x + s * 0.8f, pt.y)
@@ -3212,13 +3471,19 @@ private fun DrawScope.drawActionParticles(particles: List<com.example.game.World
                     close()
                 }
                 drawPath(path, col)
+                drawCircle(Color.White.copy(alpha = alpha * 0.85f), s * 0.28f, Offset(pt.x, pt.y))
             }
             3 -> {
-                // Water droplet
+                // Glossy water droplet with crisp specular glint
                 drawOval(
                     color = col,
                     topLeft = Offset(pt.x - pt.size * 0.7f, pt.y - pt.size),
                     size = Size(pt.size * 1.4f, pt.size * 2.0f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = alpha * 0.72f),
+                    radius = pt.size * 0.28f,
+                    center = Offset(pt.x - pt.size * 0.2f, pt.y - pt.size * 0.32f)
                 )
             }
             else -> {
@@ -3262,11 +3527,11 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
     }
 
     if (sunsetTint.alpha > 0.005f) {
-        // Directional Golden Hour sunset wash (warm amber-gold to soft twilight rose)
+        // Directional Golden Hour sunset wash + warm diagonal sunbeams from upper-right
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFFFB74D).copy(alpha = sunsetTint.alpha * 1.15f),
+                    Color(0xFFFFB74D).copy(alpha = sunsetTint.alpha * 1.18f),
                     sunsetTint,
                     Color(0xFF7B3F6B).copy(alpha = sunsetTint.alpha * 0.65f)
                 ),
@@ -3276,12 +3541,31 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
             topLeft = Offset.Zero,
             size = Size(viewW, viewH)
         )
+        for (ray in 0..2) {
+            val rx = viewW * (0.58f + ray * 0.16f)
+            val rayAlpha = sunsetTint.alpha * (0.28f + 0.08f * sin(t * 0.8f + ray))
+            val rayPath = Path().apply {
+                moveTo(rx, 0f)
+                lineTo(rx + viewW * 0.10f, 0f)
+                lineTo(rx - viewW * 0.18f, viewH)
+                lineTo(rx - viewW * 0.30f, viewH)
+                close()
+            }
+            drawPath(
+                path = rayPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFFFD180).copy(alpha = rayAlpha), Color.Transparent),
+                    startY = 0f,
+                    endY = viewH * 0.85f
+                )
+            )
+        }
     } else if (nightFactor <= 0.02f && !isRaining) {
-        // Vibrant daytime golden sunlit wash from upper-left + drifting sunlit pollen motes
+        // Vibrant daytime golden sunlit wash + gentle diagonal god-rays + drifting sunlit pollen motes
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFF5CC).copy(alpha = 0.10f),
+                    Color(0xFFFFF5CC).copy(alpha = 0.11f),
                     Color(0xFFFFE082).copy(alpha = 0.03f),
                     Color.Transparent
                 ),
@@ -3291,12 +3575,31 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
             topLeft = Offset.Zero,
             size = Size(viewW, viewH)
         )
+        for (ray in 0..2) {
+            val rx = viewW * (0.04f + ray * 0.22f)
+            val rayAlpha = 0.035f + 0.014f * sin(t * 0.65f + ray * 1.4f)
+            val rayPath = Path().apply {
+                moveTo(rx, 0f)
+                lineTo(rx + viewW * 0.11f, 0f)
+                lineTo(rx + viewW * 0.34f, viewH)
+                lineTo(rx + viewW * 0.20f, viewH)
+                close()
+            }
+            drawPath(
+                path = rayPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFFFFAE0).copy(alpha = rayAlpha), Color.Transparent),
+                    startY = 0f,
+                    endY = viewH * 0.82f
+                )
+            )
+        }
         for (i in 0..11) {
             val px = ((i * 197f + t * (14f + (i % 3) * 6f)) % (viewW + 40f)) - 20f
             val py = ((i * 113f + sin(t * 1.1f + i) * 22f) % viewH + viewH) % viewH
             val shimmer = (0.28f + 0.52f * sin(t * 2.6f + i * 1.4f)).coerceIn(0f, 1f)
             drawCircle(
-                color = Color(0xFFFFF8DC).copy(alpha = shimmer * 0.34f),
+                color = Color(0xFFFFF8DC).copy(alpha = shimmer * 0.36f),
                 radius = 1.8f + shimmer * 1.4f,
                 center = Offset(px, py)
             )
@@ -3406,51 +3709,60 @@ private fun DrawScope.drawDayNightAndWeatherOverlay(
                 topLeft = Offset(sx - groundRx * 0.85f, groundY - groundRy * 0.85f),
                 size = Size(groundRx * 1.7f, groundRy * 1.7f)
             )
-            // Crisp lantern bulb glow
+            // Crisp lantern bulb glow + warm bright core
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
+                        Color.White.copy(alpha = 0.32f * nightFactor),
                         warmCol.copy(alpha = 0.28f * nightFactor),
                         Color.Transparent
                     ),
                     center = Offset(sx, bulbY),
-                    radius = bulbGlowRadius
+                    radius = bulbGlowRadius * 1.18f
                 ),
-                radius = bulbGlowRadius,
+                radius = bulbGlowRadius * 1.18f,
                 center = Offset(sx, bulbY)
             )
         }
 
-        // Crisp drifting night fireflies
+        // Crisp drifting night fireflies with soft luminous halos
         for (i in 0..17) {
             val fx = ((i * 173f + t * (18f + (i % 4) * 7f)) % (viewW + 40f)) - 20f
             val fy = ((i * 97f + sin(t * 1.4f + i) * 28f) % viewH + viewH) % viewH
             val pulse = (0.35f + 0.65f * sin(t * 3.8f + i * 1.7f)).coerceIn(0f, 1f)
+            val r = 2.6f + pulse * 1.8f
             drawCircle(
-                color = Color(0xFFDCE775).copy(alpha = pulse * nightFactor * 0.72f),
-                radius = 3.0f + pulse * 2.0f,
+                color = Color(0xFFDCE775).copy(alpha = pulse * nightFactor * 0.24f),
+                radius = r * 2.9f,
+                center = Offset(fx, fy)
+            )
+            drawCircle(
+                color = Color(0xFFF4FF81).copy(alpha = pulse * nightFactor * 0.85f),
+                radius = r,
                 center = Offset(fx, fy)
             )
         }
     }
 
-    // Light Rain streaks & subtle cool mist when raining
+    // Dual-depth Rain streaks & subtle cool mist when raining
     if (isRaining) {
         drawRect(
             color = Color(0xFF1A3A4A).copy(alpha = 0.12f),
             topLeft = Offset.Zero,
             size = Size(viewW, viewH)
         )
-        val dropColor = Color(0xFFB3E5FC).copy(alpha = 0.42f)
-        for (i in 0..42) {
-            val speed = 420f + (i % 5) * 65f
+        val farDropColor = Color(0xFFB3E5FC).copy(alpha = 0.22f)
+        val nearDropColor = Color(0xFFE1F5FE).copy(alpha = 0.48f)
+        for (i in 0..52) {
+            val isNear = i % 3 == 0
+            val speed = (if (isNear) 540f else 390f) + (i % 5) * 55f
             val rx = ((i * 89f - t * speed * 0.25f) % (viewW + 60f) + viewW + 60f) % (viewW + 60f) - 30f
             val ry = ((i * 53f + t * speed) % (viewH + 60f)) - 30f
             drawLine(
-                color = dropColor,
+                color = if (isNear) nearDropColor else farDropColor,
                 start = Offset(rx, ry),
-                end = Offset(rx - 5f, ry + 18f),
-                strokeWidth = 1.6f,
+                end = Offset(rx - (if (isNear) 6.5f else 4.2f), ry + (if (isNear) 23f else 15f)),
+                strokeWidth = if (isNear) 1.9f else 1.2f,
                 cap = StrokeCap.Round
             )
         }
@@ -3502,10 +3814,27 @@ private fun DrawScope.drawMageProjectiles(
         val angleDeg = (kotlin.math.atan2(dy, dx) * 180f / PI.toFloat())
         val baseSize = if (p.isSkill1) 118f else 78f
 
+        val glowCol = when (p.tier) {
+            2 -> Color(0xFF4CE896)
+            3 -> Color(0xFFFF6B4A)
+            4 -> Color(0xFFFFDF6B)
+            5 -> Color(0xFFD07BFF)
+            else -> Color(0xFF5CE1FF)
+        }
+
         when {
             p.elapsed < 0.055f -> {
                 // Frame 0: Glowing cast orb / rune burst at Mage's hand
                 val scale = 0.72f + (p.elapsed / 0.055f) * 0.35f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowCol.copy(alpha = 0.38f), Color.Transparent),
+                        center = Offset(p.startX, p.startY),
+                        radius = baseSize * 0.52f
+                    ),
+                    radius = baseSize * 0.52f,
+                    center = Offset(p.startX, p.startY)
+                )
                 drawSprite(
                     bitmap = frames[0],
                     cx = p.startX,
@@ -3515,14 +3844,22 @@ private fun DrawScope.drawMageProjectiles(
                 )
             }
             p.elapsed < p.flightDuration -> {
-                // Frames 1 -> 2 -> 3: Ultra-smooth flying comet / expanding arcane wave rotated to exact target angle
+                // Frames 1 -> 2 -> 3: Ultra-smooth flying comet / expanding arcane wave with luminous bloom
                 val t = ((p.elapsed - 0.055f) / (p.flightDuration - 0.055f).coerceAtLeast(0.05f)).coerceIn(0f, 1f)
-                // Smooth ease-out glide
                 val eased = 1f - (1f - t) * (1f - t) * 0.35f
                 val cx = p.startX + dx * eased
                 val cy = p.startY + dy * eased
                 val fIdx = 1 + (t * 3f).toInt().coerceIn(0, 2)
                 val flySize = baseSize * (0.92f + t * 0.24f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowCol.copy(alpha = 0.32f), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = flySize * 0.62f
+                    ),
+                    radius = flySize * 0.62f,
+                    center = Offset(cx, cy)
+                )
                 withTransform({
                     rotate(degrees = angleDeg, pivot = Offset(cx, cy))
                 }) {
@@ -3536,10 +3873,17 @@ private fun DrawScope.drawMageProjectiles(
                 }
             }
             else -> {
-                // Frame 4: Radiant starburst impact explosion / arcane wave shatter on target
+                // Frame 4: Radiant starburst impact explosion + crisp shockwave ring on target
                 val impT = ((p.elapsed - p.flightDuration) / p.impactDuration.coerceAtLeast(0.05f)).coerceIn(0f, 1f)
                 val impSize = baseSize * (1.05f + impT * 0.42f)
                 val impAlpha = (1f - impT * 0.85f).coerceIn(0f, 1f)
+                val ringR = baseSize * (0.28f + impT * 0.55f)
+                drawCircle(
+                    color = glowCol.copy(alpha = (1f - impT) * 0.65f),
+                    radius = ringR,
+                    center = Offset(p.targetX, p.targetY),
+                    style = Stroke(width = 4f * (1f - impT) + 1.2f)
+                )
                 withTransform({
                     if (p.isSkill1) rotate(degrees = angleDeg, pivot = Offset(p.targetX, p.targetY))
                 }) {
@@ -3594,20 +3938,37 @@ private fun DrawScope.drawSkill2SkyStrikeVfx(
     // Rune circle center sits at 80.6% from top (19.4% above sprite bottom) -> anchor exact center at feetY!
     val spriteBottomY = feetY + vfxHeight * 0.194f
 
-    // Subtle electric ground flash centered right at target's soles during peak strike frames (4..7)
-    if (frameIdx in 4..7) {
-        val flashA = if (frameIdx == 5 || frameIdx == 6) 0.40f else 0.22f
-        val flashRx = if (isBossTarget) 158f else 124f
-        val flashRy = if (isBossTarget) 74f else 58f
+    // Electric ground flash + expanding impact shockwave ring + rising rune sparks during peak strike
+    if (frameIdx in 4..9) {
+        val flashA = if (frameIdx == 5 || frameIdx == 6) 0.46f else if (frameIdx <= 7) 0.24f else 0.12f
+        val flashRx = if (isBossTarget) 164f else 128f
+        val flashRy = if (isBossTarget) 78f else 60f
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(glowCol.copy(alpha = flashA), Color.Transparent),
+                colors = listOf(Color.White.copy(alpha = flashA * 0.55f), glowCol.copy(alpha = flashA), Color.Transparent),
                 center = Offset(tx, feetY),
                 radius = flashRx
             ),
             topLeft = Offset(tx - flashRx, feetY - flashRy),
             size = Size(flashRx * 2f, flashRy * 2f)
         )
+        if (frameIdx in 5..9) {
+            val shockP = ((e - 1.00f) / 0.50f).coerceIn(0f, 1f)
+            val sRx = (if (isBossTarget) 76f else 56f) + shockP * (if (isBossTarget) 128f else 98f)
+            val sRy = sRx * 0.44f
+            drawOval(
+                color = glowCol.copy(alpha = (1f - shockP) * 0.80f),
+                topLeft = Offset(tx - sRx, feetY - sRy),
+                size = Size(sRx * 2f, sRy * 2f),
+                style = Stroke(width = 5f * (1f - shockP) + 1.5f)
+            )
+            for (k in 0..5) {
+                val ang = k * (PI.toFloat() / 3f) + 0.35f
+                val sx = tx + cos(ang) * (sRx * 0.65f)
+                val sy = feetY + sin(ang) * (sRy * 0.65f) - shockP * 88f
+                drawCircle(Color.White.copy(alpha = (1f - shockP) * 0.90f), 3.4f * (1f - shockP) + 1f, Offset(sx, sy))
+            }
+        }
     }
 
     drawSprite(
@@ -3689,6 +4050,19 @@ private fun DrawScope.drawEquippedWeapon(
     }
 
     val weaponFx = GameCatalog.weaponEffectById[weaponId]
+    if (isCombatSwing && isStaff && weaponFx != null) {
+        val staffCol = Color(weaponFx.effectType.fxColorHex)
+        val castA = (castThrust * 0.65f).coerceIn(0f, 0.72f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = castA * 0.75f), staffCol.copy(alpha = castA), Color.Transparent),
+                center = Offset(weapX, weapY - 46f),
+                radius = 30f + castThrust * 14f
+            ),
+            radius = 30f + castThrust * 14f,
+            center = Offset(weapX, weapY - 46f)
+        )
+    }
     if (isCombatSwing && !isStaff && weaponFx != null) {
         val fxColor = Color(weaponFx.effectType.fxColorHex)
         val qualityScale = when (weaponFx.quality) {
@@ -3703,14 +4077,36 @@ private fun DrawScope.drawEquippedWeapon(
         // Arc centred on the real facing direction (works for up/down too)
         val fx = if (state.facingX == 0f && state.facingY == 0f) 1f else state.facingX
         val baseAngle = (kotlin.math.atan2(state.facingY, fx) * 180f / PI.toFloat())
+        val sweep = 115f * swingProgress.coerceIn(0.25f, 1f)
+        // Wide soft elemental bloom crescent
+        drawArc(
+            color = fxColor.copy(alpha = arcAlpha * 0.38f),
+            startAngle = baseAngle - 60f,
+            sweepAngle = sweep + 6f,
+            useCenter = false,
+            topLeft = Offset(cx - arcR - 2f, cy - arcR - 2f),
+            size = Size((arcR + 2f) * 2f, (arcR + 2f) * 2f),
+            style = Stroke(width = 14f * qualityScale, cap = StrokeCap.Round)
+        )
+        // Vibrant main slash trail
         drawArc(
             color = fxColor.copy(alpha = arcAlpha),
             startAngle = baseAngle - 57f,
-            sweepAngle = 115f * swingProgress.coerceIn(0.25f, 1f),
+            sweepAngle = sweep,
             useCenter = false,
             topLeft = Offset(cx - arcR, cy - arcR),
             size = Size(arcR * 2f, arcR * 2f),
-            style = Stroke(width = 7f * qualityScale, cap = StrokeCap.Round)
+            style = Stroke(width = 6.8f * qualityScale, cap = StrokeCap.Round)
+        )
+        // Razor-sharp white-gold inner edge
+        drawArc(
+            color = Color.White.copy(alpha = arcAlpha * 0.85f),
+            startAngle = baseAngle - 53f,
+            sweepAngle = sweep * 0.86f,
+            useCenter = false,
+            topLeft = Offset(cx - arcR + 1.5f, cy - arcR + 1.5f),
+            size = Size((arcR - 1.5f) * 2f, (arcR - 1.5f) * 2f),
+            style = Stroke(width = 2.4f * qualityScale, cap = StrokeCap.Round)
         )
         val sparkCount = when (weaponFx.quality) {
             com.example.data.WeaponQuality.BIASA -> 3
@@ -3723,7 +4119,10 @@ private fun DrawScope.drawEquippedWeapon(
         val sparkR = (4.5f * qualityScale) * (1f - swingProgress * 0.5f)
         for (i in 0 until sparkCount) {
             val a = ((baseAngle - 50f + i * (100f / sparkCount)) * PI.toFloat() / 180f)
-            drawCircle(fxColor.copy(alpha = sparkAlpha), sparkR, Offset(cx + cos(a) * dist, cy + sin(a) * dist))
+            val sx = cx + cos(a) * dist
+            val sy = cy + sin(a) * dist
+            drawCircle(fxColor.copy(alpha = sparkAlpha * 0.45f), sparkR * 1.8f, Offset(sx, sy))
+            drawCircle(Color.White.copy(alpha = sparkAlpha), sparkR * 0.72f, Offset(sx, sy))
         }
     }
     val swordHeight = if (isStaff) {
@@ -3744,7 +4143,7 @@ private fun DrawScope.drawEquippedWeapon(
     )
 }
 
-/** Monster loot: icon pops out of the defeated monster with a bounce, glows on the ground, then fades. */
+/** Monster loot: icon pops out of the defeated monster with a bounce, glows with an RPG loot beam, then fades. */
 private fun DrawScope.drawLootDrop(pop: com.example.game.FloatingPopup, atlas: GameSpriteAtlas, paint: Paint) {
     val bmp = atlas.getItemBitmap(pop.iconItemId) ?: return
     val life = com.example.game.FloatingPopup.LOOT_POPUP_LIFETIME
@@ -3759,9 +4158,37 @@ private fun DrawScope.drawLootDrop(pop: com.example.game.FloatingPopup, atlas: G
     val y = pop.worldY - hop + bob
     val fade = if (p > 0.75f) (1f - (p - 0.75f) / 0.25f) else 1f
     val pulse = 0.75f + 0.25f * sin(age * 9f)
-    drawOval(Color.Black.copy(alpha = 0.28f * fade), Offset(x - 16f, pop.worldY + 10f), Size(32f, 10f))
-    drawCircle(Color(pop.colorHex).copy(alpha = 0.35f * fade * pulse), 24f, Offset(x, y - 16f))
+    val lootCol = Color(pop.colorHex)
+    // Soft vertical RPG loot pillar of light once landed
+    if (hopT > 0.65f) {
+        val beamFade = ((hopT - 0.65f) / 0.35f) * fade
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, lootCol.copy(alpha = 0.32f * beamFade * pulse), lootCol.copy(alpha = 0.08f * beamFade)),
+                startY = pop.worldY - 108f,
+                endY = pop.worldY + 14f
+            ),
+            topLeft = Offset(x - 14f, pop.worldY - 108f),
+            size = Size(28f, 122f)
+        )
+    }
+    drawOval(Color.Black.copy(alpha = 0.30f * fade), Offset(x - 16f, pop.worldY + 10f), Size(32f, 10f))
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(lootCol.copy(alpha = 0.46f * fade * pulse), Color.Transparent),
+            center = Offset(x, y - 16f),
+            radius = 30f
+        ),
+        radius = 30f,
+        center = Offset(x, y - 16f)
+    )
     drawSprite(bitmap = bmp, cx = x, bottomY = y + 4f, targetHeight = 40f, alpha = fade)
+    // Crisp 4-point loot sparkle glint
+    val gl = 5f + pulse * 4f
+    val gx = x + 10f
+    val gy = y - 28f
+    drawLine(Color.White.copy(alpha = 0.85f * fade * pulse), Offset(gx - gl, gy), Offset(gx + gl, gy), strokeWidth = 1.6f, cap = StrokeCap.Round)
+    drawLine(Color.White.copy(alpha = 0.85f * fade * pulse), Offset(gx, gy - gl), Offset(gx, gy + gl), strokeWidth = 1.6f, cap = StrokeCap.Round)
     paint.color = pop.colorHex.toInt()
     paint.alpha = (fade * 255).toInt().coerceIn(0, 255)
     drawContext.canvas.nativeCanvas.drawText(pop.text, x, y - 46f - p * 18f, paint)
