@@ -86,7 +86,8 @@ enum class ActivePanel {
     HOUSE_ACTION,
     WOOD_WORKSHOP,
     STONE_WORKSHOP,
-    SANTA_EXCHANGE
+    SANTA_EXCHANGE,
+    LUNA_ESTATE
 }
 
 data class ActiveBuffState(
@@ -200,6 +201,14 @@ data class GameWorldUiState(
     val houseFurniture: List<com.example.data.PlacedFurniture> = emptyList(),
     val houseNpc: HouseNpcState = HouseNpcState(),
     val houseNpcDialog: HouseNpcDialogState? = null,
+    val lunaOutside: Boolean = false,
+    val lunaOutsideX: Float = EstateBounds.HOUSE_X + 62f,
+    val lunaOutsideY: Float = EstateBounds.HOUSE_Y + 112f,
+    val lunaTargetX: Float = EstateBounds.HOUSE_X + 62f,
+    val lunaTargetY: Float = EstateBounds.HOUSE_Y + 112f,
+    val lunaOutsideMoving: Boolean = false,
+    val lunaWorkUntilMs: Long = 0L,
+    val lunaWorkStatus: String = "",
     val heldFurnitureRotation: Int = 0,
     val playerX: Float = 4220f,
     val playerY: Float = 2960f,
@@ -1274,6 +1283,256 @@ class GameViewModel(
 
     fun dismissHouseNpcDialog() {
         _uiState.update { it.copy(houseNpcDialog = null) }
+    }
+
+    fun lunaFoodDurationMinutes(itemId: String): Int {
+        val def = GameCatalog.itemById[itemId] ?: return 0
+        if (def.category != ItemCategory.CONSUMABLE) return 0
+        if (itemId.startsWith("health_potion") || itemId.startsWith("mana_potion") || itemId.startsWith("armor_") || itemId == "rabbit_charm") {
+            return 0
+        }
+        return when {
+            itemId == "starfruit_elixir" -> 45
+            itemId == "royal_feast" -> 30
+            def.energyRestore >= 85 -> 25
+            def.energyRestore >= 75 -> 20
+            def.energyRestore >= 65 -> 15
+            def.energyRestore >= 55 -> 12
+            def.energyRestore > 0 -> 10
+            else -> 0
+        }
+    }
+
+    fun callLunaOutside() {
+        val lx = EstateBounds.HOUSE_X + 62f
+        val ly = EstateBounds.HOUSE_Y + 112f
+        emitSfx(SfxType.UI_CLICK, volume = 0.72f)
+        _uiState.update { cur ->
+            cur.copy(
+                lunaOutside = true,
+                lunaOutsideX = lx,
+                lunaOutsideY = ly,
+                lunaTargetX = lx,
+                lunaTargetY = ly,
+                lunaOutsideMoving = false,
+                activePanel = ActivePanel.NONE,
+                popups = cur.popups + createPopup("Luna siap di depan rumah!", lx, ly - 48f, 0xFF3CCB7F)
+            )
+        }
+        showBanner("Luna sudah keluar ke depan rumah! Dekati Luna dan tekan A untuk minta bantuan.")
+    }
+
+    fun dismissLunaInside() {
+        emitSfx(SfxType.UI_CLICK, volume = 0.65f)
+        _uiState.update { cur ->
+            cur.copy(
+                lunaOutside = false,
+                activePanel = ActivePanel.NONE
+            )
+        }
+        showBanner("Luna kembali masuk ke dalam rumah.")
+    }
+
+    fun feedLunaToWork(foodItemId: String) {
+        val durationMin = lunaFoodDurationMinutes(foodItemId)
+        if (durationMin < 10) {
+            showBanner("Item ini bukan makanan yang bisa diberikan ke Luna.")
+            return
+        }
+        val state = _uiState.value
+        if (state.save.countOf(foodItemId) < 1L) {
+            showBanner("Makanan tidak cukup di tas!")
+            return
+        }
+        val foodName = GameCatalog.itemById[foodItemId]?.name ?: foodItemId
+        val nowMs = System.currentTimeMillis()
+        val newUntil = maxOf(nowMs, state.lunaWorkUntilMs, state.save.lunaWorkUntilMs) + durationMin * 60_000L
+        val updatedSave = state.save.removeItem(foodItemId, 1).copy(lunaWorkUntilMs = newUntil)
+        emitSfx(SfxType.LEVELUP, volume = 0.78f)
+        _uiState.update { cur ->
+            cur.copy(
+                save = updatedSave,
+                lunaOutside = true,
+                lunaWorkUntilMs = newUntil,
+                lunaWorkStatus = "Mengurus Kebun & Ternak",
+                activePanel = ActivePanel.NONE,
+                popups = cur.popups + createPopup("Luna +${durationMin} mnt!", cur.lunaOutsideX, cur.lunaOutsideY - 52f, 0xFFF2C14E)
+            )
+        }
+        showBanner("Luna makan $foodName! Luna otomatis mengurus pertanian, perkebunan & peternakan selama $durationMin menit.")
+        saveImmediately()
+    }
+
+    private var lastLunaHelperTickMs: Long = 0L
+
+    private fun runLunaAutoHelperTick(nowMs: Long, dt: Float) {
+        val state = _uiState.value
+        val activeUntil = maxOf(state.lunaWorkUntilMs, state.save.lunaWorkUntilMs)
+        // Restore active Luna shift from Cloud PlayerSave on login/reload
+        if (state.lunaWorkUntilMs == 0L && state.save.lunaWorkUntilMs > nowMs) {
+            _uiState.update { cur ->
+                cur.copy(
+                    lunaOutside = true,
+                    lunaWorkUntilMs = cur.save.lunaWorkUntilMs,
+                    lunaWorkStatus = "Mengurus Kebun & Ternak"
+                )
+            }
+            return
+        }
+        // Smooth walking interpolation when Luna is outside in Wilayahku
+        if (state.lunaOutside) {
+            val dx = state.lunaTargetX - state.lunaOutsideX
+            val dy = state.lunaTargetY - state.lunaOutsideY
+            val dist = hypot(dx, dy)
+            if (dist > 3f) {
+                val step = (140f * dt).coerceAtMost(dist)
+                val nx = state.lunaOutsideX + (dx / dist) * step
+                val ny = state.lunaOutsideY + (dy / dist) * step
+                _uiState.update { cur ->
+                    cur.copy(lunaOutsideX = nx, lunaOutsideY = ny, lunaOutsideMoving = true)
+                }
+            } else if (state.lunaOutsideMoving) {
+                _uiState.update { cur -> cur.copy(lunaOutsideMoving = false) }
+            }
+        }
+        if (activeUntil <= 0L) return
+        if (nowMs >= activeUntil) {
+            _uiState.update { cur ->
+                cur.copy(
+                    save = cur.save.copy(lunaWorkUntilMs = 0L),
+                    lunaWorkUntilMs = 0L,
+                    lunaWorkStatus = "",
+                    lunaTargetX = EstateBounds.HOUSE_X + 62f,
+                    lunaTargetY = EstateBounds.HOUSE_Y + 112f
+                )
+            }
+            showBanner("Tugas Luna selesai! Beri Luna makan lagi jika ingin dibantu mengurus kebun & ternak.")
+            return
+        }
+        if (nowMs - lastLunaHelperTickMs < 2400L) return
+        lastLunaHelperTickMs = nowMs
+
+        val save = state.save
+        // 1. Auto-harvest ripe farm plots (+ auto-replant same seed if owned)
+        val ripePlot = save.farmPlots.firstOrNull { it.stage == 3 && it.cropId.isNotBlank() }
+        if (ripePlot != null) {
+            val cropDef = GameCatalog.cropBySeedId[ripePlot.cropId]
+            if (cropDef != null) {
+                val windmillBonus = if (save.structures.contains("windmill")) 1 else 0
+                val harvestQty = (cropDef.harvestYield + windmillBonus).coerceAtLeast(1)
+                val hasSeedToReplant = save.countOf(ripePlot.cropId) > 0L
+                val newPlots = save.farmPlots.map { p ->
+                    if (p.plotIndex == ripePlot.plotIndex) {
+                        if (hasSeedToReplant) {
+                            p.copy(cropId = ripePlot.cropId, stage = 1, watered = true, plantedAtMs = nowMs)
+                        } else {
+                            p.copy(cropId = "", stage = 0, watered = false, plantedAtMs = 0L)
+                        }
+                    } else p
+                }
+                var updated = save
+                    .addItem(cropDef.harvestItemId, harvestQty.toLong())
+                    .addXp(cropDef.xpReward.toLong())
+                    .incrementStat("crops_harvested", 1L)
+                    .copy(farmPlots = newPlots)
+                if (hasSeedToReplant) {
+                    updated = updated.removeItem(ripePlot.cropId, 1)
+                }
+                updated = updated.withRecomputedPower()
+                _uiState.update { cur ->
+                    cur.copy(
+                        save = updated,
+                        lunaTargetX = ripePlot.x,
+                        lunaTargetY = ripePlot.y + 18f,
+                        lunaWorkStatus = "Memanen ${cropDef.name}",
+                        popups = if (cur.inEstate) {
+                            cur.popups + createPopup("Luna: +${harvestQty} ${cropDef.name}", ripePlot.x, ripePlot.y - 24f, 0xFF3CCB7F)
+                        } else cur.popups
+                    )
+                }
+                return
+            }
+        }
+
+        // 2. Auto-water dry planted plots
+        val dryPlot = save.farmPlots.firstOrNull { it.stage in 1..2 && !it.watered }
+        if (dryPlot != null) {
+            val newPlots = save.farmPlots.map { p ->
+                if (p.plotIndex == dryPlot.plotIndex) p.copy(watered = true) else p
+            }
+            _uiState.update { cur ->
+                cur.copy(
+                    save = cur.save.copy(farmPlots = newPlots),
+                    lunaTargetX = dryPlot.x,
+                    lunaTargetY = dryPlot.y + 18f,
+                    lunaWorkStatus = "Menyiram Kebun",
+                    popups = if (cur.inEstate) {
+                        cur.popups + createPopup("Luna menyiram", dryPlot.x, dryPlot.y - 22f, 0xFF4FC3F7)
+                    } else cur.popups
+                )
+            }
+            return
+        }
+
+        // 3. Auto-plant empty plots using any available seed in inventory
+        val emptyPlot = save.farmPlots.firstOrNull { it.stage == 0 }
+        if (emptyPlot != null) {
+            val availableSeedId = GameCatalog.cropBySeedId.keys.firstOrNull { save.countOf(it) > 0L }
+            if (availableSeedId != null) {
+                val cropName = GameCatalog.cropBySeedId[availableSeedId]?.name ?: "Benih"
+                val newPlots = save.farmPlots.map { p ->
+                    if (p.plotIndex == emptyPlot.plotIndex) {
+                        p.copy(cropId = availableSeedId, stage = 1, watered = true, plantedAtMs = nowMs)
+                    } else p
+                }
+                val updated = save
+                    .removeItem(availableSeedId, 1)
+                    .copy(farmPlots = newPlots)
+                    .withRecomputedPower()
+                _uiState.update { cur ->
+                    cur.copy(
+                        save = updated,
+                        lunaTargetX = emptyPlot.x,
+                        lunaTargetY = emptyPlot.y + 18f,
+                        lunaWorkStatus = "Menanam $cropName",
+                        popups = if (cur.inEstate) {
+                            cur.popups + createPopup("Luna menanam $cropName", emptyPlot.x, emptyPlot.y - 22f, 0xFF3CCB7F)
+                        } else cur.popups
+                    )
+                }
+                return
+            }
+        }
+
+        // 4. Auto-collect ready livestock pens
+        val firstPenId = save.pasturePens.firstOrNull()?.penId
+        val readyPen = save.pasturePens.firstOrNull { pen ->
+            save.animals.any { a ->
+                (a.penId == pen.penId || (a.penId.isBlank() && pen.penId == firstPenId)) && nowMs >= a.readyAtMs
+            }
+        }
+        if (readyPen != null) {
+            _uiState.update { cur ->
+                cur.copy(
+                    lunaTargetX = readyPen.x,
+                    lunaTargetY = readyPen.y + 24f,
+                    lunaWorkStatus = "Mengurus ${GameCatalog.penLabel(readyPen.penType)}"
+                )
+            }
+            collectPen(readyPen.penId)
+            return
+        }
+
+        // 5. Everything tended -> stand neatly in front of house
+        if (state.lunaWorkStatus != "Mengawasi Kebun & Ternak") {
+            _uiState.update { cur ->
+                cur.copy(
+                    lunaTargetX = EstateBounds.HOUSE_X + 62f,
+                    lunaTargetY = EstateBounds.HOUSE_Y + 112f,
+                    lunaWorkStatus = "Mengawasi Kebun & Ternak"
+                )
+            }
+        }
     }
 
     private fun buildWelcomeHouseDialog(
@@ -3057,13 +3316,16 @@ class GameViewModel(
                         maxHp = maxHp
                     )
 
+                    runLunaAutoHelperTick(nowMs, dt)
+
                     val target = when {
                         state.inHouseInterior -> findNearestTargetInHouseInterior(
                             px, py, fx, fy, state.heldItemId, state.heldFurnitureRotation, updatedSave, state.houseFurniture
                         )
                         state.inMiningCave -> findNearestTargetInMiningCave(px, py, updatedCaveNodes)
                         state.inEstate -> findNearestTargetInEstate(
-                            px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals
+                            px, py, fx, fy, state.heldItemId, updatedSave, updatedAnimals,
+                            state.lunaOutside, state.lunaOutsideX, state.lunaOutsideY, nowMs < state.lunaWorkUntilMs
                         )
                         else -> findNearestTarget(px, py, updatedNodes, updatedMonsters, updatedSave, activeRaid, nextBossX, nextBossY)
                     }
@@ -3305,6 +3567,7 @@ class GameViewModel(
             is NearbyTarget.EstateGate -> if (target.unlocked) enterEstate() else openPanel(ActivePanel.ESTATE_GATE)
             is NearbyTarget.EstateExitGate -> exitEstate()
             is NearbyTarget.EstateHouse -> openPanel(ActivePanel.HOUSE_ACTION)
+            is NearbyTarget.EstateLuna -> openPanel(ActivePanel.LUNA_ESTATE)
             is NearbyTarget.HouseExitDoor -> exitHouseInterior()
             is NearbyTarget.PlaceHouseFurniture -> placeHeldFurniture(target.itemId, target.worldX, target.worldY, target.rotation, target.canPlace)
             is NearbyTarget.PlacedHouseFurniture -> pickupHouseFurniture(target.furnitureId)
@@ -5866,7 +6129,11 @@ class GameViewModel(
         fy: Float,
         heldItemId: String?,
         save: PlayerSave,
-        animals: List<AnimalWorldPos>
+        animals: List<AnimalWorldPos>,
+        lunaOutside: Boolean = false,
+        lunaX: Float = EstateBounds.HOUSE_X + 62f,
+        lunaY: Float = EstateBounds.HOUSE_Y + 112f,
+        lunaWorking: Boolean = false
     ): NearbyTarget? {
         // 0. If player is holding Tanah Pertanian, Kandang Peternakan, or Bangunan Wilayah -> Free Drop Preview right in front of character!
         if (heldItemId != null && GameCatalog.isPlaceableEstateItem(heldItemId) && save.countOf(heldItemId) > 0) {
@@ -5950,6 +6217,14 @@ class GameViewModel(
         if (npcDist < 110f && npcDist < bestDist) {
             bestDist = npcDist
             best = NearbyTarget.EstateSteward()
+        }
+        // 3b. Luna standing outside in Wilayahku
+        if (lunaOutside) {
+            val lunaDist = WorldLayout.distance(px, py, lunaX, lunaY)
+            if (lunaDist < 110f && lunaDist < bestDist) {
+                bestDist = lunaDist
+                best = NearbyTarget.EstateLuna(lunaWorking, lunaX, lunaY)
+            }
         }
         // 4. Player House inside Wilayahku (Upgrade Lv.1..12)
         val houseDist = WorldLayout.distance(px, py, EstateBounds.HOUSE_X, EstateBounds.HOUSE_Y + 75f)

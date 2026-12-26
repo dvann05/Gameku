@@ -147,6 +147,7 @@ data class PlayerSave(
     val structures: List<String> = emptyList(),
     val placedStructures: List<PlacedStructure> = emptyList(),
     val estateUnlocked: Boolean = false,
+    val lunaWorkUntilMs: Long = 0L,
     val pasturePens: List<PlacedPasturePen> = emptyList(),
     val farmPlots: List<FarmPlotState> = emptyList(),
     val animals: List<LivestockState> = emptyList(),

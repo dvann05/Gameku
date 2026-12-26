@@ -14,13 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -106,9 +105,10 @@ fun WorkshopPanel(
     // Per-recipe selected batch quantity (player can freely adjust with - / + without limit!)
     val selectedQtyMap = remember(structureId) { mutableStateMapOf<String, Int>() }
 
-    // Live clock for smooth countdown timers
+    // Live clock for smooth countdown timers (idle when no jobs running to save battery/CPU)
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(workshopJobs.isNotEmpty()) {
+        if (workshopJobs.isEmpty()) return@LaunchedEffect
         while (true) {
             nowMs = System.currentTimeMillis()
             delay(500L)
@@ -122,92 +122,96 @@ fun WorkshopPanel(
         gold = save.gold,
         onClose = onClose
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 12.dp)
         ) {
-            // Top workshop banner + optional relocate button (only inside Wilayahku)
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = ForestCardSurface,
-                border = BorderStroke(1.dp, ForestBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // 1. Compact top workshop banner (scrolls naturally so it never blocks the recipe grid)
+            item(key = "workshop_banner") {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ForestCardSurface,
+                    border = BorderStroke(1.dp, ForestBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Image(
-                        painter = painterResource(id = headerIconRes),
-                        contentDescription = title,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(DeepForestBg.copy(alpha = 0.6f))
-                            .padding(4.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isStone) "Tukang Batu & Peleburan Aktif" else "Tukang Kayu & Penggergajian Aktif",
-                            color = SovereignGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = headerIconRes),
+                            contentDescription = title,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(DeepForestBg.copy(alpha = 0.6f))
+                                .padding(3.dp)
                         )
-                        Text(
-                            text = if (isStone) {
-                                "5 Batu Granit → 1 Balok • 6 Bijih Besi → 1 Besi • 7 Bijih Emas → 1 Emas • 8 Bijih Kristal → 1 Permata"
-                            } else {
-                                "Atur jumlah olahan dengan tombol - / + secara bebas; tukang mengolah otomatis sesuai waktu."
-                            },
-                            color = MutedSageText,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp
-                        )
-                    }
-                    if (canPickup) {
-                        OutlinedButton(
-                            onClick = onPickupStructure,
-                            border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Text("Pindah", color = SovereignGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isStone) "Tukang Batu & Peleburan Aktif" else "Tukang Kayu & Penggergajian Aktif",
+                                color = SovereignGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isStone) {
+                                    "5 Granit → Balok • 6 Bijih Besi → Besi • 7 Bijih Emas → Emas • 8 Kristal → Permata"
+                                } else {
+                                    "Atur jumlah olahan dengan - / + secara bebas; tukang mengolah otomatis."
+                                },
+                                color = MutedSageText,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (canPickup) {
+                            OutlinedButton(
+                                onClick = onPickupStructure,
+                                border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) {
+                                Text("Pindah", color = SovereignGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
 
-            // Live processing queue for this workshop
+            // 2. Compact horizontal strip for active processing jobs (never covers the recipe grid)
             if (workshopJobs.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = DeepForestBg.copy(alpha = 0.85f),
-                    border = BorderStroke(1.2.dp, SovereignGold.copy(alpha = 0.7f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .heightIn(max = 112.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                item(key = "workshop_active_jobs") {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = DeepForestBg.copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "Sedang Diolah Tukang (${workshopJobs.size}):",
-                            color = SovereignGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp
-                        )
-                        workshopJobs.chunked(3).forEach { rowJobs ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Sedang Diolah Tukang (${workshopJobs.size}) • geser ke samping",
+                                color = SovereignGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                rowJobs.forEach { job ->
+                                items(workshopJobs, key = { "${it.outputItemId}_${it.finishAtMs}" }) { job ->
                                     val outName = GameCatalog.itemById[job.outputItemId]?.name ?: job.outputItemId
                                     val outIcon = itemIconRes(job.outputItemId)
                                     val remMs = (job.finishAtMs - nowMs).coerceAtLeast(0L)
@@ -218,7 +222,7 @@ fun WorkshopPanel(
                                         shape = RoundedCornerShape(8.dp),
                                         color = ForestCardSurface.copy(alpha = 0.92f),
                                         border = BorderStroke(0.8.dp, ForestBorder),
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.width(136.dp)
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -233,7 +237,7 @@ fun WorkshopPanel(
                                                         painter = painterResource(id = outIcon),
                                                         contentDescription = outName,
                                                         contentScale = ContentScale.Fit,
-                                                        modifier = Modifier.size(16.dp)
+                                                        modifier = Modifier.size(15.dp)
                                                     )
                                                 }
                                                 Text(
@@ -245,28 +249,25 @@ fun WorkshopPanel(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f)
                                                 )
+                                                Text(
+                                                    text = if (remSec <= 0) "✓" else formatWorkshopDuration(remSec),
+                                                    color = MeadowEmerald,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 9.sp,
+                                                    maxLines = 1
+                                                )
                                             }
-                                            Text(
-                                                text = if (remSec <= 0) "Selesai!" else "⏱ ${formatWorkshopDuration(remSec)}",
-                                                color = MeadowEmerald,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 9.sp,
-                                                maxLines = 1
-                                            )
                                             LinearProgressIndicator(
                                                 progress = { progress },
                                                 color = MeadowEmerald,
                                                 trackColor = ForestBorder.copy(alpha = 0.55f),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(4.dp)
+                                                    .height(3.5.dp)
                                                     .clip(RoundedCornerShape(2.dp))
                                             )
                                         }
                                     }
-                                }
-                                repeat(3 - rowJobs.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -274,234 +275,242 @@ fun WorkshopPanel(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            // 3. 2-Column Recipe Grid (items to craft)
+            items(recipes.chunked(2), key = { row -> row.joinToString("_") { it.id } }) { rowRecipes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowRecipes.forEach { recipe ->
+                        val outDef = GameCatalog.itemById[recipe.outputItemId]
+                        val outName = outDef?.name ?: recipe.outputItemId
+                        val outIcon = itemIconRes(recipe.outputItemId)
+                        val ownedOut = save.countOf(recipe.outputItemId)
+                        val unitSec = recipe.cookSeconds.coerceAtLeast(30)
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 10.dp)
-            ) {
-                items(recipes, key = { it.id }) { recipe ->
-                    val outDef = GameCatalog.itemById[recipe.outputItemId]
-                    val outName = outDef?.name ?: recipe.outputItemId
-                    val outIcon = itemIconRes(recipe.outputItemId)
-                    val ownedOut = save.countOf(recipe.outputItemId)
-                    val unitSec = recipe.cookSeconds.coerceAtLeast(30)
+                        val maxCraftable = recipe.ingredients.entries.minOfOrNull { (reqId, reqQty) ->
+                            if (reqQty <= 0) 0 else (save.countOf(reqId) / reqQty.toLong()).toInt()
+                        } ?: 0
+                        val rawQty = selectedQtyMap[recipe.id] ?: 1
+                        val selectedQty = rawQty.coerceAtLeast(1)
+                        val canCraftSelected = maxCraftable >= selectedQty
+                        val totalDurationSec = unitSec * selectedQty
+                        val totalOutputQty = recipe.outputQty * selectedQty
 
-                    val maxCraftable = recipe.ingredients.entries.minOfOrNull { (reqId, reqQty) ->
-                        if (reqQty <= 0) 0 else (save.countOf(reqId) / reqQty.toLong()).toInt()
-                    } ?: 0
-                    val rawQty = selectedQtyMap[recipe.id] ?: 1
-                    val selectedQty = rawQty.coerceAtLeast(1)
-                    val canCraftSelected = maxCraftable >= selectedQty
-                    val totalDurationSec = unitSec * selectedQty
-                    val totalOutputQty = recipe.outputQty * selectedQty
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = ForestCardSurface,
-                        border = BorderStroke(
-                            1.2.dp,
-                            if (canCraftSelected) MeadowEmerald.copy(alpha = 0.65f) else ForestBorder
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ForestCardSurface,
+                            border = BorderStroke(
+                                1.2.dp,
+                                if (canCraftSelected) MeadowEmerald.copy(alpha = 0.65f) else ForestBorder
+                            ),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(DeepForestBg.copy(alpha = 0.72f)),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    if (outIcon != null) {
-                                        Image(
-                                            painter = painterResource(id = outIcon),
-                                            contentDescription = outName,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .padding(2.dp)
-                                        )
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(DeepForestBg.copy(alpha = 0.72f)),
+                                        contentAlignment = Alignment.Center
                                     ) {
+                                        if (outIcon != null) {
+                                            Image(
+                                                painter = painterResource(id = outIcon),
+                                                contentDescription = outName,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .padding(2.dp)
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "${totalOutputQty}x $outName",
                                             color = ParchmentText,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        if (outDef != null && outDef.sellPrice > 0) {
-                                            Text(
-                                                text = "Jual ${outDef.sellPrice}G",
-                                                color = SovereignGold,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "Dimiliki: $ownedOut • ⏱ ${formatWorkshopDuration(unitSec)}/olah • +${recipe.xpReward * selectedQty} XP",
-                                        color = MutedSageText,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-
-                            // Ingredients row (scales live with selectedQty!)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                recipe.ingredients.forEach { (reqId, reqQty) ->
-                                    val reqDef = GameCatalog.itemById[reqId]
-                                    val reqName = reqDef?.name ?: reqId
-                                    val reqIcon = itemIconRes(reqId)
-                                    val have = save.countOf(reqId)
-                                    val needTotal = reqQty.toLong() * selectedQty.toLong()
-                                    val enough = have >= needTotal
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (enough) {
-                                            MeadowEmerald.copy(alpha = 0.16f)
-                                        } else {
-                                            CrimsonAlert.copy(alpha = 0.14f)
-                                        },
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (enough) MeadowEmerald.copy(alpha = 0.55f) else CrimsonAlert.copy(alpha = 0.45f)
-                                        )
-                                    ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            if (reqIcon != null) {
-                                                Image(
-                                                    painter = painterResource(id = reqIcon),
-                                                    contentDescription = reqName,
-                                                    contentScale = ContentScale.Fit,
-                                                    modifier = Modifier.size(18.dp)
+                                            Text(
+                                                text = "Milik: $ownedOut • ${formatWorkshopDuration(unitSec)}",
+                                                color = MutedSageText,
+                                                fontSize = 9.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (outDef != null && outDef.sellPrice > 0) {
+                                                Text(
+                                                    text = "• ${outDef.sellPrice}G",
+                                                    color = SovereignGold,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
                                                 )
                                             }
-                                            Text(
-                                                text = "$reqName: $have/$needTotal",
-                                                color = if (enough) ParchmentText else Color(0xFFFFB4A8),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
                                         }
                                     }
                                 }
-                            }
 
-                            // Quantity stepper (- / jumlah / + / Max) + Process button with live duration
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        selectedQtyMap[recipe.id] = (selectedQty - 1).coerceAtLeast(1)
-                                    },
-                                    enabled = selectedQty > 1,
-                                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.size(34.dp)
+                                // Ingredients row (scales live with selectedQty!)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Text("-", color = SovereignGold, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    recipe.ingredients.forEach { (reqId, reqQty) ->
+                                        val reqDef = GameCatalog.itemById[reqId]
+                                        val reqName = reqDef?.name ?: reqId
+                                        val reqIcon = itemIconRes(reqId)
+                                        val have = save.countOf(reqId)
+                                        val needTotal = reqQty.toLong() * selectedQty.toLong()
+                                        val enough = have >= needTotal
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (enough) {
+                                                MeadowEmerald.copy(alpha = 0.16f)
+                                            } else {
+                                                CrimsonAlert.copy(alpha = 0.14f)
+                                            },
+                                            border = BorderStroke(
+                                                0.8.dp,
+                                                if (enough) MeadowEmerald.copy(alpha = 0.55f) else CrimsonAlert.copy(alpha = 0.45f)
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                if (reqIcon != null) {
+                                                    Image(
+                                                        painter = painterResource(id = reqIcon),
+                                                        contentDescription = reqName,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "$reqName: $have/$needTotal",
+                                                    color = if (enough) ParchmentText else Color(0xFFFFB4A8),
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
 
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = DeepForestBg.copy(alpha = 0.8f),
-                                    border = BorderStroke(1.dp, ForestBorder),
-                                    modifier = Modifier
-                                        .height(34.dp)
-                                        .widthIn(min = 42.dp)
+                                // Quantity stepper (- / jumlah / + / Max) + Process button with live duration
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            selectedQtyMap[recipe.id] = (selectedQty - 1).coerceAtLeast(1)
+                                        },
+                                        enabled = selectedQty > 1,
+                                        border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Text("-", color = SovereignGold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = DeepForestBg.copy(alpha = 0.8f),
+                                        border = BorderStroke(1.dp, ForestBorder),
+                                        modifier = Modifier
+                                            .height(28.dp)
+                                            .widthIn(min = 32.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 5.dp)) {
+                                            Text(
+                                                text = "${selectedQty}x",
+                                                color = ParchmentText,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            val limit = maxCraftable.coerceAtLeast(1)
+                                            selectedQtyMap[recipe.id] = (selectedQty + 1).coerceAtMost(limit)
+                                        },
+                                        enabled = selectedQty < maxCraftable,
+                                        border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Text("+", color = SovereignGold, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                    }
+
+                                    if (maxCraftable > 1) {
+                                        OutlinedButton(
+                                            onClick = { selectedQtyMap[recipe.id] = maxCraftable },
+                                            border = BorderStroke(1.dp, MeadowEmerald.copy(alpha = 0.7f)),
+                                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(28.dp)
+                                        ) {
+                                            Text("Max", color = MeadowEmerald, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            onProcess(recipe.id, selectedQty)
+                                            selectedQtyMap[recipe.id] = 1
+                                        },
+                                        enabled = canCraftSelected,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MeadowEmerald,
+                                            contentColor = DeepForestBg,
+                                            disabledContainerColor = ForestBorder.copy(alpha = 0.5f),
+                                            disabledContentColor = MutedSageText
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(28.dp)
+                                    ) {
                                         Text(
-                                            text = "${selectedQty}x",
-                                            color = ParchmentText,
+                                            text = if (canCraftSelected) {
+                                                "Olah (${formatWorkshopDuration(totalDurationSec)})"
+                                            } else {
+                                                "Kurang"
+                                            },
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            textAlign = TextAlign.Center
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        val limit = maxCraftable.coerceAtLeast(1)
-                                        selectedQtyMap[recipe.id] = (selectedQty + 1).coerceAtMost(limit)
-                                    },
-                                    enabled = selectedQty < maxCraftable,
-                                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Text("+", color = SovereignGold, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                }
-
-                                if (maxCraftable > 1) {
-                                    OutlinedButton(
-                                        onClick = { selectedQtyMap[recipe.id] = maxCraftable },
-                                        border = BorderStroke(1.dp, MeadowEmerald.copy(alpha = 0.7f)),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(34.dp)
-                                    ) {
-                                        Text("Max", color = MeadowEmerald, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    }
-                                }
-
-                                Button(
-                                    onClick = {
-                                        onProcess(recipe.id, selectedQty)
-                                        selectedQtyMap[recipe.id] = 1
-                                    },
-                                    enabled = canCraftSelected,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MeadowEmerald,
-                                        contentColor = DeepForestBg,
-                                        disabledContainerColor = ForestBorder.copy(alpha = 0.5f),
-                                        disabledContentColor = MutedSageText
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp)
-                                ) {
-                                    Text(
-                                        text = if (canCraftSelected) {
-                                            "Olah (${formatWorkshopDuration(totalDurationSec)})"
-                                        } else {
-                                            "Bahan Kurang"
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
+                    }
+                    if (rowRecipes.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }

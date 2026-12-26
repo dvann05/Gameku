@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -339,38 +340,42 @@ fun GameScreen(
                     ) {
                         Surface(
                             onClick = { viewModel.openPanel(ActivePanel.PROFILE) },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = DeepForestBg.copy(alpha = 0.86f),
                             border = BorderStroke(
-                                width = 1.2.dp,
+                                width = 1.dp,
                                 color = if (state.playerHitFlash > 0f) CrimsonAlert else SovereignGold.copy(alpha = 0.65f)
                             ),
                             modifier = Modifier.testTag("hud_profile_card")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 // Level crest
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(26.dp)
                                         .background(SovereignGold, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "${state.save.level}",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = DeepForestBg
                                     )
                                 }
 
-                                Column(modifier = Modifier.width(148.dp)) {
+                                Column(modifier = Modifier.width(114.dp)) {
                                     Text(
                                         text = state.save.displayName,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = FontWeight.Bold,
                                         color = ParchmentText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -378,17 +383,19 @@ fun GameScreen(
                                     Text(
                                         text = state.save.sovereignTitle,
                                         style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 9.sp,
+                                        lineHeight = 10.sp,
                                         color = SovereignGold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(1.dp))
                                     // 1. HP Bar (Merah — hanya diisi Potion HP!)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("HP", style = MaterialTheme.typography.labelSmall, color = CrimsonAlert, fontWeight = FontWeight.Bold)
+                                        Text("HP", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = CrimsonAlert, fontWeight = FontWeight.Bold)
                                         LinearProgressIndicator(
                                             progress = {
                                                 if (state.maxPlayerHp <= 0) 1f
@@ -398,17 +405,17 @@ fun GameScreen(
                                             trackColor = ForestPanelSurface,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(5.dp)
+                                                .height(3.5.dp)
                                         )
-                                        Text("${state.playerHp}/${state.maxPlayerHp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText, maxLines = 1)
+                                        Text("${state.playerHp}/${state.maxPlayerHp}", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = ParchmentText, maxLines = 1)
                                     }
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(1.dp))
                                     // 2. MP Bar (Biru — berkurang saat pakai Skill)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("MP", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
+                                        Text("MP", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
                                         LinearProgressIndicator(
                                             progress = {
                                                 if (state.maxPlayerMp <= 0) 1f
@@ -418,57 +425,57 @@ fun GameScreen(
                                             trackColor = ForestPanelSurface,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(5.dp)
+                                                .height(3.5.dp)
                                         )
-                                        Text("${state.playerMp}/${state.maxPlayerMp}", style = MaterialTheme.typography.labelSmall, color = ParchmentText, maxLines = 1)
+                                        Text("${state.playerMp}/${state.maxPlayerMp}", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = ParchmentText, maxLines = 1)
                                     }
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(1.dp))
                                     // 3. STA Bar (Kuning — Tenaga untuk aksi, diisi lewat Makan)
                                     val maxSta = state.save.maxEnergy.coerceAtLeast(1L)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("STA", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD49300), fontWeight = FontWeight.Bold)
+                                        Text("STA", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = Color(0xFFD49300), fontWeight = FontWeight.Bold)
                                         LinearProgressIndicator(
                                             progress = { (state.save.energy.toFloat() / maxSta.toFloat()).coerceIn(0f, 1f) },
                                             color = if (state.save.energy > (maxSta / 5L).coerceAtLeast(15L)) Color(0xFFF5B700) else CrimsonAlert,
                                             trackColor = ForestPanelSurface,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(5.dp)
+                                                .height(3.5.dp)
                                         )
-                                        Text("${state.save.energy}/$maxSta", style = MaterialTheme.typography.labelSmall, color = ParchmentText, maxLines = 1)
+                                        Text("${state.save.energy}/$maxSta", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = ParchmentText, maxLines = 1)
                                     }
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(1.dp))
                                     // 4. XP Bar (Hijau Zamrud — Progres XP ke level berikutnya: currentXp/neededXp)
                                     val xpNeeded = GameCatalog.xpForNextLevel(state.save.level).coerceAtLeast(1L)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("XP", style = MaterialTheme.typography.labelSmall, color = MeadowEmerald, fontWeight = FontWeight.Bold)
+                                        Text("XP", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = MeadowEmerald, fontWeight = FontWeight.Bold)
                                         LinearProgressIndicator(
                                             progress = { (state.save.xp.toFloat() / xpNeeded.toFloat()).coerceIn(0f, 1f) },
                                             color = MeadowEmerald,
                                             trackColor = ForestPanelSurface,
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(5.dp)
+                                                .height(3.5.dp)
                                         )
-                                        Text("${state.save.xp}/$xpNeeded", style = MaterialTheme.typography.labelSmall, color = ParchmentText)
+                                        Text("${state.save.xp}/$xpNeeded", style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, lineHeight = 10.sp, color = ParchmentText, maxLines = 1)
                                     }
                                 }
 
                                 // Gold & Realm Power pills
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Filled.MonetizationOn, contentDescription = "Emas", tint = SovereignGold, modifier = Modifier.size(14.dp))
-                                        Text("${state.save.gold}", style = MaterialTheme.typography.labelLarge, color = SovereignGold)
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Icon(Icons.Filled.MonetizationOn, contentDescription = "Emas", tint = SovereignGold, modifier = Modifier.size(11.dp))
+                                        Text("${state.save.gold}", style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = SovereignGold)
                                     }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Filled.Shield, contentDescription = "Kekuasaan", tint = LakeTurquoise, modifier = Modifier.size(14.dp))
-                                        Text("${state.save.powerScore}", style = MaterialTheme.typography.labelLarge, color = LakeTurquoise)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Icon(Icons.Filled.Shield, contentDescription = "Kekuasaan", tint = LakeTurquoise, modifier = Modifier.size(11.dp))
+                                        Text("${state.save.powerScore}", style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = LakeTurquoise)
                                     }
                                 }
                             }
@@ -863,13 +870,14 @@ fun GameScreen(
                             viewModel.openPanel(ActivePanel.RAID)
                         }
                         HudMenuButton(
-                            icon = Icons.Filled.Map,
-                            label = "",
-                            tag = "hud_btn_world_map",
-                            hasBadge = false,
-                            drawableRes = R.drawable.ui_btn_peta
+                            icon = Icons.Filled.CardGiftcard,
+                            label = "Event",
+                            tag = "hud_btn_events",
+                            hasBadge = com.example.data.ChristmasEvent.isActive(),
+                            accentTint = SovereignGold
                         ) {
-                            viewModel.openPanel(ActivePanel.WORLD_MAP)
+                            viewModel.closePanel()
+                            showEventAnnouncement = true
                         }
                         MinimapHud(
                             state = state,
@@ -1126,6 +1134,26 @@ fun GameScreen(
                                 Text("Masuk ke Dalam Rumah", fontWeight = FontWeight.Bold)
                             }
                             androidx.compose.material3.Button(
+                                onClick = {
+                                    if (state.lunaOutside) viewModel.dismissLunaInside()
+                                    else viewModel.callLunaOutside()
+                                },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFE07A52),
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                            ) {
+                                Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (state.lunaOutside) "Suruh Luna Masuk Rumah" else "Panggil Luna ke Luar",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            androidx.compose.material3.Button(
                                 onClick = { viewModel.openPanel(ActivePanel.BUILD) },
                                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                     containerColor = SovereignGold,
@@ -1145,6 +1173,167 @@ fun GameScreen(
                                     .height(38.dp)
                             ) {
                                 Text("Tutup", color = ParchmentText)
+                            }
+                        }
+                    }
+                }
+            }
+            ActivePanel.LUNA_ESTATE -> {
+                var lunaNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(state.lunaWorkUntilMs) {
+                    while (true) {
+                        lunaNowMs = System.currentTimeMillis()
+                        delay(1000L)
+                    }
+                }
+                val isWorking = state.lunaWorkUntilMs > lunaNowMs
+                val remSec = ((state.lunaWorkUntilMs - lunaNowMs).coerceAtLeast(0L) / 1000L).toInt()
+                val remLabel = "${remSec / 60}m ${remSec % 60}d"
+                val ownedFoods = remember(state.save.inventory) {
+                    GameCatalog.items.filter { item ->
+                        viewModel.lunaFoodDurationMinutes(item.id) >= 10 && state.save.countOf(item.id) > 0L
+                    }.sortedByDescending { viewModel.lunaFoodDurationMinutes(it.id) }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x99120B05))
+                        .clickable(onClick = viewModel::closePanel),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = ForestPanelSurface,
+                        border = BorderStroke(2.dp, SovereignGold),
+                        shadowElevation = 14.dp,
+                        modifier = Modifier
+                            .widthIn(min = 340.dp, max = 440.dp)
+                            .clickable(enabled = false, onClick = {})
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.portrait_luna_happy),
+                                    contentDescription = "Luna",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(CircleShape)
+                                        .background(DeepForestBg)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Luna • Asisten Wilayahku",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = SovereignGold,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (isWorking) {
+                                            "Sedang membantu: ${state.lunaWorkStatus} (Sisa $remLabel)"
+                                        } else {
+                                            "Beri Luna makan untuk otomatis mengurus pertanian, perkebunan & peternakan (min. 10 menit)!"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isWorking) MeadowEmerald else ParchmentText
+                                    )
+                                }
+                            }
+
+                            if (ownedFoods.isEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = DeepForestBg.copy(alpha = 0.7f),
+                                    border = BorderStroke(1.dp, ForestBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Kamu belum punya makanan di tas. Beli Roti/Jamuan di Toko atau masak di Rumah dulu ya!",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MutedSageText,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            } else {
+                                androidx.compose.foundation.lazy.LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(156.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    items(ownedFoods.size) { idx ->
+                                        val food = ownedFoods[idx]
+                                        val mins = viewModel.lunaFoodDurationMinutes(food.id)
+                                        val qty = state.save.countOf(food.id)
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = DeepForestBg.copy(alpha = 0.78f),
+                                            border = BorderStroke(1.dp, ForestBorder),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "${food.name} (x$qty)",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = ParchmentText,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Text(
+                                                        text = "Durasi bantu: +$mins menit otomatis",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MeadowEmerald
+                                                    )
+                                                }
+                                                Button(
+                                                    onClick = { viewModel.feedLunaToWork(food.id) },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MeadowEmerald,
+                                                        contentColor = DeepForestBg
+                                                    ),
+                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(32.dp)
+                                                ) {
+                                                    Text("Beri Makan", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { viewModel.dismissLunaInside() },
+                                    border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(38.dp)
+                                ) {
+                                    Text("Masuk Rumah", color = SovereignGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = viewModel::closePanel,
+                                    border = BorderStroke(1.dp, ForestBorder),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(38.dp)
+                                ) {
+                                    Text("Tutup", color = ParchmentText, fontSize = 12.sp)
+                                }
                             }
                         }
                     }
@@ -1371,16 +1560,21 @@ fun GameScreen(
                 onClose = viewModel::closePanel
             )
         }
-        // Active Event Announcement Popup (shown every time player enters game after choosing character; auto-hides starting 3 Jan 2027!)
+        // Active Event Hub Popup (auto-shows on login when active; also always openable via top-right Event button)
         if (showEventAnnouncement &&
-            com.example.data.ChristmasEvent.isActive() &&
             state.activePanel == ActivePanel.NONE &&
             state.save.appearance.characterCreated
         ) {
             com.example.ui.panels.EventAnnouncementPopup(
                 playerName = state.save.displayName,
                 giftCount = state.save.countOf(com.example.data.ChristmasEvent.GIFT_ITEM_ID),
-                onDismiss = { showEventAnnouncement = false }
+                onDismiss = { showEventAnnouncement = false },
+                onOpenExchange = if (com.example.data.ChristmasEvent.isActive()) {
+                    {
+                        showEventAnnouncement = false
+                        viewModel.openPanel(ActivePanel.SANTA_EXCHANGE)
+                    }
+                } else null
             )
         }
         if (selectedRemotePlayer != null && state.activePanel == ActivePanel.NONE && activeDirectTrade == null && activeDmPartner == null) {

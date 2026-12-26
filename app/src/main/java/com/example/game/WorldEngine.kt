@@ -710,6 +710,15 @@ sealed interface NearbyTarget {
         override val actionVerb = "Rumah"
     }
 
+    data class EstateLuna(
+        val isWorking: Boolean,
+        override val worldX: Float,
+        override val worldY: Float
+    ) : NearbyTarget {
+        override val label = if (isWorking) "Luna (Sedang Membantu)" else "Luna (Di Depan Rumah)"
+        override val actionVerb = "Luna"
+    }
+
     data class HouseExitDoor(
         override val worldX: Float = HouseInteriorBounds.EXIT_DOOR_X,
         override val worldY: Float = HouseInteriorBounds.EXIT_DOOR_Y

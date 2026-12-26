@@ -877,6 +877,56 @@ fun WorldCanvas(
                     })
                 }
 
+                // Luna standing outside in Wilayahku (when called from House)
+                if (state.lunaOutside && inView(state.lunaOutsideX, state.lunaOutsideY)) {
+                    val lx = state.lunaOutsideX
+                    val ly = state.lunaOutsideY
+                    val nowMsEstate = System.currentTimeMillis()
+                    val isWorking = state.lunaWorkUntilMs > nowMsEstate
+                    val npcSprites = atlas.getHouseNpcSprites()
+                    val frames = when {
+                        state.lunaOutsideMoving -> npcSprites.walk.down
+                        isWorking -> npcSprites.dance.down
+                        else -> npcSprites.walk.down
+                    }
+                    val fIdx = if (state.lunaOutsideMoving || isWorking) {
+                        ((t * if (state.lunaOutsideMoving) 7.0f else 5.0f).toInt() % frames.size.coerceAtLeast(1)).coerceIn(0, frames.lastIndex.coerceAtLeast(0))
+                    } else 0
+                    val lunaBmp = frames[fIdx]
+                    depthQueue.add((ly + 24f) to {
+                        drawGroundedShadow(lx, ly + 22f, 44f, 13f, alpha = 0.42f)
+                        drawSprite(
+                            bitmap = lunaBmp,
+                            cx = lx,
+                            bottomY = ly + 24f,
+                            targetHeight = 96f
+                        )
+                        val tagY = ly + 24f - 96f - 10f
+                        drawRoundRect(
+                            color = Color(0xFF1A120C).copy(alpha = 0.78f),
+                            topLeft = Offset(lx - 46f, tagY - 13f),
+                            size = Size(92f, 20f),
+                            cornerRadius = CornerRadius(9f, 9f)
+                        )
+                        drawContext.canvas.nativeCanvas.drawText(
+                            "Luna",
+                            lx,
+                            tagY + 2f,
+                            labelPaint
+                        )
+                        if (isWorking) {
+                            val remMin = (((state.lunaWorkUntilMs - nowMsEstate) + 59_999L) / 60_000L).coerceAtLeast(1L)
+                            val statusText = "${state.lunaWorkStatus.ifBlank { "Membantu" }} (${remMin}m)"
+                            drawContext.canvas.nativeCanvas.drawText(
+                                statusText,
+                                lx,
+                                tagY - 18f,
+                                subPaint
+                            )
+                        }
+                    })
+                }
+
                 // Event Natal Decorations inside Wilayahku courtyard (until 2 Jan 2027)
                 if (ChristmasEvent.isActive()) {
                     val et = ChristmasEvent.estateChristmasTree

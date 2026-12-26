@@ -92,9 +92,11 @@ fun EventAnnouncementPopup(
     playerName: String,
     giftCount: Int,
     onDismiss: () -> Unit,
+    onOpenExchange: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    if (!ChristmasEvent.isActive()) return
+    val isChristmasActive = ChristmasEvent.isActive()
+    var selectedTab by remember(isChristmasActive) { mutableStateOf(0) }
 
     // Smooth spring entrance animation every time the popup opens
     var entered by remember { mutableStateOf(false) }
@@ -142,29 +144,34 @@ fun EventAnnouncementPopup(
 
     val giftProgress = (giftCount.toFloat() / ChristmasEvent.EXCHANGE_COST.toFloat()).coerceIn(0f, 1f)
 
-    // Dimmed full-screen scrim (consumes background touches)
+    // Dimmed full-screen scrim (tap outside card to dismiss)
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF07110D).copy(alpha = 0.78f * cardAlpha))
+            .background(Color(0xFF07110D).copy(alpha = 0.62f * cardAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = {}
+                onClick = onDismiss
             ),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = Color(0xFFFFFBF2),
-            border = BorderStroke(2.4.dp, SovereignGold),
-            shadowElevation = 22.dp,
+            border = BorderStroke(2.dp, SovereignGold),
+            shadowElevation = 20.dp,
             modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .widthIn(max = 660.dp)
-                .fillMaxHeight(0.91f)
+                .fillMaxWidth(0.68f)
+                .widthIn(max = 500.dp)
+                .fillMaxHeight(0.76f)
                 .scale(cardScale)
                 .alpha(cardAlpha)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
                 .testTag("event_announcement_popup")
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -179,7 +186,7 @@ fun EventAnnouncementPopup(
                                 colors = listOf(Color(0xFF7B1520), Color(0xFF3E181B), Color(0xFF123F2B))
                             )
                         )
-                        .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 12.dp)
+                        .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
                 ) {
                     // Animated fairy lights garland + falling snow + golden sparkles
                     Canvas(modifier = Modifier.matchParentSize()) {
@@ -252,8 +259,8 @@ fun EventAnnouncementPopup(
                         }
                         Text(
                             text = "EVENT NATAL LEMBAH AGUNG",
-                            fontSize = 21.sp,
-                            lineHeight = 24.sp,
+                            fontSize = 18.sp,
+                            lineHeight = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFFFF6D6),
                             textAlign = TextAlign.Center
@@ -300,6 +307,81 @@ fun EventAnnouncementPopup(
                             )
                         )
                 )
+
+                // Multi-Event Hub Tab Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFF3EAD5))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val tabs = if (isChristmasActive) {
+                        listOf("🎄 Event Natal (Aktif)", "📅 Jadwal Event")
+                    } else {
+                        listOf("📅 Status Event")
+                    }
+                    tabs.forEachIndexed { idx, label ->
+                        val active = selectedTab == idx
+                        Surface(
+                            onClick = { selectedTab = idx },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) Color(0xFF7B1520) else Color(0xFFFFFBF2),
+                            border = BorderStroke(1.dp, if (active) SovereignGold else ForestBorder)
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) Color(0xFFFFF6D6) else MutedSageText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (!isChristmasActive || selectedTab == 1) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (!isChristmasActive) "Belum Ada Event Aktif Saat Ini" else "Jadwal Event Lembah Agung",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF3E181B),
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (!isChristmasActive) {
+                                "Nantikan event musiman berikutnya untuk mendapatkan hadiah eksklusif dan senjata permanen!"
+                            } else {
+                                "• Event Natal Lembah Agung: Sedang berlangsung s/d 2 Januari 2027.\n• Event musiman berikutnya akan muncul otomatis di tab ini saat dimulai."
+                            },
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = MutedSageText,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Button(
+                            onClick = onDismiss,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF7B1520),
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Tutup", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                    }
+                    return@Column
+                }
 
                 // =====================================================================
                 // 2. SCROLLABLE BODY: Cute Snowy Diorama + Steps + Rewards + Footer
@@ -603,17 +685,32 @@ fun EventAnnouncementPopup(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Button(
-                                onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = CrimsonAlert,
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
-                            ) {
-                                Text("Mulai Berburu!", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (onOpenExchange != null) {
+                                    Button(
+                                        onClick = onOpenExchange,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MeadowEmerald,
+                                            contentColor = Color(0xFF07110D)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
+                                    ) {
+                                        Text("Tukar Hadiah", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                    }
+                                }
+                                Button(
+                                    onClick = onDismiss,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CrimsonAlert,
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                                ) {
+                                    Text("Mulai Berburu!", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                }
                             }
                         }
                     }
