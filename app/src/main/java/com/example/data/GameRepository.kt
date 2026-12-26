@@ -1082,11 +1082,11 @@ class GameRepository(
         "structures" to save.structures.take(10),
         "placedStructures" to save.placedStructures.take(10).map { it.toMap() },
         "estateUnlocked" to save.estateUnlocked,
-        "lunaWorkUntilMs" to save.lunaWorkUntilMs,
         "pasturePens" to save.pasturePens.take(12).map { it.toMap() },
         "farmPlots" to save.farmPlots.take(32).map { it.toMap() },
         "animals" to save.animals.take(100).map { it.toMap() },
-        "questProgress" to save.questProgress.entries.take(40).associate { it.key to it.value.coerceAtLeast(0L) },
+        "questProgress" to (save.questProgress + if (save.lunaWorkUntilMs > 0L) mapOf("luna_work_until_ms" to save.lunaWorkUntilMs) else emptyMap())
+            .entries.take(40).associate { it.key to it.value.coerceAtLeast(0L) },
         "claimedQuests" to save.claimedQuests.take(40),
         "npcAffinity" to save.npcAffinity.entries.take(20).associate { it.key to it.value.coerceAtLeast(0L) },
         "appearance" to save.appearance.toMap(),
@@ -1141,7 +1141,6 @@ class GameRepository(
         }
 
         val rawEstateUnlocked = data["estateUnlocked"] as? Boolean ?: false
-        val rawLunaWorkUntilMs = (data["lunaWorkUntilMs"] as? Number)?.toLong() ?: 0L
 
         val parsedPens = (data["pasturePens"] as? List<*>)?.mapNotNull { entry ->
             (entry as? Map<*, *>)?.let { PlacedPasturePen.fromMap(it) }
@@ -1200,7 +1199,7 @@ class GameRepository(
             structures = rawStructures,
             placedStructures = parsedPlacedStructures,
             estateUnlocked = rawEstateUnlocked,
-            lunaWorkUntilMs = rawLunaWorkUntilMs,
+            lunaWorkUntilMs = rawQuestProgress["luna_work_until_ms"] ?: 0L,
             pasturePens = parsedPens,
             farmPlots = parsedPlots,
             animals = parsedAnimals,
