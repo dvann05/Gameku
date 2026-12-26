@@ -1419,7 +1419,7 @@ class GameViewModel(
             val cropDef = GameCatalog.cropBySeedId[ripePlot.cropId]
             if (cropDef != null) {
                 val windmillBonus = if (save.structures.contains("windmill")) 1 else 0
-                val harvestQty = (cropDef.harvestYield + windmillBonus).coerceAtLeast(1)
+                val harvestQty = (Random.nextInt(cropDef.yieldMin, cropDef.yieldMax + 1) + windmillBonus).coerceAtLeast(1)
                 val hasSeedToReplant = save.countOf(ripePlot.cropId) > 0L
                 val newPlots = save.farmPlots.map { p ->
                     if (p.plotIndex == ripePlot.plotIndex) {
@@ -1431,9 +1431,9 @@ class GameViewModel(
                     } else p
                 }
                 var updated = save
-                    .addItem(cropDef.harvestItemId, harvestQty.toLong())
+                    .addItem(cropDef.harvestItemId, harvestQty)
                     .addXp(cropDef.xpReward.toLong())
-                    .incrementStat("crops_harvested", 1L)
+                    .incrementQuest("crops_harvested", 1)
                     .copy(farmPlots = newPlots)
                 if (hasSeedToReplant) {
                     updated = updated.removeItem(ripePlot.cropId, 1)
