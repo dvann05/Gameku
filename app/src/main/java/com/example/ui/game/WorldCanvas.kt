@@ -357,7 +357,8 @@ fun WorldCanvas(
                     })
                 }
 
-                // Dedicated Indoor House NPC (Luna) — strictly grounded on the wooden floor / seat!
+                // Dedicated Indoor House NPC (Luna) — hidden inside house when called outside to Wilayahku!
+                if (!state.lunaOutside) {
                 val houseNpc = state.houseNpc
                 val npcSprites = atlas.getHouseNpcSprites()
                 val npcSheet = when {
@@ -421,6 +422,7 @@ fun WorldCanvas(
                         subPaint
                     )
                 })
+                }
 
                 depthQueue.add((state.playerY + 24f) to { drawPlayerCharacter(state, labelPaint, subPaint, atlas) })
                 depthQueue.sortBy { it.first }
@@ -884,13 +886,19 @@ fun WorldCanvas(
                     val nowMsEstate = System.currentTimeMillis()
                     val isWorking = state.lunaWorkUntilMs > nowMsEstate
                     val npcSprites = atlas.getHouseNpcSprites()
-                    val frames = when {
-                        state.lunaOutsideMoving -> npcSprites.walk.down
-                        isWorking -> npcSprites.dance.down
-                        else -> npcSprites.walk.down
+                    val sheet = when {
+                        state.lunaOutsideMoving -> npcSprites.walk
+                        isWorking -> npcSprites.dance
+                        else -> npcSprites.walk
+                    }
+                    val frames = when (state.lunaOutsideFacing) {
+                        AnimalFacing.UP -> sheet.up
+                        AnimalFacing.LEFT -> sheet.left
+                        AnimalFacing.RIGHT -> sheet.right
+                        AnimalFacing.DOWN -> sheet.down
                     }
                     val fIdx = if (state.lunaOutsideMoving || isWorking) {
-                        ((t * if (state.lunaOutsideMoving) 7.0f else 5.0f).toInt() % frames.size.coerceAtLeast(1)).coerceIn(0, frames.lastIndex.coerceAtLeast(0))
+                        ((t * if (state.lunaOutsideMoving) 7.5f else 5.0f).toInt() % frames.size.coerceAtLeast(1)).coerceIn(0, frames.lastIndex.coerceAtLeast(0))
                     } else 0
                     val lunaBmp = frames[fIdx]
                     depthQueue.add((ly + 24f) to {

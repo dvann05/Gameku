@@ -202,11 +202,13 @@ data class GameWorldUiState(
     val houseNpc: HouseNpcState = HouseNpcState(),
     val houseNpcDialog: HouseNpcDialogState? = null,
     val lunaOutside: Boolean = false,
-    val lunaOutsideX: Float = EstateBounds.HOUSE_X + 62f,
-    val lunaOutsideY: Float = EstateBounds.HOUSE_Y + 112f,
+    val lunaOutsideX: Float = EstateBounds.HOUSE_X,
+    val lunaOutsideY: Float = EstateBounds.HOUSE_Y + 72f,
     val lunaTargetX: Float = EstateBounds.HOUSE_X + 62f,
-    val lunaTargetY: Float = EstateBounds.HOUSE_Y + 112f,
+    val lunaTargetY: Float = EstateBounds.HOUSE_Y + 120f,
     val lunaOutsideMoving: Boolean = false,
+    val lunaOutsideFacing: AnimalFacing = AnimalFacing.DOWN,
+    val lunaReturningInside: Boolean = false,
     val lunaWorkUntilMs: Long = 0L,
     val lunaWorkStatus: String = "",
     val heldFurnitureRotation: Int = 0,
@@ -1304,33 +1306,42 @@ class GameViewModel(
     }
 
     fun callLunaOutside() {
-        val lx = EstateBounds.HOUSE_X + 62f
-        val ly = EstateBounds.HOUSE_Y + 112f
+        val doorX = EstateBounds.HOUSE_X
+        val doorY = EstateBounds.HOUSE_Y + 72f
+        val destX = EstateBounds.HOUSE_X + 62f
+        val destY = EstateBounds.HOUSE_Y + 120f
         emitSfx(SfxType.UI_CLICK, volume = 0.72f)
         _uiState.update { cur ->
+            val startX = if (cur.lunaOutside) cur.lunaOutsideX else doorX
+            val startY = if (cur.lunaOutside) cur.lunaOutsideY else doorY
             cur.copy(
                 lunaOutside = true,
-                lunaOutsideX = lx,
-                lunaOutsideY = ly,
-                lunaTargetX = lx,
-                lunaTargetY = ly,
-                lunaOutsideMoving = false,
+                lunaOutsideX = startX,
+                lunaOutsideY = startY,
+                lunaTargetX = destX,
+                lunaTargetY = destY,
+                lunaOutsideMoving = true,
+                lunaOutsideFacing = AnimalFacing.DOWN,
+                lunaReturningInside = false,
                 activePanel = ActivePanel.NONE,
-                popups = cur.popups + createPopup("Luna siap di depan rumah!", lx, ly - 48f, 0xFF3CCB7F)
+                popups = cur.popups + createPopup("Luna keluar dari rumah!", destX, destY - 48f, 0xFF3CCB7F)
             )
         }
-        showBanner("Luna sudah keluar ke depan rumah! Dekati Luna dan tekan A untuk minta bantuan.")
+        showBanner("Luna sedang berjalan keluar ke depan rumah! Dekati Luna dan tekan A untuk berbicara.")
     }
 
     fun dismissLunaInside() {
         emitSfx(SfxType.UI_CLICK, volume = 0.65f)
         _uiState.update { cur ->
             cur.copy(
-                lunaOutside = false,
+                lunaReturningInside = true,
+                lunaTargetX = EstateBounds.HOUSE_X,
+                lunaTargetY = EstateBounds.HOUSE_Y + 72f,
+                lunaOutsideMoving = true,
                 activePanel = ActivePanel.NONE
             )
         }
-        showBanner("Luna kembali masuk ke dalam rumah.")
+        showBanner("Luna berjalan kembali masuk ke dalam rumah.")
     }
 
     fun feedLunaToWork(foodItemId: String) {
@@ -1384,17 +1395,41 @@ class GameViewModel(
             val dx = state.lunaTargetX - state.lunaOutsideX
             val dy = state.lunaTargetY - state.lunaOutsideY
             val dist = hypot(dx, dy)
-            if (dist > 3f) {
-                val step = (140f * dt).coerceAtMost(dist)
+            if (dist > 3.5f) {
+                val step = (135f * dt).coerceAtMost(dist)
                 val nx = state.lunaOutsideX + (dx / dist) * step
                 val ny = state.lunaOutsideY + (dy / dist) * step
-                _uiState.update { cur ->
-                    cur.copy(lunaOutsideX = nx, lunaOutsideY = ny, lunaOutsideMoving = true)
+                val facing = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                    if (dx < 0f) AnimalFacing.LEFT else AnimalFacing.RIGHT
+                } else {
+                    if (dy < 0f) AnimalFacing.UP else AnimalFacing.DOWN
                 }
+                _uiState.update { cur ->
+                    cur.copy(
+                        lunaOutsideX = nx,
+                        lunaOutsideY = ny,
+                        lunaOutsideMoving = true,
+                        lunaOutsideFacing = facing
+                    )
+                }
+                // Let Luna finish walking to her destination before performing the next task
+                if (state.inEstate && dist > 26f) return
+            } else if (state.lunaReturningInside) {
+                _uiState.update { cur ->
+                    cur.copy(
+                        lunaOutside = false,
+                        lunaReturningInside = false,
+                        lunaOutsideMoving = false
+                    )
+                }
+                return
             } else if (state.lunaOutsideMoving) {
-                _uiState.update { cur -> cur.copy(lunaOutsideMoving = false) }
+                _uiState.update { cur ->
+                    cur.copy(lunaOutsideMoving = false, lunaOutsideFacing = AnimalFacing.DOWN)
+                }
             }
         }
+        if (state.lunaReturningInside) return
         if (activeUntil <= 0L) return
         if (nowMs >= activeUntil) {
             _uiState.update { cur ->
@@ -1600,7 +1635,7 @@ class GameViewModel(
                 furniture = cur.houseFurniture,
                 allowSame = true
             )
-            val welcomeDlg = buildWelcomeHouseDialog(cur.save.displayName, cur.houseFurniture)
+            val welcomeDlg = if (cur.lunaOutside) null else buildWelcomeHouseDialog(cur.save.displayName, cur.houseFurniture)
             cur.copy(
                 inEstate = true,
                 inHouseInterior = true,
@@ -1626,7 +1661,7 @@ class GameViewModel(
         lastHouseFarewellMs = System.currentTimeMillis()
         _uiState.update { cur ->
             val nextHeld = if (GameCatalog.isFurnitureItem(cur.heldItemId)) null else cur.heldItemId
-            val farewellDlg = buildFarewellHouseDialog(cur.save.displayName, durationSec = 5.5f)
+            val farewellDlg = if (cur.lunaOutside) null else buildFarewellHouseDialog(cur.save.displayName, durationSec = 5.5f)
             cur.copy(
                 inEstate = true,
                 inHouseInterior = false,

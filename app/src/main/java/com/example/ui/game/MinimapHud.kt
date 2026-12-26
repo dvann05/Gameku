@@ -808,10 +808,12 @@ private fun DrawScope.drawHouseInteriorMinimap(state: GameWorldUiState) {
         cornerRadius = CornerRadius(2f, 2f)
     )
 
-    // House NPC Luna
-    val lunaPt = Offset(state.houseNpc.x * sx, state.houseNpc.y * sy)
-    drawCircle(Color(0xFF141008), radius = 4.6f, center = lunaPt)
-    drawCircle(Color(0xFFFFB74D), radius = 3.2f, center = lunaPt)
+    // House NPC Luna (only shown inside house when not called outside)
+    if (!state.lunaOutside) {
+        val lunaPt = Offset(state.houseNpc.x * sx, state.houseNpc.y * sy)
+        drawCircle(Color(0xFF141008), radius = 4.6f, center = lunaPt)
+        drawCircle(Color(0xFFFFB74D), radius = 3.2f, center = lunaPt)
+    }
 
     // Ultra-Clear Player Marker
     drawPlayerBeacon(
