@@ -1199,7 +1199,7 @@ class GameRepository(
             structures = rawStructures,
             placedStructures = parsedPlacedStructures,
             estateUnlocked = rawEstateUnlocked,
-            lunaWorkUntilMs = rawQuestProgress["luna_work_until_ms"] ?: 0L,
+            lunaWorkUntilMs = rawQuests["luna_work_until_ms"] ?: 0L,
             pasturePens = parsedPens,
             farmPlots = parsedPlots,
             animals = parsedAnimals,
