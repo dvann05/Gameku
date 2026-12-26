@@ -481,40 +481,79 @@ fun GameScreen(
                             }
                         }
 
-                        // Top-Left Side Column (beside Profile): Location -> Weather -> Emote stacked vertically
+                        // Top-Left Side Column (beside Profile): [Location + Online] -> Weather stacked cleanly
                         Column(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
-                            // 1. Current Zone Location Pill (Clickable -> World Map)
-                            Surface(
-                                onClick = { viewModel.openPanel(ActivePanel.WORLD_MAP) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = DeepForestBg.copy(alpha = 0.78f),
-                                border = BorderStroke(1.dp, if (state.inCombatZone) CrimsonAlert.copy(alpha = 0.75f) else ForestBorder),
-                                modifier = Modifier
-                                    .widthIn(max = 128.dp)
-                                    .testTag("hud_zone_map_pill")
+                            // 1. Top Row: Current Zone Location Pill + Real-Time Online Players Pill side-by-side
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Surface(
+                                    onClick = { viewModel.openPanel(ActivePanel.WORLD_MAP) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = DeepForestBg.copy(alpha = 0.78f),
+                                    border = BorderStroke(1.dp, if (state.inCombatZone) CrimsonAlert.copy(alpha = 0.75f) else ForestBorder),
+                                    modifier = Modifier
+                                        .widthIn(max = 124.dp)
+                                        .testTag("hud_zone_map_pill")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Explore,
-                                        contentDescription = "Buka Peta",
-                                        tint = if (state.inCombatZone) CrimsonAlert else MeadowEmerald,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = state.currentZone,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ParchmentText,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Explore,
+                                            contentDescription = "Buka Peta",
+                                            tint = if (state.inCombatZone) CrimsonAlert else MeadowEmerald,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = state.currentZone,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.sp,
+                                            color = ParchmentText,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = DeepForestBg.copy(alpha = 0.82f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (mpConnected) MeadowEmerald.copy(alpha = 0.75f) else MutedSageText.copy(alpha = 0.45f)
+                                    ),
+                                    modifier = Modifier.testTag("hud_online_pill")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .background(
+                                                    if (mpConnected) MeadowEmerald else SovereignGold,
+                                                    CircleShape
+                                                )
+                                        )
+                                        Text(
+                                            text = if (mpConnected) "Online $mpOnlineCount" else "Sync...",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.sp,
+                                            color = if (mpConnected) MeadowEmerald else MutedSageText,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
 
@@ -532,43 +571,11 @@ fun GameScreen(
                                 Text(
                                     text = if (state.isRaining) "$timeLabel • 🌧️ Hujan" else timeLabel,
                                     style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
                                     color = if (state.isRaining) LakeTurquoise else ParchmentText,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                 )
-                            }
-
-                            // 3. Real-Time Server Online Players Pill
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = DeepForestBg.copy(alpha = 0.82f),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (mpConnected) MeadowEmerald.copy(alpha = 0.75f) else MutedSageText.copy(alpha = 0.45f)
-                                ),
-                                modifier = Modifier.testTag("hud_online_pill")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .background(
-                                                if (mpConnected) MeadowEmerald else SovereignGold,
-                                                CircleShape
-                                            )
-                                    )
-                                    Text(
-                                        text = if (mpConnected) "Online: $mpOnlineCount" else "Menyambung...",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (mpConnected) MeadowEmerald else MutedSageText,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                }
                             }
 
                             if (state.inHouseInterior || state.inEstate || state.inMiningCave) {
@@ -608,12 +615,14 @@ fun GameScreen(
                         ) {
                             HudMissionGridLayer(
                                 save = state.save,
+                                acceptedNpcQuests = state.acceptedNpcQuests,
                                 claimableQuestCount = claimableQuestCount,
                                 isHidden = missionTrackerHidden,
                                 activeWaypointLabel = state.waypoint?.label,
                                 progressFor = viewModel::questCurrentProgress,
                                 onToggleHidden = { missionTrackerHidden = !missionTrackerHidden },
                                 onGuideQuest = viewModel::guideToQuest,
+                                onClaimNpcQuest = viewModel::claimNpcQuest,
                                 onOpenQuests = { viewModel.openPanel(ActivePanel.QUESTS) }
                             )
 
@@ -1511,8 +1520,11 @@ fun GameScreen(
                     NpcDialogPanel(
                         npc = npc,
                         save = state.save,
+                        acceptedNpcQuests = state.acceptedNpcQuests,
                         onTalk = { viewModel.talkToNpc(npc.id) },
                         onGift = { viewModel.giftNpc(npc.id) },
+                        onAcceptNpcQuest = viewModel::acceptNpcQuest,
+                        onClaimNpcQuest = viewModel::claimNpcQuest,
                         onOpenShortcut = {
                             when (npc.id) {
                                 "smith_raka" -> viewModel.openPanel(ActivePanel.BUILD)
@@ -1656,12 +1668,14 @@ fun GameScreen(
 @Composable
 private fun HudMissionGridLayer(
     save: com.example.data.PlayerSave,
+    acceptedNpcQuests: Set<String> = emptySet(),
     claimableQuestCount: Int,
     isHidden: Boolean,
     activeWaypointLabel: String?,
     progressFor: (String) -> Int,
     onToggleHidden: () -> Unit,
     onGuideQuest: (com.example.data.QuestDef) -> Unit,
+    onClaimNpcQuest: (String) -> Unit = {},
     onOpenQuests: () -> Unit
 ) {
     if (isHidden) {
@@ -1784,13 +1798,61 @@ private fun HudMissionGridLayer(
             )
 
             // Grid Cells for Active Missions
+            val activeNpcQuests = remember(acceptedNpcQuests, save.claimedQuests) {
+                GameCatalog.npcQuests.filter { it.id in acceptedNpcQuests && !save.claimedQuests.contains(it.id) }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp, vertical = 3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                if (activeQuests.isEmpty()) {
+                activeNpcQuests.forEach { nq ->
+                    val cur = (save.questProgress[nq.statKey] ?: 0L).coerceAtMost(nq.target)
+                    val done = cur >= nq.target
+                    val npcName = GameCatalog.npcs.firstOrNull { it.id == nq.npcId }?.name ?: "NPC"
+                    Surface(
+                        onClick = { if (done) onClaimNpcQuest(nq.id) else onOpenQuests() },
+                        shape = RoundedCornerShape(5.dp),
+                        color = if (done) MeadowEmerald.copy(alpha = 0.22f) else SovereignGold.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, if (done) MeadowEmerald else SovereignGold.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "★ ${nq.title} ($npcName)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    color = SovereignGold,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "$cur/${nq.target} • +${nq.rewardGold}G",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 8.5.sp,
+                                    color = ParchmentText,
+                                    maxLines = 1
+                                )
+                            }
+                            if (done) {
+                                Text(
+                                    text = "Klaim",
+                                    fontSize = 9.sp,
+                                    color = MeadowEmerald,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+                if (activeQuests.isEmpty() && activeNpcQuests.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()

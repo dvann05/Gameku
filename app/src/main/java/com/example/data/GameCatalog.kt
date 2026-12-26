@@ -154,6 +154,18 @@ data class NpcDef(
     val tip: String
 )
 
+data class NpcQuestDef(
+    val id: String,
+    val npcId: String,
+    val minLevel: Int,
+    val title: String,
+    val description: String,
+    val statKey: String,
+    val target: Long,
+    val rewardGold: Long,
+    val rewardXp: Long
+)
+
 object GameCatalog {
 
     const val ESTATE_UNLOCK_LEVEL = 10
@@ -839,6 +851,39 @@ object GameCatalog {
         NpcDef("angler_laras", "Laras", "Master Nelayan", 4765f, 3245f, 0xFF3BB8D8, "Danau sedang tenang hari ini. Cobalah memancing di ujung dermaga kayu!", "bread", "Saat ikan menyambar, TAHAN & LEPAS tombol TARIK agar garis tetap di zona hijau sampai penuh!"),
         NpcDef("commander_bima", "Komandan Bima", "Kapten Perbatasan", 5330f, 3165f, 0xFFD84339, "Di timur terbentang Rimba Goblin, di selatan ada Reruntuhan Golem, di barat dan utara membentang lembah baru yang luas!", "golem_core", "Bentuk Party bersama pemain lain agar serangan & hadiah berburu meningkat hingga +45%!")
     )
+
+    val npcQuests: List<NpcQuestDef> = listOf(
+        // Tetua Arya (Tetua Desa — Penebangan & Pembangunan)
+        NpcQuestDef("npc_arya_1", "elder_arya", 1, "Pelopor Lembah", "Tebang 5 pohon di sekitar desa untuk membantu pembangunan.", "trees_chopped", 5L, 120L, 80L),
+        NpcQuestDef("npc_arya_2", "elder_arya", 5, "Pembangun Desa", "Tebang 15 pohon untuk memperluas persediaan kayu desa.", "trees_chopped", 15L, 380L, 240L),
+        NpcQuestDef("npc_arya_3", "elder_arya", 12, "Penguasa Rimba", "Tebang 35 pohon bioma untuk proyek agung Lembah Agung.", "trees_chopped", 35L, 950L, 600L),
+
+        // Raka (Pandai Besi — Pertambangan)
+        NpcQuestDef("npc_raka_1", "smith_raka", 1, "Bijih Pertama", "Tambang 5 batu atau bijih untuk tungku tempa Raka.", "rocks_mined", 5L, 140L, 90L),
+        NpcQuestDef("npc_raka_2", "smith_raka", 5, "Penempa Besi", "Tambang 18 batu/bijih demi stok senjata pengawal desa.", "rocks_mined", 18L, 420L, 260L),
+        NpcQuestDef("npc_raka_3", "smith_raka", 12, "Pandai Besi Agung", "Tambang 40 bijih langka untuk mahakarya bengkel Raka.", "rocks_mined", 40L, 1100L, 680L),
+
+        // Sari (Pedagang Pasar — Pertanian & Perkebunan)
+        NpcQuestDef("npc_sari_1", "merchant_sari", 1, "Panen Perdana", "Panen 4 hasil kebun untuk memasok kios pasar Sari.", "crops_harvested", 4L, 130L, 85L),
+        NpcQuestDef("npc_sari_2", "merchant_sari", 5, "Pasokan Pasar", "Panen 15 tanaman segar untuk pedagang Lembah Agung.", "crops_harvested", 15L, 390L, 250L),
+        NpcQuestDef("npc_sari_3", "merchant_sari", 12, "Saudagar Raya", "Panen 35 hasil kebun demi festival panen raya.", "crops_harvested", 35L, 980L, 610L),
+
+        // Laras (Master Nelayan — Memancing)
+        NpcQuestDef("npc_laras_1", "angler_laras", 1, "Pancingan Pertama", "Tangkap 3 ikan di dermaga danau.", "fish_caught", 3L, 140L, 95L),
+        NpcQuestDef("npc_laras_2", "angler_laras", 5, "Pemburu Danau", "Tangkap 12 ikan segar untuk jamuan nelayan.", "fish_caught", 12L, 410L, 270L),
+        NpcQuestDef("npc_laras_3", "angler_laras", 12, "Legenda Dermaga", "Tangkap 28 ikan untuk membuktikan keahlian memancingmu.", "fish_caught", 28L, 1050L, 650L),
+
+        // Komandan Bima (Kapten Perbatasan — Berburu Monster)
+        NpcQuestDef("npc_bima_1", "commander_bima", 1, "Patroli Perbatasan", "Kalahkan 4 monster yang mengganggu perbatasan desa.", "monsters_defeated", 4L, 180L, 120L),
+        NpcQuestDef("npc_bima_2", "commander_bima", 5, "Penjaga Rimba", "Kalahkan 15 monster di Rimba Goblin atau Reruntuhan.", "monsters_defeated", 15L, 520L, 340L),
+        NpcQuestDef("npc_bima_3", "commander_bima", 12, "Panglima Lembah", "Kalahkan 35 monster kuat demi keamanan Lembah Agung.", "monsters_defeated", 35L, 1350L, 820L)
+    )
+
+    fun activeQuestForNpc(npcId: String, playerLevel: Long, claimedQuests: List<String>): NpcQuestDef? {
+        val list = npcQuests.filter { it.npcId == npcId }.sortedBy { it.minLevel }
+        return list.firstOrNull { !claimedQuests.contains(it.id) && playerLevel >= it.minLevel }
+            ?: list.firstOrNull { !claimedQuests.contains(it.id) }
+    }
 
     fun toolUpgradeCost(currentLevel: Int): Pair<Int, Map<String, Int>>? {
         return when (currentLevel) {

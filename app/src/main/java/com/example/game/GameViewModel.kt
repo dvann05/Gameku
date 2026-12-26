@@ -211,6 +211,7 @@ data class GameWorldUiState(
     val lunaReturningInside: Boolean = false,
     val lunaWorkUntilMs: Long = 0L,
     val lunaWorkStatus: String = "",
+    val acceptedNpcQuests: Set<String> = emptySet(),
     val heldFurnitureRotation: Int = 0,
     val playerX: Float = 4220f,
     val playerY: Float = 2960f,
@@ -1285,6 +1286,56 @@ class GameViewModel(
 
     fun dismissHouseNpcDialog() {
         _uiState.update { it.copy(houseNpcDialog = null) }
+    }
+
+    fun acceptNpcQuest(questId: String) {
+        val state = _uiState.value
+        val quest = GameCatalog.npcQuests.firstOrNull { it.id == questId } ?: return
+        if (state.save.claimedQuests.contains(questId)) return
+        if (state.save.level < quest.minLevel) {
+            showBanner("Misi ini terbuka di Level ${quest.minLevel}!")
+            return
+        }
+        emitSfx(SfxType.UI_CLICK, volume = 0.72f)
+        _uiState.update { cur ->
+            cur.copy(acceptedNpcQuests = cur.acceptedNpcQuests + questId)
+        }
+        showBanner("Misi '${quest.title}' diambil! Progresnya kini tampil di Misi Aktif sebelah kiri.")
+    }
+
+    fun claimNpcQuest(questId: String) {
+        val state = _uiState.value
+        val quest = GameCatalog.npcQuests.firstOrNull { it.id == questId } ?: return
+        if (state.save.claimedQuests.contains(questId)) {
+            showBanner("Hadiah misi ini sudah pernah diklaim!")
+            return
+        }
+        if (state.save.level < quest.minLevel) {
+            showBanner("Misi ini terbuka di Level ${quest.minLevel}!")
+            return
+        }
+        val progress = state.save.questProgress[quest.statKey] ?: 0L
+        if (progress < quest.target) {
+            showBanner("Progres misi belum selesai ($progress/${quest.target}).")
+            return
+        }
+        val updated = state.save
+            .copy(
+                gold = state.save.gold + quest.rewardGold,
+                claimedQuests = state.save.claimedQuests + questId
+            )
+            .addXp(quest.rewardXp)
+            .withRecomputedPower()
+        emitSfx(SfxType.LEVELUP, volume = 0.85f)
+        _uiState.update { cur ->
+            cur.copy(
+                save = updated,
+                acceptedNpcQuests = cur.acceptedNpcQuests - questId,
+                popups = cur.popups + createPopup("Misi Selesai! +${quest.rewardGold}G", cur.playerX, cur.playerY - 46f, 0xFFF2C14E)
+            )
+        }
+        showBanner("Misi '${quest.title}' selesai! +${quest.rewardGold} Emas & +${quest.rewardXp} XP.")
+        saveImmediately()
     }
 
     fun lunaFoodDurationMinutes(itemId: String): Int {

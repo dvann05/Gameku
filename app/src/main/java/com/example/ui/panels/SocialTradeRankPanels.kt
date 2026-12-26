@@ -1,6 +1,7 @@
 package com.example.ui.panels
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,18 +60,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.example.data.CharacterAppearance
 import com.example.data.CosmeticCatalog
 import com.example.data.GameCatalog
@@ -848,8 +855,11 @@ fun SocialPanel(
 fun NpcDialogPanel(
     npc: NpcDef,
     save: PlayerSave,
+    acceptedNpcQuests: Set<String> = emptySet(),
     onTalk: () -> Unit,
     onGift: () -> Unit,
+    onAcceptNpcQuest: (String) -> Unit = {},
+    onClaimNpcQuest: (String) -> Unit = {},
     onOpenShortcut: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -880,10 +890,138 @@ fun NpcDialogPanel(
                 border = BorderStroke(1.dp, SovereignGold.copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("\"${npc.greeting}\"", style = MaterialTheme.typography.bodyLarge, color = ParchmentText)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("Tips: ${npc.tip}", style = MaterialTheme.typography.bodyMedium, color = SovereignGold)
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("\"${npc.greeting}\"", style = MaterialTheme.typography.bodyMedium, color = ParchmentText)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Tips: ${npc.tip}", style = MaterialTheme.typography.bodySmall, color = SovereignGold)
+                }
+            }
+
+            // Level-tiered NPC Quest Card
+            val npcQuest = remember(npc.id, save.level, save.claimedQuests) {
+                GameCatalog.activeQuestForNpc(npc.id, save.level, save.claimedQuests)
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = DeepForestBg.copy(alpha = 0.82f),
+                border = BorderStroke(1.2.dp, MeadowEmerald.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (npcQuest == null) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MeadowEmerald, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "Semua misi dari ${npc.name} telah selesai! Terima kasih atas bantuanmu.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MeadowEmerald,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    val locked = save.level < npcQuest.minLevel
+                    val isAccepted = acceptedNpcQuests.contains(npcQuest.id)
+                    val curProg = (save.questProgress[npcQuest.statKey] ?: 0L).coerceAtMost(npcQuest.target)
+                    val canClaim = !locked && isAccepted && curProg >= npcQuest.target
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Misi: ${npcQuest.title}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = SovereignGold,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Lv.${npcQuest.minLevel}+",
+                                    fontSize = 10.sp,
+                                    color = if (locked) CrimsonAlert else MeadowEmerald,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = npcQuest.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ParchmentText
+                            )
+                            LinearProgressIndicator(
+                                progress = { (curProg.toFloat() / npcQuest.target.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f) },
+                                color = if (canClaim) SovereignGold else MeadowEmerald,
+                                trackColor = ForestBorder.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                            Text(
+                                text = "Progres: $curProg/${npcQuest.target} • Hadiah: +${npcQuest.rewardGold}G & +${npcQuest.rewardXp} XP",
+                                fontSize = 10.sp,
+                                color = MutedSageText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (locked) {
+                            Text(
+                                text = "Terkunci\nLv.${npcQuest.minLevel}",
+                                fontSize = 10.sp,
+                                color = CrimsonAlert,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else if (!isAccepted) {
+                            Button(
+                                onClick = { onAcceptNpcQuest(npcQuest.id) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SovereignGold,
+                                    contentColor = DeepForestBg
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Text("Ambil Misi", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            }
+                        } else if (canClaim) {
+                            Button(
+                                onClick = { onClaimNpcQuest(npcQuest.id) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MeadowEmerald,
+                                    contentColor = DeepForestBg
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.height(38.dp)
+                            ) {
+                                Text("Klaim", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MeadowEmerald.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, MeadowEmerald.copy(alpha = 0.6f))
+                            ) {
+                                Text(
+                                    text = "Diambil",
+                                    fontSize = 10.sp,
+                                    color = MeadowEmerald,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -975,54 +1113,99 @@ fun TradeMarketPanel(
                                     Text("Belum ada barang dijual pemain. Jadilah yang pertama di tab Jual Barang!", color = MutedSageText)
                                 }
                             } else {
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(listings, key = { it.id }) { listing ->
-                                        val itemDef = GameCatalog.itemById[listing.itemId]
-                                        val isMine = listing.sellerId == currentUserId
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = ForestCardSurface,
-                                            border = BorderStroke(1.dp, if (isMine) LakeTurquoise else ForestBorder)
+                                LazyColumn(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(bottom = 8.dp)
+                                ) {
+                                    items(listings.chunked(2), key = { row -> row.joinToString("_") { it.id } }) { rowListings ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = "${listing.quantity}x ${itemDef?.name ?: listing.itemId}",
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        color = ParchmentText
-                                                    )
-                                                    Text(
-                                                        text = "Penjual: ${listing.sellerName}${if (isMine) " (Kamu)" else ""}",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MutedSageText
-                                                    )
-                                                }
-                                                if (isMine) {
-                                                    OutlinedButton(
-                                                        onClick = { onCancelTrade(listing) },
-                                                        border = BorderStroke(1.dp, CrimsonAlert),
-                                                        modifier = Modifier.height(48.dp)
+                                            rowListings.forEach { listing ->
+                                                val itemDef = GameCatalog.itemById[listing.itemId]
+                                                val iconRes = itemIconRes(listing.itemId)
+                                                val isMine = listing.sellerId == currentUserId
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = ForestCardSurface,
+                                                    border = BorderStroke(1.dp, if (isMine) LakeTurquoise else ForestBorder),
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.padding(9.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                                     ) {
-                                                        Text("Batal", color = CrimsonAlert)
-                                                    }
-                                                } else {
-                                                    Button(
-                                                        onClick = { onBuyTrade(listing) },
-                                                        enabled = save.gold >= listing.priceGold,
-                                                        colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
-                                                        modifier = Modifier
-                                                            .height(48.dp)
-                                                            .testTag("buy_trade_${listing.id}")
-                                                    ) {
-                                                        Text("Beli ${listing.priceGold}G", fontWeight = FontWeight.Bold)
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(40.dp)
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .background(DeepForestBg.copy(alpha = 0.78f)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                if (iconRes != null) {
+                                                                    Image(
+                                                                        painter = painterResource(id = iconRes),
+                                                                        contentDescription = itemDef?.name ?: listing.itemId,
+                                                                        contentScale = ContentScale.Fit,
+                                                                        modifier = Modifier
+                                                                            .size(32.dp)
+                                                                            .padding(2.dp)
+                                                                    )
+                                                                }
+                                                            }
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                Text(
+                                                                    text = "${listing.quantity}x ${itemDef?.name ?: listing.itemId}",
+                                                                    style = MaterialTheme.typography.titleSmall,
+                                                                    color = ParchmentText,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Text(
+                                                                    text = "${listing.sellerName}${if (isMine) " (Kamu)" else ""}",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = MutedSageText,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                        if (isMine) {
+                                                            OutlinedButton(
+                                                                onClick = { onCancelTrade(listing) },
+                                                                border = BorderStroke(1.dp, CrimsonAlert),
+                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(34.dp)
+                                                            ) {
+                                                                Text("Batal", color = CrimsonAlert, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                            }
+                                                        } else {
+                                                            Button(
+                                                                onClick = { onBuyTrade(listing) },
+                                                                enabled = save.gold >= listing.priceGold,
+                                                                colors = ButtonDefaults.buttonColors(containerColor = SovereignGold, contentColor = DeepForestBg),
+                                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(34.dp)
+                                                                    .testTag("buy_trade_${listing.id}")
+                                                            ) {
+                                                                Text("Beli ${listing.priceGold}G", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                            }
+                                                        }
                                                     }
                                                 }
+                                            }
+                                            if (rowListings.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
                                             }
                                         }
                                     }
@@ -1041,31 +1224,73 @@ fun TradeMarketPanel(
                             modifier = Modifier.fillMaxSize(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Left: Select item from inventory
+                            // Left: Select item from inventory (2-column grid with item images)
                             LazyColumn(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1.1f),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                items(ownedItems, key = { it.id }) { item ->
-                                    val selected = item.id == selectedItemId
-                                    Surface(
-                                        onClick = {
-                                            selectedItemId = item.id
-                                            val suggested = (item.sellPrice * 1.4).toInt().coerceAtLeast(5)
-                                            priceText = suggested.toString()
-                                            qtyText = "1"
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) SovereignGold.copy(alpha = 0.22f) else ForestCardSurface,
-                                        border = BorderStroke(1.dp, if (selected) SovereignGold else ForestBorder),
-                                        modifier = Modifier.fillMaxWidth()
+                                items(ownedItems.chunked(2), key = { row -> row.joinToString("_") { it.id } }) { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(item.name, color = ParchmentText, style = MaterialTheme.typography.titleSmall)
-                                            Text("Stok: ${save.countOf(item.id)}", color = SovereignGold, style = MaterialTheme.typography.labelMedium)
+                                        rowItems.forEach { item ->
+                                            val selected = item.id == selectedItemId
+                                            val iconRes = itemIconRes(item.id)
+                                            Surface(
+                                                onClick = {
+                                                    selectedItemId = item.id
+                                                    val suggested = (item.sellPrice * 1.4).toInt().coerceAtLeast(5)
+                                                    priceText = suggested.toString()
+                                                    qtyText = "1"
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (selected) SovereignGold.copy(alpha = 0.22f) else ForestCardSurface,
+                                                border = BorderStroke(1.dp, if (selected) SovereignGold else ForestBorder),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(30.dp)
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .background(DeepForestBg.copy(alpha = 0.72f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (iconRes != null) {
+                                                            Image(
+                                                                painter = painterResource(id = iconRes),
+                                                                contentDescription = item.name,
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.size(24.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = item.name,
+                                                            color = ParchmentText,
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = "Stok: ${save.countOf(item.id)}",
+                                                            color = SovereignGold,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontSize = 9.5.sp
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (rowItems.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }
                                 }
@@ -1211,9 +1436,26 @@ fun LeaderboardPanel(
     leaderboardState: UiState<List<RealmProfile>>,
     onClose: () -> Unit
 ) {
+    // 3-day automatic season reset cycle (72 hours)
+    val cycleMs = 3L * 24L * 3600L * 1000L
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(30_000L)
+        }
+    }
+    val currentCycleStartMs = (nowMs / cycleMs) * cycleMs
+    val nextResetMs = currentCycleStartMs + cycleMs
+    val remSec = ((nextResetMs - nowMs).coerceAtLeast(0L) / 1000L)
+    val remDays = remSec / 86400L
+    val remHours = (remSec % 86400L) / 3600L
+    val remMins = (remSec % 3600L) / 60L
+    val resetCountdownText = "${remDays}h ${remHours}j ${remMins}m"
+
     PanelModalFrame(
-        title = "Peringkat Penguasa Terkuat",
-        subtitle = "Bangun Istana Agung, struktur kerajaan & kekayaan untuk merebut takhta #1",
+        title = "Tugu Penguasa • 10 Besar",
+        subtitle = "Berdasarkan Poin Kekuasaan • Reset otomatis setiap 3 hari ($resetCountdownText)",
         icon = Icons.Filled.EmojiEvents,
         gold = save.gold,
         onClose = onClose
@@ -1226,10 +1468,19 @@ fun LeaderboardPanel(
                 Text(leaderboardState.message, color = CrimsonAlert)
             }
             is UiState.Success -> {
-                val profiles = leaderboardState.data
+                // Filter to active 3-day cycle, sort by Poin Kekuasaan descending, show Top 10 only
+                val profiles = remember(leaderboardState.data, currentCycleStartMs, currentUserId) {
+                    leaderboardState.data
+                        .filter { p ->
+                            val updatedMs = p.updatedAt?.toDate()?.time ?: 0L
+                            updatedMs >= currentCycleStartMs || p.userId == currentUserId
+                        }
+                        .sortedByDescending { it.powerScore }
+                        .take(10)
+                }
                 if (profiles.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Belum ada penguasa tercatat.", color = MutedSageText)
+                        Text("Belum ada penguasa tercatat pada siklus 3 hari ini.", color = MutedSageText)
                     }
                 } else {
                     LazyColumn(
@@ -1264,7 +1515,7 @@ fun LeaderboardPanel(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(36.dp)
+                                                .size(34.dp)
                                                 .background(rankColor.copy(alpha = 0.22f), CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1273,7 +1524,7 @@ fun LeaderboardPanel(
                                         // Mini dressed character portrait reflecting public outfit & hat
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
+                                                .size(42.dp)
                                                 .background(DeepForestBg, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1291,22 +1542,43 @@ fun LeaderboardPanel(
                                                     moving = false,
                                                     swingTimer = 0f,
                                                     worldTime = 0f,
-                                                    scale = 0.62f,
+                                                    scale = 0.60f,
                                                     showShadow = false
                                                 )
                                             }
                                         }
                                         Column {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${profile.displayName}${if (isMe) " (Kamu)" else ""}",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = ParchmentText,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = MeadowEmerald.copy(alpha = 0.2f),
+                                                    border = BorderStroke(0.8.dp, MeadowEmerald.copy(alpha = 0.6f))
+                                                ) {
+                                                    Text(
+                                                        text = "Lv.${profile.level}",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MeadowEmerald,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
                                             Text(
-                                                text = "${profile.displayName}${if (isMe) " (Kamu)" else ""}",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = ParchmentText
-                                            )
-                                            val outfitLabel = CosmeticCatalog.byId[profile.outfitId]?.name ?: "Tunik Perintis"
-                                            Text(
-                                                text = "${profile.title} • Rumah Lv.${profile.houseLevel} • $outfitLabel",
+                                                text = "Gelar: ${profile.title}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MutedSageText,
+                                                color = SovereignGold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1316,9 +1588,10 @@ fun LeaderboardPanel(
                                         Text(
                                             text = "${profile.powerScore}",
                                             style = MaterialTheme.typography.headlineSmall,
-                                            color = SovereignGold
+                                            color = SovereignGold,
+                                            fontWeight = FontWeight.ExtraBold
                                         )
-                                        Text("Kekuasaan", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
+                                        Text("Poin Kekuasaan", style = MaterialTheme.typography.labelSmall, color = MutedSageText)
                                     }
                                 }
                             }
